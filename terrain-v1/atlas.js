@@ -237,6 +237,33 @@ async function select(lat,lon){
   }
 }
 
+async function enter(lat,lon){
+  const result=await select(lat,lon);
+  if(!result)return;
+  const version=cardVersion;
+  try{
+    const {drawPixel}=await import('./pixel.js');
+    if(version!==cardVersion)return;
+    const [face,x,y]=selected;
+    const [a,b]=point(face,x+.5,y+.5);
+    const fraction=result.fraction;
+    const view=await faceData(face);
+    if(version!==cardVersion)return;
+    const value=view.getInt16((y*128+x)*16+(fraction?2:8),true);
+    const alt=fraction?value:-Math.abs(value);
+    const kind=!fraction?'海洋':fraction<1000?'海岸':alt>3200||Math.abs(a)>68?'雪山':
+      (a>15&&a<32&&b>-17&&b<56)||(a<-19&&a>-31&&b>116&&b<142)?'荒漠':'森林';
+    drawPixel($('pixel'),{seed:face*16384+y*128+x,alt,lat:a,kind});
+    $('scene-name').textContent=kind==='海岸'?'松林海岸':kind;
+    $('location').textContent=result.id+' · '+a.toFixed(2)+'° / '+b.toFixed(2)+'°';
+    $('metrics').textContent='陆地 '+fraction/10+'% · '+(fraction?'平均海拔 ':'平均水深 ')+fmt(Math.abs(value))+' m';
+    const [sx,sy]=toScreen(lat,lon);
+    $('scene').style.setProperty('--origin',sx+'px '+sy+'px');
+    $('scene').showModal();
+  }catch(err){$('notice').textContent='景观加载失败，请重试';console.error(err)}
+}
+$('back').onclick=()=>$('scene').close();
+$('sample').onclick=()=>enter(57,-135);
 $('home').onclick=()=>position(0,0,1);
 $('more').onclick=()=>zoomBy(1.4);
 $('less').onclick=()=>zoomBy(1/1.4);
@@ -251,7 +278,7 @@ canvas.onpointermove=e=>{
   position(camera.lat+dy/span(),camera.lon-dx/span(),camera.zoom);
 };
 canvas.onpointerup=e=>{
-  if(drag&&drag.total<5)select(...fromScreen(e.clientX,e.clientY)).catch(()=>{});
+  if(drag&&drag.total<5)enter(...fromScreen(e.clientX,e.clientY)).catch(()=>{});
   drag=null;canvas.classList.remove('dragging');
 };
 canvas.onpointercancel=()=>{drag=null;canvas.classList.remove('dragging');};
@@ -260,7 +287,7 @@ canvas.onkeydown=e=>{
   if(move){e.preventDefault();position(camera.lat+move[0]*40/span(),camera.lon+move[1]*40/span(),camera.zoom);}
   if(e.key==='+'||e.key==='=')zoomBy(1.4);
   if(e.key==='-')zoomBy(1/1.4);
-  if(e.key==='Enter')select(camera.lat,camera.lon).catch(()=>{});
+  if(e.key==='Enter')enter(camera.lat,camera.lon).catch(()=>{});
 };
 window.addEventListener('resize',fit);
 fit();
@@ -272,6 +299,8 @@ const ready=(async()=>{
   const data=await fetchBytes(manifest.map);
   image=await createImageBitmap(new Blob([data],{type:'image/webp'}));
   $('status').hidden=true;
+  $('sample').disabled=false;
+  if(location.hash==='#pixel')enter(57,-135);
   invalidate();
   await waitFrame();
   return performance.now()-boot;
