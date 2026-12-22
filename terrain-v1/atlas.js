@@ -242,7 +242,7 @@ async function enter(lat,lon){
   if(!result)return;
   const version=cardVersion;
   try{
-    const {drawPixel}=await import('./pixel.js');
+    const {openLand}=await import('./sandbox.js');
     if(version!==cardVersion)return;
     const [face,x,y]=selected;
     const [a,b]=point(face,x+.5,y+.5);
@@ -253,13 +253,13 @@ async function enter(lat,lon){
     const alt=fraction?value:-Math.abs(value);
     const kind=!fraction?'海洋':fraction<1000?'海岸':alt>3200||Math.abs(a)>68?'雪山':
       (a>15&&a<32&&b>-17&&b<56)||(a<-19&&a>-31&&b>116&&b<142)?'荒漠':'森林';
-    drawPixel($('pixel'),{seed:face*16384+y*128+x,alt,lat:a,kind});
-    $('scene-name').textContent=kind==='海岸'?'松林海岸':kind;
+
+    $('scene-name').textContent=kind+' · 像素沙盘';
     $('location').textContent=result.id+' · '+a.toFixed(2)+'° / '+b.toFixed(2)+'°';
     $('metrics').textContent='陆地 '+fraction/10+'% · '+(fraction?'平均海拔 ':'平均水深 ')+fmt(Math.abs(value))+' m';
     const [sx,sy]=toScreen(lat,lon);
     $('scene').style.setProperty('--origin',sx+'px '+sy+'px');
-    $('scene').showModal();
+    openLand({seed:face*16384+y*128+x,alt,lat:a,kind,fraction});
   }catch(err){$('notice').textContent='景观加载失败，请重试';console.error(err)}
 }
 $('back').onclick=()=>$('scene').close();
@@ -300,7 +300,7 @@ const ready=(async()=>{
   image=await createImageBitmap(new Blob([data],{type:'image/webp'}));
   $('status').hidden=true;
   $('sample').disabled=false;
-  if(location.hash==='#pixel')enter(57,-135);
+  if(['#pixel','#land'].includes(location.hash))enter(57,-135);
   invalidate();
   await waitFrame();
   return performance.now()-boot;
