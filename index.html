@@ -41,9 +41,13 @@ a{color:#d3e4dc}
  nav{top:12px;right:12px;gap:4px}button,select{padding:6px 8px;min-height:36px;font-size:13px}
  footer{left:12px;bottom:12px}.legend{gap:5px 8px}#card{bottom:65px;right:12px;width:min(290px,calc(100vw - 24px));padding:13px}
 }
+.replay{position:absolute;left:20px;top:82px;border:1px solid #f4d28a88;border-radius:10px;background:var(--panel);color:var(--accent);padding:10px 14px;text-decoration:none;font-weight:600}
+.replay:hover{background:#234a58}
+@media(max-width:640px){.replay{left:12px;top:58px;font-size:13px;padding:8px 10px}}
 </style>
 <canvas id="map" tabindex="0" aria-label="全球地形。拖动或用方向键平移，滚轮或加减键缩放，点击打开地块属性。"></canvas>
 <header><div class="brand">0P</div><div><h1>地球图集</h1><p>POSTHUMAN EARTH</p></div></header>
+<a class="replay" href="./replay/">▶ 第六轮 · 灾害回放</a>
 <nav aria-label="地图操作">
  <select id="places" aria-label="跳转地区">
   <option value="">跳转地区</option><option value="tibet">青藏高原</option><option value="andes">安第斯山脉</option>
