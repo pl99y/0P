@@ -1,7 +1,7 @@
-import {render,hide} from './render.js?v=water1'
+import {render,hide} from './render.js?v=flow1'
 import {installMap,region} from './map.js?v=atlas2'
 const $=id=>document.getElementById(id)
-const actions={quake:'地震',slide:'滑坡',eruption:'火山喷发',sink:'沉降',storm:'强降水',typhoon:'台风',fire:'山火'}
+const actions={mine:'开采',quake:'地震',slide:'滑坡',eruption:'岩浆喷发',sink:'沉降',storm:'强降雨',typhoon:'台风',fire:'山火'}
 const effects={...actions,ash:'火山灰',aftershock:'余震',tectonic:'地壳位移',debris:'下游堆积',shore:'海陆转换',heavy_rain:'持续暴雨',wave:'海浪'}
 const sample={quake:{quake:1},eruption:{eruption:1,lava:.95,ash:.84},sink:{tectonic:-120},slide:{slide:.85},storm:{storm:1},typhoon:{typhoon:1},fire:{fire:1}}
 const api='https://149.118.130.74:25566'
@@ -58,7 +58,6 @@ $('logout').onclick=()=>{sessionStorage.removeItem('op.debug.v1');location.reloa
 function preview(kind){
  const f={...row,preview:true,events:{...row.events,...sample[kind]}}
  if(kind==='sink')f.delta-=120
- if(kind==='eruption')f.delta+=38
  if(kind==='fire')f.cover*=.76
  return f
 }
@@ -72,7 +71,13 @@ function display(fit=false){
  $('soil').textContent='地表水 '+pct(row.water)+'　湿度 '+pct(row.moisture)
  $('air').textContent=row.temp.toFixed(1)+' °C　降水 '+pct(row.precip)
  $('health').textContent='损伤 '+pct(row.damage)+'　位移 '+row.delta.toFixed(1)+' m'
- const ongoing=Object.entries(row.active).map(([k,left])=>actions[k]+'进行中（含本刻还剩 '+left+' 刻）')
+ const sums=[0,0,0,0,0]
+ for(const [, ...values] of row.deposits)values.forEach((v,i)=>sums[i]+=v)
+ $('flow').innerHTML='<span style="color:#6fe2ff">积水 '+sums[0]+'</span>　<span style="color:#ff965c">熔岩 '+sums[1]+'</span>　凝岩 '+sums[2]+'<br>碎屑 '+sums[3]+'　坑深 '+sums[4]+'　已采 '+row.mined
+ $('source').disabled=row.source==null
+ const e=row.events
+ $('yield').textContent=e._status==null?'':['采得 '+e._count+' · 成本 '+e._cost.toFixed(1),'未探明，可重试','矿藏已空','预算不足'][e._status]
+ const ongoing=Object.entries(row.active).map(([k,left])=>k==='mine'?'开采已结算':actions[k]+'进行中（含本刻还剩 '+left+' 刻）')
  const events=Object.keys(row.events).filter(k=>effects[k]&&!row.active[k]).map(k=>effects[k])
  $('phase').textContent=[choice?actions[choice]+'预演中 · 待提交 T'+(tick+1):'',...ongoing,...events].filter(Boolean).join(' · ')||'当前区块无灾害'
  for(const b of $('tools').children)b.setAttribute('aria-pressed',String(choice===b.dataset.kind))

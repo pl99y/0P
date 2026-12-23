@@ -43,12 +43,18 @@ function prepare(parts,angle){
    const {marine,fresh,dry}=hydro
    report={marine,fresh,dry,h,m,green,snow,wet}
   }
+  const deposits=new Map((state.deposits||[]).map(r=>[r[0],r]))
   const [x,y]=[[i,-j],[j,i],[-i,j],[-j,-i]][angle]
   const q=(turn+angle)%4
   const Z=new Float32Array(129*129),mask=new Uint8Array(Z.length)
   for(let b=0;b<=128;b++)for(let a=0;a<=128;a++){
    const n=index(a,b,q),o=b*129+a
    Z[o]=hydro?(m[n]>=128||hydro.lake[n]?h[n]*scale:0):m[n]>=128?Math.max(0,h[n])*scale:0
+   const d=deposits.get((n%129>>3)+16*Math.floor(n/1032))
+   if(d&&m[n]>=128){
+    const taper=Math.min(n%129%8,Math.floor(n/129)%8,8-n%129%8,8-Math.floor(n/129)%8)/4
+    Z[o]=Math.max(0,Z[o]+(d[2]+d[3]+d[4]-d[5])*scale*taper)
+   }
    mask[o]=m[n]
   }
   if(hydro&&!i&&!j){
@@ -67,7 +73,7 @@ function prepare(parts,angle){
     }
    }
   }
-  return {flowKey:flow?.key,supplyKey:flow?.supply.join(),canopy,hydro,site,cache:local.cache,h,m,green,snow,wet,state,x,y,q,Z,mask}
+  return {deposits,flowKey:flow?.key,supplyKey:flow?.supply.join(),canopy,hydro,site,cache:local.cache,h,m,green,snow,wet,state,x,y,q,Z,mask}
  }).sort((a,b)=>a.x+a.y-b.x-b.y)
  if(report)report.ms=flow.ms+mapping
 }
@@ -91,6 +97,8 @@ function raster({width:w,height:h,left,top,ratio}){
    if(Y-(high+10)*ratio>=h||Y+(a===127||b===127?44:10-low)*ratio<0)continue
    const u=index(a,b,q),v=index(a+1,b,q),f=index(a,b+1,q),g=index(a+1,b+1,q)
    const id=Math.min(u,v,f,g),seed=id+site.seed*16741
+   const dxCell=id%129,dyCell=Math.floor(id/129)
+   const deposit=p.deposits.get((dxCell>>3)+16*(dyCell>>3))
    const height=(p.h[u]+p.h[v]+p.h[f]+p.h[g])*.25
    const depth=Math.max(0,-height)
    const ocean=waterColor(depth,cold)
@@ -161,8 +169,20 @@ function raster({width:w,height:h,left,top,ratio}){
       soil=shade(soil,.80+.15*sample)
      }
     }
-    const color=mixed&&land<170&&land>94?(land<128?0xffe1fff4:0xffa6daf7):
+    let color=mixed&&land<170&&land>94?(land<128?0xffe1fff4:0xffa6daf7):
      land<128?shade(water,.98+sample*.04):shade(soil,lit*(trees?.8+sample*.4:.94+sample*.12))
+    if(deposit){
+     const [,pool,hot,rock,soil,pit]=deposit
+     const dx=ax+bx*r+cx*t,dy=ay+by*r+cy*t
+     const rim=noise(dx*1.3,dy*1.3,origin)-.5
+     const radius=Math.hypot(dx%8-4,dy%8-4)+rim*.92
+     const size=Math.min(3.6,1.6+Math.sqrt(pool+hot+rock+soil+pit)*.43)
+     if(radius<size+sample*.25){
+      const surface=hot?(sample>.68?0x63deff:0x205bff):pool&&radius<size*((rock||soil)?.58:.86)?(radius<size*.45?0xb48029:0xdfc65a):
+       soil&&(!rock||sample>.4)?0x558bba:rock?0x524550:radius<size*.61?0x312331:0x708ca3
+      color=shade(surface,.73+sample*.41)
+     }
+    }
     cells++
     for(let dx=-half;dx<half;dx++){
      const xx=U+dx

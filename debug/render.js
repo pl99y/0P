@@ -1,5 +1,5 @@
 import {cyclone,wildfire} from '../fine/weather.js?v=cloud1'
-import {hash,clamp,surface,spread} from '../fine/surface.js?v=engine1'
+import {hash,clamp,surface} from '../fine/surface.js?v=engine1'
 const $=s=>document.querySelector(s), canvas=$('#land'), ctx=canvas.getContext('2d')
 const pause=$('#pause')
 const N=129*129, layer=document.createElement('canvas')
@@ -8,7 +8,7 @@ const overview=document.createElement("canvas")
 let destinations=[],cursor=0,backdrop,frames=0,since=0,fps=0
 const lc=layer.getContext('2d'), out=$('output')
 let loop=0,data,angle=0,x=0,y=0,z=1,focus,frame=0
-let state,previous,terrain,flows
+let state,previous,terrain,sourcePoint,plumes
 let parts=[],scale,outline=[],ghost=[],worker,stamp=0,job=0,queued=false,dirty=true,view,lastCost=0,level=1,lost=[],priorLand=0
 const scaleView=()=>Math.min(canvas.width/2160,canvas.height/1420)*z
 function request(){
@@ -20,7 +20,7 @@ function request(){
  const top=Math.max(-1024,Math.min(2616-height/ratio,Math.round((675-y/s)*ratio-height/2)/ratio))
  if(view&&!dirty&&view.ratio===ratio&&Math.abs(view.left-left)*ratio<65&&Math.abs(view.top-top)*ratio<65&&view.width===width&&view.height===height)return
  if(!worker){
-  worker=new Worker(new URL('./ridge.js?v=water1',import.meta.url),{type:'module'})
+  worker=new Worker(new URL('./ridge.js?v=flow1',import.meta.url),{type:'module'})
   worker.onerror=()=>{$('#notice').textContent='地形绘制失败，请刷新页面';job=0}
   worker.onmessage=({data:r})=>{
    job=0
@@ -104,12 +104,13 @@ function bake(model){
  if(!model){backdrop=null;dirty=true;stamp++;request()}
  focus=land.length?[fx/land.length,fy/land.length]:[1024,764]
  hot=land.length?land.reduce((a,b)=>a.h>b.h?a:b):null
- flows=[]
- for(const k of ['slide','debris','lava']){
-  const power=state.events[k]||(k==='lava'?state.events.eruption:0)
-  if(power)flows.push({kind:k,power,cells:spread(grid,land,k,power,state.events.entry)})
+ const pointAt=i=>grid[(i%16*8+4)+(Math.floor(i/16)*8+4)*129]
+ sourcePoint=state.source==null?null:pointAt(state.source)
+ plumes=[]
+ for(const [i,,hot,,soil] of state.deposits||[]){
+  if(hot||soil&&state.events.slide)plumes.push({p:pointAt(i),lava:!!hot})
  }
- data.ms??=0
+
 }
 function atmosphere(t,s){
  const e=state.events,storm=e.typhoon||e.storm_power||e.storm
@@ -188,28 +189,14 @@ function atmosphere(t,s){
    ctx.beginPath();ctx.ellipse(...focus,r,r*.5,0,0,Math.PI*2);ctx.stroke()
   }
  }
- for(const {kind,cells,power} of flows){
-  if(!cells.length)continue
-  const lava=kind==='lava',stage=t%9
-  const head=stage/5*cells.reduce((d,v)=>Math.max(d,v.d),1)
-  for(const {p,d,weight,end,parent} of cells){
-   if(d>head)continue
-   const a=stage-d*5/(cells.at(-1).d||1)
-   const r=(end?10:7)*(weight+.4)
-   ctx.fillStyle=lava?(a<2?'#ff822c':a<4?'#a93b25':'#493d40'):(end?'#d3a069':'#926342')
-   const steps=parent?Math.ceil(Math.hypot(parent.x-p.x,parent.y-p.y)/4):0
-   for(let n=0;n<=steps;n++){
-    const q=n/(steps+1),width=r*(.75+.35*hash(p.n+n))
-    const x=p.x+(parent?parent.x-p.x:0)*q,y=p.y+(parent?parent.y-p.y:0)*q
-    ctx.fillRect(x-width,y-width*.6,width*2,width*1.2)
-   }
-   for(let i=0;i<8;i++){
-    ctx.fillStyle=lava&&a<2?'#ffe48a':i%2?'#513e33':'#cda578'
-    ctx.fillRect(p.x+(hash(i+p.n)-.5)*r*2,p.y+(hash(i*3+p.n)-.5)*r,2,2)
-   }
-  }
-  const p=cells[lava?0:Math.min(cells.length-1,Math.floor(stage/5*cells.length))].p
-  for(let i=0;i<100*power;i++){
+ if(sourcePoint){
+  const {x,y}=sourcePoint
+  ctx.strokeStyle=state.preview?'#fff3a7':'#ffd275'
+  ctx.lineWidth=1.6/s
+  ctx.beginPath();ctx.ellipse(x,y,Math.max(52,12/s),Math.max(26,6/s),0,0,Math.PI*2);ctx.stroke()
+ }
+ for(const {p,lava} of plumes){
+  for(let i=0;i<28;i++){
    const q=(hash(i+6)+t*.62)%1
    ctx.fillStyle=lava&&q<.25?'#ff9325':lava?'#8f8580':'#e5c59b'
    ctx.globalAlpha=1-q
@@ -328,12 +315,14 @@ $('#ruins').onclick=()=>{
  x=(1024-a)*base*z;y=(675-b)*base*z;move()
  $('#notice').textContent=(hub?'旧工业聚落':'废弃村落')+' · '+((cursor-1)%destinations.length+1)+' / '+destinations.length+' · 合成示意，再点切换'
 }
-$('#focusTile').onclick=()=>{
+$('#source').onclick=()=>focusLocal(true)
+$('#focusTile').onclick=()=>focusLocal(false)
+function focusLocal(source){
  if(!data)return
  z=Math.min(32,2.2/Math.min(canvas.width/2160,canvas.height/1420))
  const s=Math.min(canvas.width/2160,canvas.height/1420)*z
  const near=(a,b)=>Math.hypot(a.x-focus[0],a.y-focus[1])<Math.hypot(b.x-focus[0],b.y-focus[1])?a:b
- const target=flows[0]?.cells[0]?.p||(lost.length?lost.reduce(near):land.length?land.reduce(near):null)
+ const target=source?sourcePoint:(lost.length?lost.reduce(near):land.length?land.reduce(near):null)
  x=(1024-(target?.x??focus[0]))*s;y=(675-(target?.y??focus[1]))*s;move()
 }
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.offsetX-canvas.width/2,e.offsetY-canvas.height/2)}
