@@ -32,6 +32,16 @@ footer{justify-content:space-between;flex-wrap:wrap;font-size:12px;line-height:1
 @media(max-width:660px){#samples{margin-bottom:10px;gap:5px}#samples button{padding:5px 8px;font-size:12px}}
 header{min-height:58px}nav{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-bottom:14px}nav button{padding:7px 1px;font-size:13px}
 @media(max-width:760px){nav{grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px}nav button{padding:5px 0;font-size:12px}}
+#chain{order:-30;grid-column:1/-1;letter-spacing:.08em}
+.rail .after{display:none}.chain .rail .after{display:block}
+#scale{font-size:12px;color:#acc9c8;display:block;margin-top:6px}
+@media(min-width:901px){.scene{min-height:clamp(420px,57vh,690px)}}
+@media(max-width:660px){.chain .rail button{font-size:11px;padding:2px}}
+@media(min-width:901px) and (max-height:900px){
+ aside{padding:14px 20px;gap:12px}section{padding-top:10px}#caption{min-height:82px}
+ dl div{padding:5px 0}#hint{display:none}.scene{min-height:clamp(390px,calc(100vh - 340px),560px)}
+ .timeline{padding:10px 20px}
+}
 </style>
 <main>
 <header><a href="../"><b class="brand">0P</b>← 地球图集</a><small>FIELD NOTES　/　01</small></header>
@@ -42,15 +52,15 @@ header{min-height:58px}nav{display:grid;grid-template-columns:repeat(8,1fr);gap:
 <div class="scene"><canvas aria-label="64 × 64 等距沙盘，可拖动、滚轮缩放" tabindex="0"></canvas>
 <div id="site" class="mono"></div>
 <div class="cam"><button title="左转" aria-label="左转">↶</button><button title="右转" aria-label="右转">↷</button><button title="缩小" aria-label="缩小">−</button><button title="放大" aria-label="放大">+</button><button title="复位" aria-label="复位">◎</button></div></div>
-<aside><div><span id="tag" class="label"></span><h1></h1><p id="meta"></p></div>
+<aside><div><span id="tag" class="label"></span><h1></h1><p id="meta"></p><span id="scale"></span></div>
 <section id="caption"><h2></h2><p id="story"></p></section>
 <section><small id="label">当月记录　/　模拟值</small><dl></dl></section>
 <span id="hint">拖动平移 · 滚轮缩放 · Q / E 旋转<br>空格播放或暂停</span></aside>
 </div>
-<div class="timeline"><button id="toggle"></button><div class="rail"><input type="range" min="0" max="1000" aria-label="事件进度"><div class="row"><button>事前</button><button>高峰</button><button>事后</button></div></div>
+<div class="timeline"><button id="toggle"></button><div class="rail"><input type="range" min="0" max="1000" aria-label="事件进度"><div class="row"><button>事前</button><button>高峰</button><button>事后</button><button class="after">雨后</button></div></div>
 <select id="rate" aria-label="播放速度"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
 </div>
-<footer><span>世界引擎离线片段 · 风暴和海啸使用合成输入。天气百分比为归一化指数。自由试演只借用事件参数。格内地形、路径和播放时长为示意。</span><a href="../replay/">早期灾害回放 ↗</a></footer>
+<footer><span>世界引擎离线片段 · 联合演示、风暴和海啸使用合成输入。天气百分比为归一化指数。自由试演只借用事件参数。格内地形、路径和播放时长为示意。</span><a href="../replay/">早期灾害回放 ↗</a></footer>
 </main>
-<script type="module" src="./scene.js?v=3"></script>
+<script type="module" src="./scene.js?v=4"></script>
 </html>

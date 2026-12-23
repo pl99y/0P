@@ -1,3 +1,4 @@
+import {route} from './route.js';
 import {buildLand} from '../terrain-v1/relief.js';
 
 // Inputs are the compact cell record and an optional row-major 64 × 64 terrain.
@@ -39,6 +40,7 @@ export function plan(d,land){
  const choose=(list,score)=>{let best=null;for(const p of list)if(!best||score(p)>score(best))best=p;return best};
  const center=p=>Math.hypot(p.x-31.5,p.y-31.5);
  const result={tiles,dx,dy,snow,dry,kind};
+ if(d.kind==='chain')Object.assign(result,route(land,d.relief));
  if(d.kind==='typhoon'){
   const target=choose(shore,p=>-center(p))||tiles[32*64+32];
   result.cx=target.x;result.cy=target.y;
