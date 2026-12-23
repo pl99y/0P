@@ -1,3 +1,4 @@
+import {cyclone,wildfire} from './weather.js?v=cloud1'
 import {hash,clamp,surface,spread} from './surface.js?v=engine1'
 const $=s=>document.querySelector(s), canvas=$('canvas'), ctx=canvas.getContext('2d')
 const names={peak:'喜马拉雅山 · 珠峰附近',fjord:'阿拉斯加 · 海岸',reef:'波拉波拉 · 环礁',isle:'拉罗汤加 · 孤岛'}
@@ -171,22 +172,7 @@ function atmosphere(t,s){
   }
  }
  ctx.globalAlpha=1
- if(storm){
-  // A block samples only a portion of the cyclone. Extend the spiral past its edges.
-  ctx.save()
-  ctx.globalCompositeOperation='source-atop'
-  const eye=1024+Math.sin(.27*t)*900
-  ctx.translate(eye,690);ctx.scale(1,.54)
-  const cloud=ctx.createRadialGradient(0,0,90,0,0,1420)
-  cloud.addColorStop(0,'#d9f5ff00');cloud.addColorStop(.1,'#f5fcff82');cloud.addColorStop(1,'#9bbad500')
-  ctx.fillStyle=cloud;ctx.globalAlpha=storm;ctx.fillRect(-1450,-1450,2900,2900)
-  for(let i=0;i<1500;i++){
-   const r=105+hash(i+7)*1460,a=t*.48+r*.0039+i%3*2.094+hash(i+4)*.72
-   ctx.globalAlpha=storm*(.07+hash(i+33)*.26)
-   ctx.fillStyle='#eaf8ff';ctx.fillRect(Math.cos(a)*r,Math.sin(a)*r,28+r*.02,20+r*.015)
-  }
-  ctx.restore()
- }
+ if(storm)cyclone(ctx,t,storm,data.site.lat)
  if(quake){
   ctx.strokeStyle='#ffd596';ctx.lineWidth=3*px
   for(let i=0;i<3;i++){
@@ -223,14 +209,7 @@ function atmosphere(t,s){
   }
   ctx.globalAlpha=1
  }
- if(e.fire){
-  for(const p of burned.length?burned:forest){
-   if(Math.abs(p.x-(t*245%2300))>95)continue
-   ctx.globalAlpha=.9;ctx.fillStyle='#fd752d';ctx.fillRect(p.x,p.y-4,5,5)
-   ctx.fillStyle='#ffe28c';ctx.fillRect(p.x+1,p.y-5-4*Math.sin(t*8+p.x),2,5)
-   ctx.globalAlpha=.3;ctx.fillStyle='#b3a19a';ctx.fillRect(p.x+p.r*26,p.y-45*p.r,9,11)
-  }
- }
+ if(e.fire)wildfire(ctx,t,burned.length?burned:forest)
  if(e.dust||e.ash){
   ctx.fillStyle=e.dust?'#f6ce81':'#877e76'
   ctx.globalCompositeOperation='source-atop'
