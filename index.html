@@ -73,19 +73,24 @@ a{color:#d3e4dc}
 #scene #fit{font-size:14px;padding-inline:14px}
 @media(max-width:640px){.hud{font-size:11px;left:5px;right:5px}.hud span{padding:7px}#scene .bar:last-child{flex-wrap:wrap;gap:3px}}
 @media(max-height:480px){#scene .bar:last-child{display:none}#scene .bar{padding:4px 10px}.pad{bottom:4px}}
+#summit{position:absolute;transform:translate(-50%,-100%);margin-top:-12px;padding:4px 8px;font-size:12px;white-space:nowrap;pointer-events:none;color:#ffe5a6;border-radius:5px;background:#112637ee;border:1px solid #efc07888}
+#summit:after{content:"";position:absolute;top:100%;left:50%;height:12px;border-left:2px solid #ffcb68}
+#summit:before{content:"";position:absolute;top:calc(100% + 10px);left:calc(50% - 2px);background:#ffdc7d;box-shadow:0 0 0 2px #463c26;width:6px;height:6px;border-radius:50%}
+#scene #exaggerate{font-size:13px;color:var(--accent);white-space:nowrap}
+@media(max-width:390px){#scene .pad button{min-width:32px;padding:5px}#scene #fit{padding-inline:7px}.pad{gap:3px}}
 </style>
 <canvas id="map" tabindex="0" aria-label="全球地形。拖动或用方向键平移，滚轮或加减键缩放，点击打开地块属性。"></canvas>
 <header><div class="brand">0P</div><div><h1>地球图集</h1><p>POSTHUMAN EARTH</p></div></header>
 <a class="replay" href="./replay/">▶ 第六轮 · 灾害回放</a>
-<button id="sample" disabled>进入像素沙盘 ↗</button>
+<button id="sample" disabled>珠峰沙盘 ↗</button>
 <dialog id="scene" aria-labelledby="scene-name">
  <div class="bar"><div><strong id="scene-name"></strong><br><small id="location"></small></div><button id="back" autofocus>← 返回地图</button></div>
  <div class="stage">
   <canvas id="pixel" tabindex="0" aria-label="等距沙盘，拖动平移，滚轮缩放，Q 和 E 旋转，点选物件"></canvas>
-  <div class="hud"><span id="readout"></span><span id="scale"></span></div>
-  <div class="pad"><button id="left" aria-label="左转九十度">↶</button><button id="right" aria-label="右转九十度">↷</button><button id="minus" aria-label="缩小沙盘">−</button><button id="fit">全景</button><button id="plus" aria-label="放大沙盘">＋</button></div>
+  <div id="summit" hidden></div><div class="hud"><span id="readout"></span><span id="scale"></span></div>
+  <div class="pad"><button id="exaggerate" title="切换地形垂直比例" hidden>高度 ×5</button><button id="left" aria-label="左转九十度">↶</button><button id="right" aria-label="右转九十度">↷</button><button id="minus" aria-label="缩小沙盘">−</button><button id="fit">全景</button><button id="plus" aria-label="放大沙盘">＋</button></div>
  </div>
- <div class="bar"><span id="metrics"></span><small>拖动平移 · 滚轮或双指缩放 · 局部地形为程序生成</small></div>
+ <div class="bar"><span id="metrics"></span><small><span id="source"></span></small></div>
 </dialog>
 <nav aria-label="地图操作">
  <select id="places" aria-label="跳转地区">
@@ -105,5 +110,5 @@ a{color:#d3e4dc}
  </div>
  <p>地貌色彩与山体为示意 · <a href="https://www.ncei.noaa.gov/products/etopo-global-relief-model">NOAA ETOPO 2022</a> · <a href="https://www.naturalearthdata.com/">Natural Earth</a></p>
 </footer>
-<script type="module" src="./terrain-v1/atlas.js?v=iso1"></script>
+<script type="module" src="./terrain-v1/atlas.js?v=peak1"></script>
 </html>

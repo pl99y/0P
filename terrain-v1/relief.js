@@ -27,7 +27,17 @@ function biome(kind) {
 }
 
 /** Return 64×64 cells in row-major order, with x increasing inside each row. */
-export function buildLand({seed, alt, lat, kind, fraction}) {
+export function buildLand({seed, alt, lat, kind, fraction, dem, relief}) {
+  if(dem){
+    const floor=Math.min(...dem);
+    return Array.from(dem,(meters,i)=>{
+      const x=i%64,y=i>>6;
+      const slope=Math.hypot(dem[i+(x<63?1:-1)]-meters,dem[i+(y<63?64:-64)]-meters);
+      const snow=meters>5460+Math.min(670,slope*.65)+noise(seed,x,y)*155;
+      const material=snow?'snow':meters<4480?'grass':meters<4770?'earth':'rock';
+      return {meters,rise:(meters-floor)*Math.sqrt(216)/1282,h:0,material,object:null};
+    });
+  }
   seed |= 0;
   const type = biome(String(kind || ''));
   const share = Number.isFinite(fraction) ? clamp(fraction, 0, 1000)
@@ -68,7 +78,7 @@ export function buildLand({seed, alt, lat, kind, fraction}) {
     const hills = broad * .59 + ridge * .30 + fine * .11;
     const mountain = type === 'snow' ? 2.6 : type === 'desert' ? .25 : 1.05;
     const height = (1.1 + 9.1 * hills + 3.0 * elevation + mountain) * inland - creek * 1.9;
-    const h = beach ? 1 : clamp(Math.round(height), 1, 12);
+    const h = beach ? 1 : Math.max(1,height);
 
     const grove = field(seed + 165, u * 6, v * 6.7) + .18 * (fine - .5);
     const surface = noise(seed + 219, x, y);
@@ -90,6 +100,8 @@ export function buildLand({seed, alt, lat, kind, fraction}) {
       else if (h > 1 && grove > .42 && surface > .88) object = 'bush';
       else if (surface > .976) object = 'rock';
     }
-    return {h, material, object};
+    const amplitude=clamp((relief||500)*.045,14,200);
+    const relative=landCount<COUNT?h/13:Math.max(0,h-1.1-3*elevation-mountain)/9.1;
+    return {h:2+relative*amplitude,material,object:object==='pine'?'pine':null};
   });
 }
