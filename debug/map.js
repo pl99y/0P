@@ -23,6 +23,10 @@ function point(face,x,y) {
 export function installMap(open){
  const canvas=$('map'),ctx=canvas.getContext('2d')
  let lat=0,lon=0,z=1,drag=null,frame=0,hover
+ const atlas=new Image()
+ atlas.onload=redraw
+ atlas.onerror=()=>{$('coords').textContent='地形底图加载失败，请刷新'}
+ atlas.src=new URL('../terrain-v1/relief.webp',import.meta.url)
  const span=()=>Math.min(canvas.width/360,canvas.height/180)*z
  function geo(x,y){return [lat+(canvas.height/2-y)/span(),wrap(lon+(x-canvas.width/2)/span())]}
  function draw(){
@@ -33,8 +37,16 @@ export function installMap(open){
   const top=Math.max(0,h/2+(lat-90)*s),bottom=Math.min(h,h/2+(lat+90)*s)
   ctx.save();ctx.beginPath();ctx.rect(left,top,rightEdge-left,bottom-top);ctx.clip()
   ctx.fillStyle='#535d64';ctx.fillRect(0,0,w,h)
+  if(atlas.naturalWidth){
+   const period=360*s,y=h/2+(lat-90)*s
+   for(let n=-1;n<=1;n++){
+    const x=w/2+(-180-lon+360*n)*s
+    const a=Math.max(x,left),b=Math.min(x+period,rightEdge)
+    if(b>a&&bottom>top)ctx.drawImage(atlas,(a-x)*6/s,(top-y)*6/s,(b-a)*6/s,(bottom-top)*6/s,a,top,b-a+.25,bottom-top)
+   }
+  }
   const step=z<3?30:z<10?10:2
-  ctx.strokeStyle='#84909966';ctx.font='11px monospace';ctx.fillStyle='#b3bec5'
+  ctx.strokeStyle='#ddf9ff36';ctx.font='11px monospace';ctx.fillStyle='#f4ffff'
   for(let a=-90;a<=90;a+=step){
    const y=h/2+(lat-a)*s
    ctx.fillRect(left,y,5,1);ctx.fillText(a+'°',left+9,y-4)
@@ -59,10 +71,23 @@ export function installMap(open){
     }
     ctx.closePath()
     ctx.strokeStyle='#26353d80';ctx.stroke()
-    if(hover===id){ctx.fillStyle='#f8d59a';ctx.fill()}
+    if(hover===id){ctx.fillStyle='#ffdf8e66';ctx.fill();ctx.strokeStyle='#fff2a6';ctx.stroke()}
    }
    if(z>=4)for(let y=top;y<bottom;y+=jump)for(let x=left;x<rightEdge;x+=jump)paint(cube(...geo(x,y)))
    if(hover)paint(hover.split(':').slice(1).filter((_,i)=>i!==1).map(Number))
+  }
+  for(const opt of Array.from($('go').options).slice(1)){
+   const [a,b]=opt.value.split(',').map(Number)
+   const x=w/2+wrap(b-lon)*s,y=h/2+(lat-a)*s
+   if(x<left||x>rightEdge||y<top||y>bottom)continue
+   ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fillStyle='#ffdc83';ctx.fill()
+   ctx.strokeStyle='#152833';ctx.lineWidth=1.6;ctx.stroke()
+   if(w>650||z>2){
+    ctx.font='bold 12px system-ui';ctx.lineWidth=3;ctx.lineJoin='round'
+    ctx.textAlign=x+105>rightEdge?'right':'left'
+    const label=x+(ctx.textAlign==='right'?-9:9)
+    ctx.strokeText(opt.text,label,y+4);ctx.fillText(opt.text,label,y+4)
+   }
   }
   ctx.restore()
  }
@@ -90,7 +115,11 @@ export function installMap(open){
   hover=locate(e);redraw()
  }
  canvas.onpointerup=e=>{
-  const id=locate(e)
+  let id=locate(e)
+  for(const opt of Array.from($('go').options).slice(1)){
+   const [a,b]=opt.value.split(',').map(Number)
+   if(Math.hypot(e.offsetX-canvas.width/2-wrap(b-lon)*span(),e.offsetY-canvas.height/2-(lat-a)*span())<7)id=key(cube(a,b))
+  }
   if(id&&drag&&Math.hypot(e.offsetX-drag[0],e.offsetY-drag[1])<5)open(id)
   drag=null
  }

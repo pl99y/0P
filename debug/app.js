@@ -1,5 +1,5 @@
 import {render,hide} from './render.js?v=region1'
-import {installMap,region} from './map.js?v=region1'
+import {installMap,region} from './map.js?v=atlas2'
 const $=id=>document.getElementById(id)
 const actions={quake:'地震',slide:'滑坡',eruption:'火山喷发',sink:'沉降',storm:'强降水',typhoon:'台风',fire:'山火'}
 const effects={...actions,ash:'火山灰',aftershock:'余震',tectonic:'地壳位移',debris:'下游堆积',shore:'海陆转换',heavy_rain:'持续暴雨',wave:'海浪'}
@@ -49,7 +49,7 @@ async function connect(code){
   clock(s.tick)
   sessionStorage.setItem('op.debug.v1',code.trim())
   $('link').hidden=true;$('pass').value='';$('logout').hidden=false
-  info('已连接 · 请选择一个灰色地块')
+  info('已连接 · 点选地形或金色样区')
  }catch(e){info(e.message);secret=null;sessionStorage.removeItem('op.debug.v1')}
  finally{block(false)}
 }
@@ -91,7 +91,7 @@ for(const [kind,title] of Object.entries(actions)){
 $('cancel').onclick=()=>{pending=null;display();block(false);info('预演已取消，世界未改变')}
 $('back').onclick=()=>{
  $('scene').hidden=true;$('worldnav').hidden=false;$('atlas').hidden=false;hide()
- info(pending?'待提交 · '+pending.key+' · '+actions[pending.kind]:'点选灰格打开区块')
+ info(pending?'待提交 · '+pending.key+' · '+actions[pending.kind]:'点选地图打开区块')
 }
 let nextRead=0
 async function read(k){
