@@ -49,6 +49,7 @@ export function plan(d,land){
   return result;
  }
  if(!landTiles.length)return {...result,submerged:true};
+ if(!['eruption','fire'].includes(d.kind))return {...result,near:p=>adjacent(tiles,p)};
  if(d.kind==='eruption'){
   const vent=choose(landTiles,p=>p.h*.9-center(p)*.7+p.r*4+(p.depth< -2?5:0));
   result.vent=vent.i;

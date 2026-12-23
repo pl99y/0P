@@ -30,9 +30,12 @@ footer{justify-content:space-between;flex-wrap:wrap;font-size:12px;line-height:1
 #samples button[aria-pressed=true]{background:color-mix(in srgb,var(--t) 12%,#10232c);border-color:var(--t);color:var(--t)}
 #site{white-space:pre-line}dd{font-size:14px}
 @media(max-width:660px){#samples{margin-bottom:10px;gap:5px}#samples button{padding:5px 8px;font-size:12px}}
+header{min-height:58px}nav{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-bottom:14px}nav button{padding:7px 1px;font-size:13px}
+@media(max-width:760px){nav{grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px}nav button{padding:5px 0;font-size:12px}}
 </style>
 <main>
-<header><a href="../"><b class="brand">0P</b>← 地球图集</a><nav aria-label="演示地块"><button>火山喷发</button><button>台风过境</button><button>林地野火</button></nav><small>FIELD NOTES　/　01</small></header>
+<header><a href="../"><b class="brand">0P</b>← 地球图集</a><small>FIELD NOTES　/　01</small></header>
+<nav aria-label="演示地块"><button>火山喷发</button><button>台风过境</button><button>林地野火</button></nav>
 <div id="samples" aria-label="切换地块"></div>
 <div class="box">
 <div class="layout">
@@ -47,7 +50,7 @@ footer{justify-content:space-between;flex-wrap:wrap;font-size:12px;line-height:1
 <div class="timeline"><button id="toggle"></button><div class="rail"><input type="range" min="0" max="1000" aria-label="事件进度"><div class="row"><button>事前</button><button>高峰</button><button>事后</button></div></div>
 <select id="rate" aria-label="播放速度"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
 </div>
-<footer><span>模拟记录来自世界引擎。自由试演只借用事件参数。格内地形、路径和播放时长为示意。</span><a href="../replay/">早期灾害回放 ↗</a></footer>
+<footer><span>世界引擎离线片段 · 风暴和海啸使用合成输入。天气百分比为归一化指数。自由试演只借用事件参数。格内地形、路径和播放时长为示意。</span><a href="../replay/">早期灾害回放 ↗</a></footer>
 </main>
-<script type="module" src="./scene.js?v=2"></script>
+<script type="module" src="./scene.js?v=3"></script>
 </html>
