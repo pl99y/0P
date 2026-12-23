@@ -2,9 +2,10 @@
 const N=192;
 export const tileAt=id=>Math.floor(id%N/64)+3*Math.floor(id/N/64);
 const loaded=new Map();
-export function loadTile(tile){
+export function loadTile(tile,coast=false){
+ if(coast)tile=-1;
  if(!loaded.has(tile)){
-   const path=tile===4?'peak.bin':'peak-'+tile+'.bin';
+   const path=tile===-1?'shore.bin':tile===4?'peak.bin':'peak-'+tile+'.bin';
    const request=fetch(new URL(path,import.meta.url)).then(async response=>{
      if(!response.ok)throw Error('HTTP '+response.status);
      const data=new DataView(await response.arrayBuffer());
@@ -18,15 +19,16 @@ export function loadTile(tile){
 
 // Decimate and interpolate on a single aligned lattice, including across tile edges.
 export function mosaic(tiles,resolution){
- const stride=64/resolution, coarse=new Float64Array(N*N), fine=new Array(N*N);
+ const stride=64/resolution, coarse=new Float64Array(N*N).fill(NaN), fine=new Array(N*N);
  for(const [tile,values] of tiles){
    const base=64*(tile%3)+64*N*Math.floor(tile/3);
    for(let i=0;i<4096;i++){
      const x=i%64,y=i>>6;
-     coarse[base+Math.floor(y/stride)*N*stride+Math.floor(x/stride)*stride]+=values[i]/(stride*stride);
+     const j=base+Math.floor(y/stride)*N*stride+Math.floor(x/stride)*stride;
+     coarse[j]=(coarse[j]||0)+values[i]/(stride*stride);
    }
  }
- const value=(x,y)=>x<0||x>=N||y<0||y>=N?0:coarse[y*N+x];
+ const value=(x,y)=>x<0||x>=N||y<0||y>=N?NaN:coarse[y*N+x];
  let floor=Infinity;
  for(const tile of tiles.keys()){
    const base=64*(tile%3)+64*N*Math.floor(tile/3);
@@ -37,7 +39,7 @@ export function mosaic(tiles,resolution){
      let sum=0,weight=0;
      for(let dx=0;dx<2;dx++)for(let dy=0;dy<2;dy++){
        const m=value((a+dx)*stride,(b+dy)*stride);
-       if(!m)continue;
+       if(!Number.isFinite(m))continue;
        const t=(1-Math.abs(u-a-dx))*(1-Math.abs(v-b-dy));
        sum+=t*m;weight+=t;
      }
@@ -45,12 +47,5 @@ export function mosaic(tiles,resolution){
      floor=Math.min(floor,fine[id]);
    }
  }
- return fine.map((meters,i)=>{
-   const east=i%N<N-1?fine[i+1]:undefined;
-   const slope=Math.hypot((east??meters)-meters,(fine[i+N]??meters)-meters);
-   const snow=meters>5460+Math.min(670,slope*.65)+(Math.imul(i+1,2654435761)>>>24)*.6;
-   const material=snow?'snow':meters<4480?'grass':meters<4770?'earth':'rock';
-   return {meters,rise:(meters-floor)*Math.sqrt(216)/1282,h:0,material,
-           object:meters<3400?'pine':null};
- });
+ return fine.map(base=>({base,meters:base}));
 }

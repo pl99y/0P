@@ -1,10 +1,11 @@
+import {initEra,evolve,positionRuins,stopEra,clearSite} from './era.js';
 import {buildLand} from './relief.js?v=range1';
 
 const $=id=>document.getElementById(id);
-import {mosaic,loadTile,tileAt} from './range.js';
-let size=64,W,H,step,ox,oy,tiles=null,factor=5,lines=false;
+import {mosaic,loadTile,tileAt} from './range.js?v=era1';
+let coastal=false,size=64,W,H,step,ox,oy,tiles=null,factor=5,lines=false;
 const detail=$('detail');
-const names={water:'水面',grass:'草甸',earth:'裸地',sand:'沙地',rock:'岩带',snow:'雪地示意',pine:'林带',bush:'灌丛'};
+const names={water:'水面',grass:'草甸',earth:'裸地',sand:'沙地',scar:'断层',rock:'岩带',snow:'雪地示意',pine:'林带',bush:'灌丛'};
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 function index(u,v,r){
  if(u<0||v<0||u>=size||v>=size)return -1;
@@ -62,7 +63,7 @@ function render(grid,r,seed){
    }
  }
  const palette={sand:[227,197,135],grass:[148,171,89],pine:[51,107,75],
-   earth:[172,142,95],rock:[151,145,132],snow:[227,240,246]};
+   earth:[172,142,95],scar:[96,66,54],rock:[151,145,132],snow:[227,240,246]};
  for(let d=0;d<=2*(size-1);d++)for(let u=Math.max(0,d-size+1);u<=Math.min(size-1,d);u++){
    const v=d-u;
    owner=index(u,v,r);
@@ -70,7 +71,7 @@ function render(grid,r,seed){
    const c=grid[owner], [x,y]=project(owner,r);
    const n=corner(u,v),s=corner(u+1,v+1),e=corner(u+1,v),w=corner(u,v+1);
    const water=c.material==='water';
-   const distance=Math.min(1,Math.sqrt((depth?.[owner]||0)/17));
+   const distance=Math.min(1,Math.sqrt((depth?.[owner]||0)/12));
    const ocean=[89-61*distance,213-108*distance,192-54*distance];
    const color=water?ocean:palette[c.object==='pine'?'pine':c.material];
    // A high light from screen left, with a cool ambient component in shade.
@@ -98,7 +99,7 @@ function render(grid,r,seed){
        if(water){
          span(px,a,f,color,1,.025);
          if(depth[owner]===1&&j<7)span(px,b,b+1,[197,241,221],1,0);
-         else if((owner*17)%29<6&&j<4)span(px,b,b+1,[108,180,193],1,0);
+         else if((Math.imul(owner+seed,1914533)>>>7)%29<6&&j<4)span(px,b,b+1,[108,180,193],1,0);
        }else{
          span(px,a,b,color,back,.095);
          span(px,b,f,color,front,.095);
@@ -143,12 +144,16 @@ function paint(){
      ctx.strokeStyle='#152f37';ctx.lineWidth=4;ctx.stroke();
      ctx.strokeStyle='#ffdc7d';ctx.lineWidth=2;ctx.stroke();
    }
+   positionRuins(id=>{
+     const [px,py]=project(id,r);
+     return [dx+px*z,dy+(py-grid[id].h)*z];
+   },z,w,h);
    const pin=$('summit');
    pin.hidden=true;
-   if(summit>=0&&selected<0){
+   if(summit>=0&&selected<0&&!coastal){
      const [px,py]=project(summit,r);
      const x=dx+px*z,y=dy+(py-grid[summit].h)*z;
-     if(x>58&&x<w-58&&y>44&&y<h-30){
+     if(x>58&&x<w-58&&y>44&&y<h-30&&!Array.from($('sites').children).some(b=>Math.abs(parseFloat(b.style.left)-x)<78&&Math.abs(parseFloat(b.style.top)-y)<52)){
        pin.hidden=false;pin.style.left=x+'px';pin.style.top=y+'px';
        pin.textContent='最高格 '+grid[summit].meters.toLocaleString()+' m';
      }
@@ -182,6 +187,7 @@ function turn(dir){
  paint();
 }
 function pick(x,y){
+ clearSite();
  const i=Math.floor(cx+(x-w/2)/z),j=Math.floor(cy+(y-h/2)/z);
  selected=(i>=0&&i<W&&j>=0&&j<H)?cache.ids[j*W+i]-1:-1;
  const c=grid[selected];
@@ -235,42 +241,59 @@ $('scene').onkeydown=e=>{
  if(e.key==='-')zoom(1/1.4);
  if(e.key==='q'||e.key==='e')turn(e.key==='q'?-1:1);
 };
-$('scene').addEventListener('close',()=>{cache=null;grid=null;tiles=null;pointers.clear()});
+$('scene').addEventListener('close',()=>{stopEra();cache=null;grid=null;tiles=null;pointers.clear()});
 export function openLand(cell){
+ coastal=cell.coast;initEra(cell,updateMonth);
  seed=cell.seed;r=0;selected=-1;factor=5;lines=false;
  tiles=cell.dem?new Map([[cell.tile,cell.dem]]):null;
  size=tiles?192:64;
- $('range').hidden=$('exaggerate').hidden=!tiles;
+ $('range').hidden=!tiles;$('tiles').hidden=coastal;
+ $('range').classList.toggle('coast',coastal);$('exaggerate').hidden=!tiles;
  if(tiles){
    depth=null;detail.value='64';
    $('lines').setAttribute('aria-pressed','false');$('lines').textContent='显示边界';
-   setupTiles();rebuild();
+   if(!coastal)setupTiles();rebuild();
    $('scene').showModal();resize();reset();return;
  }
  grid=buildLand(cell);summit=-1;
- // Distance from the nearest dry cell stays fixed when the camera turns.
- depth=grid.map(c=>c.h?0:64);
- const queue=depth.flatMap((d,i)=>d?[]:[i]);
- for(const i of queue){
-   const x=i%64,y=i>>6;
-   for(const j of [index(x-1,y,0),index(x+1,y,0),index(x,y-1,0),index(x,y+1,0)]){
-     if(j>=0&&depth[j]>depth[i]+1){depth[j]=depth[i]+1;queue.push(j)}
-   }
- }
+ computeDepth();
  cache=render(grid,r,seed);
  $('readout').textContent='点选地形查看小格';
  $('scene').showModal();resize();reset();
 }
 
-function rebuild(){
- grid=mosaic(tiles,Number(detail.value));
+function computeDepth(){
+ // Distance from the nearest dry cell stays fixed when the camera turns.
+ depth=grid.map(c=>c.material==='water'?64:0);
+ const queue=depth.flatMap((d,i)=>d?[]:[i]);
+ for(const i of queue){
+   const x=i%size,y=Math.floor(i/size);
+   for(const j of [x?i-1:-1,x<size-1?i+1:-1,i-size,i+size]){
+     if(j>=0&&grid[j]&&depth[j]>depth[i]+1){depth[j]=depth[i]+1;queue.push(j)}
+   }
+ }
+}
+function applyFrame(){
+ evolve(grid);
+ if(coastal)computeDepth();
  vertical(factor);
  summit=grid.reduce((best,c,i)=>c.meters>grid[best].meters?i:best,grid.findIndex(Boolean));
- selected=-1;
- $('readout').textContent='点选地形查看小格';
- $('metrics').textContent='已拼接 '+tiles.size+' / 9 区 · '+(tiles.size*8)+' KiB 高程';
- $('source').textContent=detail.value==='64'?'ETOPO 2022 · 小格均高':'浏览器降采样 · 插值高程';
  cache=render(grid,r,seed);
+}
+function updateMonth(){
+ if(!tiles||!cache)return;
+ const x=cx-ox,y=cy-oy;
+ if(selected>=0){selected=-1;$('readout').textContent='点选地形或遗迹'}
+ applyFrame();
+ cx=ox+x;cy=oy+y;
+ paint();
+}
+function rebuild(){
+ grid=mosaic(tiles,Number(detail.value));
+ selected=-1;
+ $('readout').textContent='点选地形或遗迹';
+ $('metrics').textContent=coastal?'海岸 · 64 × 64':'已拼接 '+tiles.size+' / 9 区 · '+(tiles.size*8)+' KiB 高程';
+ applyFrame();
  if(canvas.clientWidth)reset();
 }
 detail.onchange=()=>{

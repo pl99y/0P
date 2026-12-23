@@ -85,15 +85,37 @@ a{color:#d3e4dc}
 #tiles button.loaded,#lines[aria-pressed=true]{background:#f4d28a;color:#132937;font-weight:bold}
 #tiles button:disabled{opacity:1;cursor:default}
 @media(max-width:650px),(max-height:510px){#range{top:44px;right:4px;padding:4px}#tiles{grid-template-columns:repeat(3,25px);gap:2px;margin:2px 0}#range small{font-size:10px}#range button,#range select{min-height:24px}}
+#coastal{position:absolute;top:192px;left:20px;color:#a5eddd;border-color:#70bdad99}
+#scene #weather,#sites{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#scene #weather{image-rendering:auto}
+#sites{overflow:hidden}
+#sites button{position:absolute;pointer-events:auto;transform:translate(-50%,-100%);padding:0;border:0;background:none;min-height:0;filter:drop-shadow(0 2px 2px #03151a99)}
+#sites button:hover,#sites button:focus-visible{filter:drop-shadow(0 0 5px #ffdd66)}
+#sites canvas{height:100%}
+#era{background:#102733;border-top:1px solid #ffffff21;padding:10px 15px 0}
+.track{display:flex;gap:7px;align-items:center}
+.track input{min-width:60px;flex:1;accent-color:#eeb963;cursor:pointer}
+#scene .track button,#rate{font-size:13px;white-space:nowrap;min-height:32px;padding:4px 9px;border-radius:6px}
+#play{background:#f4d28a;color:#122a37}
+#month{white-space:nowrap;font-size:14px}
+#phase{color:#a0ded4;font-size:14px;margin-top:8px;line-height:1.5}
+#era:not([hidden])+.bar{padding:6px 15px 10px;color:#a6c7c4;font-size:12px}
+#readout{max-width:70%;height:fit-content}
+@media(max-width:850px){.track{flex-wrap:wrap;gap:4px}.track input{order:2;flex:1 0 100%}#era{padding:6px 8px 0}#phase{font-size:12px}#scene .track button,#rate{padding:3px 6px;font-size:12px}#era:not([hidden])+.bar{padding:5px 8px;font-size:11px}}
+@media(max-width:640px){#coastal{left:12px;top:104px;font-size:13px}#scene .bar:first-child small{font-size:10px}#era:not([hidden])+.bar{gap:2px}#scene .track [data-month]{order:3;flex:auto;min-height:25px}#month{margin-left:auto}#scene[open]{height:98dvh;max-height:98dvh}}
+@media(max-height:510px){#phase{margin-top:2px;font-size:11px}.track input{order:0;flex:1}#scene .track [data-month]{display:none}#era{padding:3px 6px}#scene .pad{bottom:0}#scene .bar:first-child small{display:none}}
+#range.coast #tiles,#range.coast small,#range.coast #lines{display:none}
 </style>
 <canvas id="map" tabindex="0" aria-label="全球地形。拖动或用方向键平移，滚轮或加减键缩放，点击打开地块属性。"></canvas>
 <header><div class="brand">0P</div><div><h1>地球图集</h1><p>POSTHUMAN EARTH</p></div></header>
 <a class="replay" href="./replay/">▶ 第六轮 · 灾害回放</a>
 <button id="sample" disabled>喜马拉雅 · 九区 ↗</button>
+<button id="coastal" disabled>阿拉斯加 · 海岸 ↗</button>
 <dialog id="scene" aria-labelledby="scene-name">
  <div class="bar"><div><strong id="scene-name"></strong><br><small id="location"></small></div><button id="back" autofocus>← 返回地图</button></div>
  <div class="stage">
   <canvas id="pixel" tabindex="0" aria-label="等距沙盘，拖动平移，滚轮缩放，Q 和 E 旋转，点选物件"></canvas>
+  <canvas id="weather" aria-hidden="true"></canvas><div id="sites"></div>
   <div id="summit" hidden></div><div class="hud"><span id="readout"></span><span id="scale"></span></div>
   <div id="range" hidden>
     <small>点选邻块 · 北↑</small>
@@ -103,6 +125,14 @@ a{color:#d3e4dc}
   </div>
   <div class="pad"><button id="exaggerate" title="切换地形垂直比例" hidden>高度 ×5</button><button id="left" aria-label="左转九十度">↶</button><button id="right" aria-label="右转九十度">↷</button><button id="minus" aria-label="缩小沙盘">−</button><button id="fit">全景</button><button id="plus" aria-label="放大沙盘">＋</button></div>
  </div>
+ <section id="era" hidden aria-label="离线演化回放">
+  <div class="track"><button id="play">▶ 正放</button><button id="reverse" title="从当前月份倒放">◀ 倒放</button>
+   <select id="rate" aria-label="播放速度"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+   <b id="month"></b><input id="scrub" type="range" min="0" max="36" value="0" aria-label="回放月份">
+   <button data-month="3">风暴 03</button><button data-month="8">强震 08</button><button data-month="20">再震 20</button>
+  </div>
+  <div id="phase"></div>
+ </section>
  <div class="bar"><span id="metrics"></span><small><span id="source"></span></small></div>
 </dialog>
 <nav aria-label="地图操作">
@@ -123,5 +153,5 @@ a{color:#d3e4dc}
  </div>
  <p>地貌色彩与山体为示意 · <a href="https://www.ncei.noaa.gov/products/etopo-global-relief-model">NOAA ETOPO 2022</a> · <a href="https://www.naturalearthdata.com/">Natural Earth</a></p>
 </footer>
-<script type="module" src="./terrain-v1/atlas.js?v=range1"></script>
+<script type="module" src="./terrain-v1/atlas.js?v=era1"></script>
 </html>
