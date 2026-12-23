@@ -1,0 +1,139 @@
+// Pixel rasterizer. Coordinates in the focus tile's projection, one sea datum.
+import {hash,clamp,surface} from '../fine/surface.js?v=engine1'
+let region=[],scale
+const index=(a,b,q)=>q===0?a+(128-b)*129:q===1?b+a*129:q===2?128-a+b*129:128-b+(128-a)*129
+const shade=(c,k)=>0xff000000|Math.min(255,(c&255)*k)|Math.min(255,(c>>8&255)*k)<<8|Math.min(255,(c>>16&255)*k)<<16
+const blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*clamp(t))
+function noise(x,y,seed){
+ const a=Math.floor(x),b=Math.floor(y),k=a+b*4099+seed
+ let u=x-a,v=y-b
+ u=u*u*(3-2*u);v=v*v*(3-2*v)
+ return ((1-u)*hash(k)+u*hash(k+1))*(1-v)+((1-u)*hash(k+4099)+u*hash(k+4100))*v
+}
+function waterColor(depth,cold){
+ return depth<120?blend(cold?[132,201,192]:[123,231,211],cold?[43,115,133]:[21,151,171],depth/120):
+    blend(cold?[43,115,133]:[21,151,171],[17,55,92],Math.log(depth/120)/3.5)
+}
+function prepare(parts,angle){
+ const old=new Map(region.map(p=>[p.site.key,p]))
+ region=parts.map(({tile,state,i,j,turn})=>{
+  const {site}=tile
+  const cached=old.get(site.key)
+  if(cached)tile.cache=cached.cache
+  const {h,m,green,snow,wet}=surface(tile,state)
+  const [x,y]=[[i,-j],[j,i],[-i,j],[-j,-i]][angle]
+  const q=(turn+angle)%4
+  const Z=new Float32Array(129*129),mask=new Uint8Array(Z.length)
+  for(let b=0;b<=128;b++)for(let a=0;a<=128;a++){
+   const n=index(a,b,q),o=b*129+a
+   Z[o]=m[n]>=128?Math.max(0,h[n])*scale:0
+   mask[o]=m[n]
+  }
+  let before
+  if(!i&&!j&&state.events.tectonic<0){
+   before=new Uint8Array(m.length)
+   const shift=state.delta-state.events.tectonic-site.sea
+   for(let k=0;k<m.length;k++)if(tile.rawM[k]>=128&&Math.max(1,tile.rawH[k])+shift>0)before[k]=255
+  }
+  return {before,site,cache:tile.cache,h,m,green,snow,wet,state,x,y,q,Z,mask}
+ }).sort((a,b)=>a.x+a.y-b.x-b.y)
+}
+function raster({width:w,height:h,left,top,ratio}){
+ const pix=new Uint32Array(w*h)
+ const D=ratio>=8?16:ratio>=2?4:1,half=8*ratio/D
+ let cells=0
+ for(const p of region){
+  const {site,Z,mask,green,snow,wet,state,x,y,q}=p
+  const cold=Math.abs(site.lat)>48
+  const ox=Math.round((1024+(x-y)*1024-left)*ratio)
+  const oy=Math.round((255+(x+y)*512-top)*ratio)
+  if(ox+1024*ratio<0||ox-1024*ratio>=w||oy-230*ratio>=h||oy+1068*ratio<0)continue
+  const sides=[region.find(t=>t.x===x&&t.y===y+1),region.find(t=>t.x===x+1&&t.y===y)]
+  for(let b=0;b<128;b++)for(let a=0;a<128;a++){
+   const X=ox+(a-b)*8*ratio,Y=oy+(a+b)*4*ratio
+   if(X+8*ratio<0||X-8*ratio>=w)continue
+   const n=b*129+a,I=Z[n],J=Z[n+1],K=Z[n+129],L=Z[n+130]
+   const low=Math.min(I,J,K,L),high=Math.max(I,J,K,L),relief=high-low
+   if(Y-(high+10)*ratio>=h||Y+(a===127||b===127?44:10-low)*ratio<0)continue
+   const u=index(a,b,q),v=index(a+1,b,q),f=index(a,b+1,q),g=index(a+1,b+1,q)
+   const id=Math.min(u,v,f,g),seed=id+site.seed*16741
+   const height=(p.h[u]+p.h[v]+p.h[f]+p.h[g])*.25
+   const depth=Math.max(0,-height)
+   const ocean=waterColor(depth,cold)
+   const patch=hash((id%129>>2)+41*(id/516|0))*.6+hash(seed)*.4
+   const trees=green[id]&&!snow[id]&&!wet[id]&&height<Math.max(600,4100-Math.abs(site.lat)*42)
+   let c=green[id]?blend([161,178,88],[61,125,86],state.moisture):
+    blend([193,155,100],[105,111,114],height/2700+relief*.013+state.damage*.5)
+   if(trees)c=blend(cold?[30,77,74]:[21,95,66],cold?[106,155,124]:[112,179,79],patch)
+   if(wet[id])c=blend(c,[53,134,155],.7)
+   if(snow[id])c=blend([173,201,222],[248,252,255],patch)
+   const ground=c[0]|c[1]<<8|c[2]<<16,sea=ocean[0]|ocean[1]<<8|ocean[2]<<16
+   const mixed=Math.min(mask[n],mask[n+1],mask[n+129],mask[n+130])<128&&Math.max(mask[n],mask[n+1],mask[n+129],mask[n+130])>=128
+   const amp=Math.min(3,.18*relief+.17,low*.25)
+   const origin=site.seed*3451
+   const ax=u%129,ay=u/129|0,bx=v%129-ax,by=(v/129|0)-ay,cx=f%129-ax,cy=(f/129|0)-ay
+   const detail=(i,j)=>{
+    const r=i/D,t=j/D
+    const base=(I+(J-I)*r)*(1-t)+(K+(L-K)*r)*t
+    if(!i||!j||i===D||j===D)return base
+    const ex=ax+r*bx+t*cx,ey=ay+r*by+t*cy
+    const wave=noise(ex*3,ey*3,origin)-.5+.33*(noise(ex*9,ey*9,origin)-.5)
+    return base+amp*16*r*(1-r)*t*(1-t)*wave
+   }
+   for(let j=0;j<D;j++)for(let i=0;i<D;i++){
+    const U=X+(i-j)*half,V=Y+(i+j)*half*.5
+    if(U+half<=0||U-half>=w)continue
+    const A=D===1?I:detail(i,j),B=D===1?J:detail(i+1,j),C=D===1?K:detail(i,j+1),E=D===1?L:detail(i+1,j+1)
+    const r=(i+.5)/D,t=(j+.5)/D
+    const sample=hash(seed*313+((v-u)*(2*i+1)+(f-u)*(2*j+1)))
+    const land=((1-r)*mask[n]+r*mask[n+1])*(1-t)+((1-r)*mask[n+129]+r*mask[n+130])*t+(mixed?(sample-.5)*22:0)
+    const lit=(.63+.61*clamp(.57+((A-E)*.5+C-B)*D*.054))*(1-.14*state.damage-.12*state.water)
+    let water=sea,soil=ground
+    if(D>1&&land<170){
+     const z=(p.h[u]*(1-r)+p.h[v]*r)*(1-t)+(p.h[f]*(1-r)+p.h[g]*r)*t
+     const rgb=waterColor(Math.max(0,-z),cold)
+     water=rgb[0]|rgb[1]<<8|rgb[2]<<16
+    }
+    if(D>1&&land>=128){
+     const ex=ax+r*bx+t*cx,ey=ay+r*by+t*cy
+     const grove=noise(ex*2,ey*2,origin)+.4*noise(ex*7,ey*7,origin+37)
+     if(trees&&grove<.43)soil=0x6b9f92
+     if(snow[id]&&relief>3&&grove<.39)soil=0x908577
+     soil=shade(soil,.78+.32*grove)
+    }
+    if(p.before&&land<128){
+     const old=((1-r)*p.before[u]+r*p.before[v])*(1-t)+((1-r)*p.before[f]+r*p.before[g])*t
+     if(old>=110&&old<=155)water=0x76b7ff
+     else if(old>155)water=sample>.84?0x719eca:0x897b82
+    }
+    const color=mixed&&land<170&&land>94?(land<128?0xffe1fff4:0xffa6daf7):
+     land<128?shade(water,.98+sample*.04):shade(soil,lit*(trees?.8+sample*.4:.94+sample*.12))
+    cells++
+    for(let dx=-half;dx<half;dx++){
+     const xx=U+dx
+     if(xx<0||xx>=w)continue
+     const frac=Math.abs(dx+.5)/half,mid=dx<0?C:B
+     let start=Math.round(V+half*.5*frac-((1-frac)*A+frac*mid)*ratio)
+     let end=Math.round(V+half*(1-.5*frac)-((1-frac)*E+frac*mid)*ratio)
+     const front=dx<0?b===127&&j===D-1:a===127&&i===D-1
+     const other=sides[dx<0?0:1]
+     if(front&&(!other||other.state.delta!==state.delta)){
+      const stop=other?end+Math.ceil(Math.max(0,state.delta-other.state.delta)*scale*ratio):Math.round(V+half*(1-.5*frac)+36*ratio)
+      for(let yy=Math.max(0,end);yy<Math.min(h,stop);yy++)pix[yy*w+xx]=shade(color,yy-end<3*ratio?.68:.44)
+     }
+     for(let yy=Math.max(0,start);yy<Math.min(h,end);yy++){
+      const grain=hash((yy-V)*257+dx+seed+i*2571+j*331)
+      pix[yy*w+xx]=land>=128&&grain<.22?shade(color,grain<.11?.8:1.16):color
+     }
+    }
+   }
+  }
+ }
+ return {pix,cells,D}
+}
+self.onmessage=({data})=>{
+ const t=performance.now()
+ if(data.parts){scale=data.scale;prepare(data.parts,data.angle)}
+ const {pix,cells,D}=raster(data.view)
+ self.postMessage({buffer:pix.buffer,cells,D,ms:performance.now()-t,view:data.view,id:data.id},[pix.buffer])
+}

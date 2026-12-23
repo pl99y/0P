@@ -3,29 +3,64 @@ import {hash,clamp,surface,spread} from '../fine/surface.js?v=engine1'
 const $=s=>document.querySelector(s), canvas=$('#land'), ctx=canvas.getContext('2d')
 const pause=$('#pause')
 const N=129*129, layer=document.createElement('canvas')
-layer.width=2048;layer.height=1350
+layer.width=1;layer.height=1
+const overview=document.createElement("canvas")
+let backdrop,frames=0,since=0,fps=0
 const lc=layer.getContext('2d'), out=$('output')
 let loop=0,data,angle=0,x=0,y=0,z=1,focus,frame=0
 let state,previous,terrain,flows
-const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*clamp(t))
+let parts=[],scale,outline=[],ghost=[],worker,stamp=0,job=0,queued=false,dirty=true,view,lastCost=0,level=1,lost=[],priorLand=0
+const scaleView=()=>Math.min(canvas.width/2160,canvas.height/1420)*z
+function request(){
+ if(!data||!canvas.width||!canvas.height)return
+ if(job){queued=true;return}
+ const s=scaleView(),ratio=s<.2?.25:s<.72?.5:s<1.4?1:s<2.8?2:s<5.6?4:8
+ const width=Math.min(6144*ratio+8,Math.ceil(canvas.width*ratio/s)+192),height=Math.min(3640*ratio+8,Math.ceil(canvas.height*ratio/s)+192)
+ const left=Math.max(-2048,Math.min(4096-width/ratio,Math.round((1024-x/s)*ratio-width/2)/ratio))
+ const top=Math.max(-1024,Math.min(2616-height/ratio,Math.round((675-y/s)*ratio-height/2)/ratio))
+ if(view&&!dirty&&view.ratio===ratio&&Math.abs(view.left-left)*ratio<65&&Math.abs(view.top-top)*ratio<65&&view.width===width&&view.height===height)return
+ if(!worker){
+  worker=new Worker(new URL('./ridge.js?v=region1',import.meta.url),{type:'module'})
+  worker.onerror=()=>{$('#notice').textContent='地形绘制失败，请刷新页面';job=0}
+  worker.onmessage=({data:r})=>{
+   job=0
+   if(r.id===stamp&&data){
+    view=r.view;level=r.D;data.ms=r.ms
+    layer.width=view.width;layer.height=view.height
+    lc.putImageData(new ImageData(new Uint8ClampedArray(r.buffer),view.width,view.height),0,0)
+    if(view.ratio<=.5&&z<=.36){
+     overview.width=view.width;overview.height=view.height
+     overview.getContext('2d').drawImage(layer,0,0)
+     backdrop=view
+    }
+    paint()
+   }
+   if(queued){queued=false;request()}
+  }
+ }
+ const samples=dirty?parts.map(({tile,state,i,j,turn})=>({i,j,turn,state,tile:{site:tile.site,rawH:tile.rawH,rawM:tile.rawM}})):null
+ job=++stamp
+ worker.postMessage({parts:samples,angle,scale,view:{left,top,width,height,ratio},id:job})
+ dirty=false
+}
+let wait
+function move(){paint();clearTimeout(wait);wait=setTimeout(request,85)}
 let water,coast,land,hot,forest,burned,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,elapsed=0,last=0
 function bake(){
- const t=performance.now()
- const {min,max,site}=data
+ const {site}=data
  terrain=surface(data,state)
  const {h,m,green,snow,wet}=terrain
- const image=lc.createImageData(2048,1350),pix=new Uint32Array(image.data.buffer)
- const alpine=min>2500,cold=Math.abs(site.lat)>48,base=Math.max(0,min+Math.min(0,state.delta-site.sea))
- const scale=Math.min(cold?.15:.105,215/Math.max(1,max+state.delta-site.sea-base))
+ scale=Math.min(.105,215/Math.max(1,...parts.map(p=>p.tile.max+Math.max(0,p.state.delta))))
  const idx=(a,b)=>[a+(128-b)*129,b+a*129,128-a+b*129,128-b+(128-a)*129][angle]
- const byte=v=>Math.min(255,Math.max(0,v|0))
- const color=([r,g,b],k)=>0xff000000|byte(r*k)|byte(g*k)<<8|byte(b*k)<<16
  const H=new Float32Array(N),grid=new Array(N)
- for(let i=0;i<N;i++)H[i]=m[i]>=128?Math.max(0,h[i]-base)*scale:0
- // Limit the rendered cliff at a mixed vertex. Elevation data stays untouched.
- if(!alpine)for(let i=0;i<N;i++){
-  if(H[i]>0&&(m[i-1]<128||m[i+1]<128||m[i-129]<128||m[i+129]<128))
-   H[i]=Math.min(H[i],cold?8:3)
+ for(let i=0;i<N;i++)H[i]=m[i]>=128?Math.max(0,h[i])*scale:0
+ outline=[];ghost=[];lost=[];priorLand=0
+ const drop=state.events.tectonic<0?-state.events.tectonic:0
+ for(let edge=0;edge<4;edge++)for(let step=0;step<128;step++){
+  const [a,b]=[[step,0],[128,step],[128-step,128],[0,128-step]][edge],n=idx(a,b)
+  const u=1024+8*(a-b),v=255+4*(a+b)
+  outline.push([u,v-H[n]])
+  ghost.push([u,v-Math.max(0,h[n]+drop)*scale])
  }
  let fx=0,fy=0
  water=[];coast=[];land=[];forest=[];burned=[]
@@ -41,64 +76,24 @@ function bake(){
   const edge=Math.min(m[i],m[j],m[k],m[l])<128&&Math.max(m[i],m[j],m[k],m[l])>=128
   const slope=Math.max(H[i],H[j],H[k],H[l])-Math.min(H[i],H[j],H[k],H[l])
   const point={x:u,y:v+4-hill,h:height,n,r:seed,dry,edge,slope}
+  if(drop){
+   const before=z=>data.rawM[z]>=128&&Math.max(1,data.rawH[z])+state.delta+drop-site.sea>0
+   const count=Number(before(i))+Number(before(j))+Number(before(k))+Number(before(l))
+   if(count>=2){priorLand++;if(!dry)lost.push(point)}
+  }
   grid[n]=point
   if(dry){land.push(point);fx+=u;fy+=point.y}
   else if(seed<.075)water.push(point)
   if(edge)coast.push(point)
-  const shade=dry?.63+.61*clamp(.57+((H[i]-H[l])*.5+(H[k]-H[j]))*.054):1
   const patch=hash((n%129>>2)+41*(n/516|0))*.6+seed*.4
   const tree=green[n]&&!snow[n]&&!wet[n]&&!edge&&height<Math.max(600,4100-Math.abs(site.lat)*42)&&patch>.22
   if(prior?.[n]&&!green[n])burned.push(point)
   if(tree)forest.push(point)
-  let c
-  if(!dry){
-   const depth=Math.max(0,-height)
-   c=depth<120?mix(cold?[132,201,192]:[123,231,211],cold?[43,115,133]:[21,151,171],depth/120):
-    mix(cold?[43,115,133]:[21,151,171],[17,55,92],Math.log(depth/120)/3.5)
-  }else{
-   const bare=mix([193,155,100],[105,111,114],clamp(height/2700+slope*.013+state.damage*.5))
-   c=green[n]?mix([161,178,88],[61,125,86],state.moisture):bare
-   if(tree)c=mix(cold?[30,77,74]:[21,95,66],cold?[106,155,124]:[112,179,79],patch)
-   if(edge)c=cold?[166,168,147]:[247,220,155]
-   if(wet[n])c=mix(c,[53,134,155],.7)
-   if(snow[n])c=mix([173,201,222],[248,252,255],patch)
-   if(prior?.[n]&&!green[n])c=[86,68,52]
-  }
-  const light=shade*(dry?(.96+seed*.08)*(1-.14*state.damage-.12*state.water):.989+seed*.022)
-  const wall=color(c,.51),darker=color(c,.42),top=color(c,light)
-  const dark=color(c,light*.84),pale=color(c,light*1.16)
-  const sand=cold?0xff92a69d:0xffa6daf7
-  const surf=cold?0xffb7c781:0xffcae676
-  // A vertical strip interpolates the two opposing edges of a projected diamond.
-  for(let dx=-8;dx<8;dx++){
-   const f=Math.abs(dx+.5)/8,mid=dx<0?H[k]:H[j]
-   const topY=Math.round(v+4*f-(H[i]*(1-f)+mid*f))
-   const bottomY=Math.round(v+8-4*f-(H[l]*(1-f)+mid*f))
-   const front=dx<0?b===127:a===127
-   let p=topY*2048+u+dx
-   for(let r=topY;r<bottomY;r++,p+=2048){
-    const grain=hash(p+n)
-    if(edge){
-     const midMask=dx<0?m[k]:m[j],q=(r+.5-topY)/(bottomY-topY)
-     const weight=((1-q)*m[i]+q*m[l])*(1-f)+f*midMask+(grain-.5)*24
-     pix[p]=weight>186?(dry?top:sand):weight>124?sand:weight>105?0xffe1fff4:surf
-    }else if(tree){
-     const crown=hash(((u+dx)>>1)+1024*(r>>1))
-     pix[p]=crown<.26?dark:crown>.76?pale:top
-    }else pix[p]=dry&&grain<.24?(grain<.12?dark:pale):top
-   }
-   if(front)for(let r=bottomY,p=bottomY*2048+u+dx;r<v+44-4*f;r++,p+=2048)
-    pix[p]=r<v+14-4*f?wall:darker
-  }
-  if(tree){
-   // One two-pixel fleck is a canopy patch. Never draw a tree-sized sprite.
-   for(let q=0;q<7;q++){
-    const p=(Math.round(point.y+hash(n+q*83)*3-1.5))*2048+u+Math.floor(hash(n+q*13)*9-4)
-    pix[p]=color(c,light*.65);pix[p-2048]=color(c,light*1.28)
-   }
-  }
  }
- lc.putImageData(image,0,0)
+ const sinking=drop>0
+ $('#fall').hidden=!sinking
+ if(sinking)$('#fall').textContent='↓ '+drop+' m · 虚线为原高度'+(lost.length?' · 橙色淹没 '+(lost.length*100/priorLand).toFixed(1)+'% 陆格':'')
+ backdrop=null;dirty=true;stamp++;request()
  focus=land.length?[fx/land.length,fy/land.length]:[1024,764]
  hot=land.length?land.reduce((a,b)=>a.h>b.h?a:b):null
  flows=[]
@@ -106,15 +101,15 @@ function bake(){
   const power=state.events[k]||(k==='lava'?state.events.eruption:0)
   if(power)flows.push({kind:k,power,cells:spread(grid,land,k,power,state.events.entry)})
  }
- data.ms=performance.now()-t
+ data.ms??=0
 }
 function atmosphere(t,s){
  const e=state.events,storm=e.typhoon||e.storm_power||e.storm
  const precip=Math.max(state.precip,storm||0)
- const snow=precip>.01&&state.temp<1
- const rain=precip>.01&&state.temp>-1
+ const snow=!storm&&precip>.01&&state.temp<1
+ const rain=precip>.01&&!snow
  const quake=e.quake||e.aftershock||e.shock
- const px=Math.max(.8,1/s)
+ const px=Math.max(.38,1/s)
  // Clip travelling cloud shadows to the projected block.
  ctx.save()
  ctx.globalCompositeOperation='source-atop'
@@ -162,7 +157,22 @@ function atmosphere(t,s){
   }
  }
  ctx.globalAlpha=1
- if(storm)cyclone(ctx,t,storm,data.site.lat)
+ if(e.typhoon)cyclone(ctx,t,e.typhoon,data.site.lat)
+ else if(storm){
+  ctx.save()
+  ctx.beginPath();for(const [a,b] of outline)ctx.lineTo(a,b);ctx.closePath();ctx.clip()
+  for(let i=0;i<14;i++){
+   const u=((i*533+t*52)%3000)-500,v=350+hash(i)*680
+   const cloud=ctx.createRadialGradient(u,v,0,u,v,440)
+   cloud.addColorStop(0,'#22385252');cloud.addColorStop(1,'#31496200')
+   ctx.fillStyle=cloud;ctx.fillRect(u-440,v-440,880,880)
+  }
+  if(!paused&&t%7<.16){
+   ctx.strokeStyle='#e2f4ff';ctx.lineWidth=px*2
+   ctx.beginPath();ctx.moveTo(970,440);ctx.lineTo(905,563);ctx.lineTo(949,548);ctx.lineTo(883,689);ctx.stroke()
+  }
+  ctx.restore()
+ }
  if(quake){
   ctx.strokeStyle='#ffd596';ctx.lineWidth=3*px
   for(let i=0;i<3;i++){
@@ -210,7 +220,30 @@ function atmosphere(t,s){
  }
  ctx.globalAlpha=1
 }
+function boundary(s){
+ const sink=state.events.tectonic<0
+ ctx.save()
+ ctx.lineJoin='round'
+ function line(points,c,width){
+  ctx.strokeStyle=c;ctx.lineWidth=width/s
+  ctx.beginPath();for(const [a,b] of points)ctx.lineTo(a,b)
+  ctx.closePath();ctx.stroke()
+ }
+ line(outline,'#25170570',3)
+ line(outline,sink?'#ff9166':'#ffe299ce',1.3)
+ if(sink){
+  ctx.setLineDash([5/s,4/s]);line(ghost,'#fff6db',1.7);ctx.setLineDash([])
+  for(let i=32;i<512;i+=64){
+   const [a,b]=outline[i],v=ghost[i][1]
+   if(b-v<1)continue
+   ctx.strokeStyle='#ffad76';ctx.lineWidth=2/s;ctx.beginPath()
+   ctx.moveTo(a,v-15/s);ctx.lineTo(a,b);ctx.lineTo(a-4/s,b-6/s);ctx.moveTo(a,b);ctx.lineTo(a+4/s,b-6/s);ctx.stroke()
+  }
+ }
+ ctx.restore()
+}
 function draw(){
+ const start=performance.now()
  frame=0
  if(!data)return
  const s=Math.min(canvas.width/2160,canvas.height/1420)*z
@@ -220,10 +253,24 @@ function draw(){
  ctx.save()
  ctx.translate(canvas.width/2+x+shake*Math.sin(elapsed*45),canvas.height/2+y+shake*Math.cos(elapsed*50))
  ctx.scale(s,s);ctx.translate(-1024,-675)
- ctx.drawImage(layer,0,0)
- atmosphere(elapsed,s)
+ if(view){
+  if(backdrop&&view!==backdrop){
+   const v=backdrop
+   const u=1024-x/s,w=675-y/s
+   if(Math.abs(view.left+view.width/view.ratio/2-u)+canvas.width/(2*s)>view.width/view.ratio/2||
+      Math.abs(view.top+view.height/view.ratio/2-w)+canvas.height/(2*s)>view.height/view.ratio/2)
+    ctx.drawImage(overview,v.left,v.top,v.width/v.ratio,v.height/v.ratio)
+  }
+  ctx.imageSmoothingEnabled=s<view.ratio
+  ctx.drawImage(layer,view.left,view.top,view.width/view.ratio,view.height/view.ratio)
+  atmosphere(elapsed,s)
+  boundary(s)
+ }
  ctx.restore()
- const metrics=data.kib+' KiB　请求 '+data.net+' ms　解码 '+data.decode.toFixed(1)+' ms　绘制 '+data.ms.toFixed(1)+' ms　×'+z.toFixed(1)
+ lastCost=.9*lastCost+.1*(performance.now()-start)
+ frames++
+ if(start-since>=1000){fps=Math.round(frames*1000/(start-since));frames=0;since=start}
+ const metrics=parts.length+' 块 · '+data.kib+' KiB · '+data.net+' ms · 细分 ×'+level+' · 制图 '+Math.round(data.ms)+' ms · 绘制 '+lastCost.toFixed(1)+' ms'+(paused?'':' · '+fps+' FPS')
  if(out.value!==metrics)out.value=metrics
 }
 function animate(now){
@@ -235,42 +282,46 @@ function animate(now){
 function playback(){
  pause.textContent=paused?'继续动画':'暂停动画'
  cancelAnimationFrame(loop)
+ frames=0;since=performance.now();paint()
  if(!paused){last=performance.now();loop=requestAnimationFrame(animate)}
 }
 pause.onclick=()=>{paused=!paused;playback()}
 playback()
-export function render(tile,sample,prior,fit){
+export function render(tile,sample,prior,fit,around){
+ parts=[{tile,state:sample,i:0,j:0,turn:0},...around]
  data=tile;state=sample;previous=prior;elapsed=0
- if(fit)angle=0
+ if(fit){angle=0;view=null;x=y=0;z=.35;frames=0;since=performance.now()}
  bake()
  if(fit)reset()
  else paint()
 }
 export function hide(){
- data=null;state=null;previous=null
+ data=null;state=null;previous=null;view=null;parts=[];worker?.terminate();worker=null;job=0;stamp++
  ctx.clearRect(0,0,canvas.width,canvas.height)
 }
 function paint(){if(data&&!frame)frame=requestAnimationFrame(draw)}
-function reset(){x=y=0;z=1;paint()}
+function reset(){x=y=0;z=.35;move()}
 new ResizeObserver(()=>{
  canvas.width=canvas.clientWidth;canvas.height=canvas.clientHeight;reset()
 }).observe(canvas)
 function zoom(f,a=0,b=0){
- const next=Math.max(.5,Math.min(14,z*f))
- x=a+(x-a)*next/z;y=b+(y-b)*next/z;z=next;paint()
+ const next=Math.max(.32,Math.min(36,z*f))
+ x=a+(x-a)*next/z;y=b+(y-b)*next/z;z=next;move()
 }
 $('#reset').onclick=reset
+$('#center').onclick=()=>{x=y=0;z=1;move()}
 $('#plus').onclick=()=>zoom(1.4)
 $('#minus').onclick=()=>zoom(1/1.4)
 $('#focusTile').onclick=()=>{
  if(!data)return
- z=Math.min(6,Math.max(flows.length?4:2,.65/Math.sqrt(Math.max(.001,land.length/16384))))
+ z=Math.min(32,2.2/Math.min(canvas.width/2160,canvas.height/1420))
  const s=Math.min(canvas.width/2160,canvas.height/1420)*z
- const target=flows[0]?.cells[0]?.p
- x=(1024-(target?.x??focus[0]))*s;y=(675-(target?.y??focus[1]))*s;paint()
+ const near=(a,b)=>Math.hypot(a.x-focus[0],a.y-focus[1])<Math.hypot(b.x-focus[0],b.y-focus[1])?a:b
+ const target=flows[0]?.cells[0]?.p||(lost.length?lost.reduce(near):land.length?land.reduce(near):null)
+ x=(1024-(target?.x??focus[0]))*s;y=(675-(target?.y??focus[1]))*s;move()
 }
 for(const [sel,d] of [['#left',3],['#right',1]])$(sel).onclick=()=>{
- if(data){angle=(angle+d)%4;bake();reset()}
+ if(data){angle=(angle+d)%4;reset();bake()}
 }
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.offsetX-canvas.width/2,e.offsetY-canvas.height/2)}
 const pointers=new Map()
@@ -280,7 +331,7 @@ canvas.onpointermove=e=>{
  const old=pointers.get(e.pointerId)
  if(!old)return
  pointers.set(e.pointerId,e)
- if(pointers.size===1){x+=e.clientX-old.clientX;y+=e.clientY-old.clientY;paint()}
+ if(pointers.size===1){x+=e.clientX-old.clientX;y+=e.clientY-old.clientY;move()}
  else{
   const q=[...pointers.values()].find(v=>v!==e)
   const dist=p=>Math.max(1,Math.hypot(p.clientX-q.clientX,p.clientY-q.clientY))

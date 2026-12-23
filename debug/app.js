@@ -1,11 +1,11 @@
-import {render,hide} from './render.js?v=debug1'
-import {installMap} from './map.js?v=debug1'
+import {render,hide} from './render.js?v=region1'
+import {installMap,region} from './map.js?v=region1'
 const $=id=>document.getElementById(id)
 const actions={quake:'地震',slide:'滑坡',eruption:'火山喷发',sink:'沉降',storm:'强降水',typhoon:'台风',fire:'山火'}
 const effects={...actions,ash:'火山灰',aftershock:'余震',tectonic:'地壳位移',debris:'下游堆积',shore:'海陆转换',heavy_rain:'持续暴雨',wave:'海浪'}
 const sample={quake:{quake:1},eruption:{eruption:1,lava:.95,ash:.84},sink:{tectonic:-120},slide:{slide:.85},storm:{storm:1},typhoon:{typhoon:1},fire:{fire:1}}
 const api='https://149.118.130.74:25566'
-let secret,tick,tile,row,prior,key,busy=false,pending=null,selected=null,locked=false
+let secret,tick,tile,row,prior,key,busy=false,pending=null,around=[],locked=false
 const cache=new Map()
 const pct=v=>(v*100).toFixed(1)+'%'
 const info=m=>$('notice').textContent=m
@@ -65,7 +65,7 @@ function preview(kind){
 function display(fit=false){
  const choice=pending?.key===key?pending.kind:null
  const f=choice?preview(choice):row
- render(tile,f,choice?row:prior,fit)
+ render(tile,f,choice?row:prior,fit,around)
  $('location').textContent=key+'　'+tile.site.lat.toFixed(2)+'°, '+tile.site.lon.toFixed(2)+'°'
  $('land').setAttribute('aria-label',key)
  document.querySelector('aside strong').textContent='植被 '+pct(row.cover)+'　积雪 '+pct(row.snow)
@@ -93,12 +93,14 @@ $('back').onclick=()=>{
  $('scene').hidden=true;$('worldnav').hidden=false;$('atlas').hidden=false;hide()
  info(pending?'待提交 · '+pending.key+' · '+actions[pending.kind]:'点选灰格打开区块')
 }
-async function open(k){
- if(busy)return
- if(!secret){info('请先连接 Paser');$('pass').focus();return}
- block(true);info('正在读取 '+k+'…')
- const time=performance.now()
- try{
+let nextRead=0
+async function read(k){
+  // Allow for preflight plus GET within the public TLS connection budget.
+  const now=performance.now()
+  nextRead=Math.max(now-1080,nextRead)+270
+  const slot=Math.max(now,nextRead)
+  await new Promise(r=>setTimeout(r,slot-performance.now()))
+  const time=performance.now()
   let entry=cache.get(k)
   const bytes=await call((entry?'/state':'/tile')+'?key='+encodeURIComponent(k))
   const end=performance.now()
@@ -114,14 +116,41 @@ async function open(k){
   }else f=parse(bytes)
   cache.delete(k);cache.set(k,entry)
   if(cache.size>9)cache.delete(cache.keys().next().value)
-  if(pending&&pending.tick!==f.tick)pending=null
-  prior=entry.last?.tick===f.tick-1?entry.last:null
+
+  const prior=entry.last?.tick===f.tick-1?entry.last:null
   entry.last=f
-  tile=entry;row=f;key=k;clock(f.tick);locked=false
-  Object.assign(tile,{kib:(bytes.byteLength/1024).toFixed(2),net:Math.round(end-time),decode:performance.now()-end})
+  return {tile:entry,state:f,prior,bytes:bytes.byteLength,decode:performance.now()-end}
+}
+async function neighbors(k,center){
+ const plan=region(k).slice(1)
+ const parts=await Promise.allSettled(plan.map(async p=>({...p,...await read(p.id)})))
+ around=parts.filter(r=>r.status==='fulfilled'&&r.value.state.tick===center.tick).map(r=>r.value)
+ while(cache.size>9)cache.delete(cache.keys().next().value)
+ if(around.length!==plan.length)info('部分邻块未同步，已隐藏 · 可重新同步')
+ else info(around.length===8?'九块已同步 · 金线内可预演':'立方体角点 · 八块已同步')
+}
+function measure(time,bytes,decode){
+ tile.kib=((bytes+around.reduce((a,b)=>a+b.bytes,0))/1024).toFixed(1)
+ tile.net=Math.round(performance.now()-time)
+ tile.decode=decode+around.reduce((a,b)=>a+b.decode,0)
+}
+async function open(k){
+ if(busy)return
+ if(!secret){info('请先连接 Paser');$('pass').focus();return}
+ block(true);info('正在读取 '+k+'…')
+ const time=performance.now()
+ try{
+  const center=await read(k),f=center.state
+  if(pending&&pending.tick!==f.tick)pending=null
+  const changed=tile!==center.tile||$('scene').hidden
+  prior=center.prior;tile=center.tile;row=f;key=k;clock(f.tick);locked=false
+  around=[];measure(time,center.bytes,center.decode)
   $('atlas').hidden=true;$('worldnav').hidden=true;$('scene').hidden=false
-  info('同步完成 · 只在手动提交时推进')
-  display(true)
+  info('中心已就绪 · 正在读取邻块…')
+  if(changed)display(true)
+  await neighbors(k,f)
+  measure(time,center.bytes,center.decode)
+  display()
  }catch(e){info(e.message)}
  finally{block(false)}
 }
@@ -137,8 +166,9 @@ $('step').onclick=async()=>{
   const r=parse(bytes)
   if(r.tick!==req.tick+1)throw Error('时刻不一致')
   prior=row;row=r;tile.last=row;pending=null;clock(r.tick)
-  tile.net=Math.round(performance.now()-start);tile.kib=(bytes.byteLength/1024).toFixed(2);tile.decode=0
-  display();info('已保存 T'+tick+' · 收到 '+bytes.byteLength+' B · '+tile.net+' ms')
+  await neighbors(key,r)
+  measure(start,bytes.byteLength,0)
+  display();info('已保存 T'+tick+' · '+(around.length+1)+' 块 · '+tile.net+' ms')
  }catch(e){locked=true;info(e.message+'。请点「重新同步」确认结果，未自动重试。')}
  finally{block(false)}
 }

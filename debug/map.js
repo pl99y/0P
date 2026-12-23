@@ -71,7 +71,7 @@ export function installMap(open){
  function zoom(f){z=clamp(z*f,1,80);redraw()}
  $('home').onclick=()=>{lat=lon=0;z=1;redraw()}
  $('wide').onclick=()=>zoom(.6);$('narrow').onclick=()=>zoom(1.8)
- $('go').onchange=e=>{if(e.target.value){[lat,lon]=e.target.value.split(',').map(Number);z=22;e.target.value='';redraw()}}
+ $('go').onchange=e=>{if(e.target.value){[lat,lon]=e.target.value.split(',').map(Number);z=22;e.target.value='';redraw();open(key(cube(lat,lon)))}}
  canvas.onwheel=e=>{
   e.preventDefault()
   const old=geo(e.offsetX,e.offsetY);zoom(Math.exp(-e.deltaY*.0015))
@@ -95,4 +95,25 @@ export function installMap(open){
   drag=null
  }
  canvas.onpointercancel=()=>{drag=null}
+}
+
+// Unfold adjacent cube faces. A cube corner has only three incident faces.
+export function region(id){
+ const [,f,,x,y]=id.split(':').map(Number),list=[]
+ for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+  const a=x+i,b=y+j,dx=a<0?-1:a>127?1:0,dy=b<0?-1:b>127?1:0
+  if(dx&&dy)continue
+  let face=f,u=a,v=b,turn=0
+  if(dx||dy){
+   const axis=dx?right[f]:up[f]
+   face=normal.findIndex(n=>dot(n,axis)===(dx||dy))
+   const ex=dx?normal[f].map(t=>-dx*t):right[f]
+   const ey=dy?normal[f].map(t=>-dy*t):up[f]
+   const coord=t=>Math.round(63.5+63.5*dot(t,normal[f])+(dx?b-63.5:a-63.5)*dot(t,dx?ey:ex))
+   u=coord(right[face]);v=coord(up[face])
+   turn=[right[face],up[face],right[face].map(t=>-t),up[face].map(t=>-t)].findIndex(t=>dot(t,ex)===1)
+  }
+  list.push({id:key([face,u,v]),i,j,turn})
+ }
+ return list.sort((a,b)=>Math.abs(a.i)+Math.abs(a.j)-Math.abs(b.i)-Math.abs(b.j))
 }
