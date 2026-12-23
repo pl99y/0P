@@ -4,8 +4,8 @@ const $=id=>document.getElementById(id)
 const actions={quake:'地震',slide:'滑坡',eruption:'火山喷发',sink:'沉降',storm:'强降水',typhoon:'台风',fire:'山火'}
 const effects={...actions,ash:'火山灰',aftershock:'余震',tectonic:'地壳位移',debris:'下游堆积',shore:'海陆转换',heavy_rain:'持续暴雨',wave:'海浪'}
 const sample={quake:{quake:1},eruption:{eruption:1,lava:.95,ash:.84},sink:{tectonic:-120},slide:{slide:.85},storm:{storm:1},typhoon:{typhoon:1},fire:{fire:1}}
-const ADDRESS='http://127.0.0.1:25566'
-let api,secret,tick,tile,row,prior,key,busy=false,pending=null,selected=null,locked=false
+const api='https://149.118.130.74:25566'
+let secret,tick,tile,row,prior,key,busy=false,pending=null,selected=null,locked=false
 const cache=new Map()
 const pct=v=>(v*100).toFixed(1)+'%'
 const info=m=>$('notice').textContent=m
@@ -23,7 +23,7 @@ async function call(path,body){
   if(!r.ok)throw Error(({401:'口令无效',409:'当前刻已变更，请重新同步',400:'指令或地块无效'})[r.status]||'Paser 返回 '+r.status)
   return await r.arrayBuffer()
  }catch(err){
-  if(err.name==='AbortError'||err instanceof TypeError)throw Error('连接失败，请检查本地转发或 HTTPS 证书')
+  if(err.name==='AbortError'||err instanceof TypeError)throw Error('无法连接 Paser，请检查网络后重试')
   throw err
  }finally{clearTimeout(timer)}
 }
@@ -41,10 +41,8 @@ async function connect(code){
  if(busy)return
  block(true)
  try{
-  const parts=code.trim().split(/\s+/)
-  secret=parts.pop()
-  api=parts[0]||ADDRESS
-  if(!/^[A-Za-z0-9_-]{43}$/.test(secret)||!(api===ADDRESS||/^https:\/\/[a-z0-9.-]+:25566$/i.test(api)))throw Error('格式为连接地址、空格、口令')
+  secret=code.trim()
+  if(!/^[A-Za-z0-9_-]{43}$/.test(secret))throw Error('请输入 43 位调试口令')
   info('连接 Paser…')
   const s=parse(await call('/status'))
   if(s.world!=='manual-debug')throw Error('调试世界不匹配')
