@@ -5,7 +5,7 @@ const pause=$('#pause')
 const N=129*129, layer=document.createElement('canvas')
 layer.width=1;layer.height=1
 const overview=document.createElement("canvas")
-let destinations=[],cursor=0,backdrop,frames=0,since=0,fps=0
+let backdrop,frames=0,since=0,fps=0
 const lc=layer.getContext('2d'), out=$('output')
 let loop=0,data,angle=0,x=0,y=0,z=1,focus,frame=0
 let state,previous,terrain,sourcePoint,plumes,pits=[]
@@ -20,7 +20,7 @@ function request(){
  const top=Math.max(-1024,Math.min(2616-height/ratio,Math.round((675-y/s)*ratio-height/2)/ratio))
  if(view&&!dirty&&view.ratio===ratio&&Math.abs(view.left-left)*ratio<65&&Math.abs(view.top-top)*ratio<65&&view.width===width&&view.height===height)return
  if(!worker){
-  worker=new Worker(new URL('./ridge.js?v=pick1',import.meta.url),{type:'module'})
+  worker=new Worker(new URL('./ridge.js?v=local9',import.meta.url),{type:'module'})
   worker.onerror=()=>{$('#notice').textContent='地形绘制失败，请刷新页面';job=0}
   worker.onmessage=({data:r})=>{
    job=0
@@ -30,8 +30,6 @@ function request(){
      bake(r.hydro)
      data.waterMs=r.hydro.ms
     }
-    destinations=r.targets
-    $('#ruins').hidden=!destinations.length
     view={...r.view,owners:r.owners,hit:new Uint16Array(r.hit)};level=r.D;data.ms=r.ms
     layer.width=view.width;layer.height=view.height
     lc.putImageData(new ImageData(new Uint8ClampedArray(r.buffer),view.width,view.height),0,0)
@@ -290,7 +288,7 @@ playback()
 export function render(tile,sample,prior,fit,around){
  parts=[{tile,state:sample,i:0,j:0,turn:0},...around]
  data=tile;state=sample;previous=prior;elapsed=0
- if(fit){cursor=0;destinations=[];$("#ruins").hidden=true;angle=0;view=null;x=y=0;z=.35;frames=0;since=performance.now()}
+ if(fit){angle=0;view=null;x=y=0;z=.35;frames=0;since=performance.now()}
  bake()
  if(fit)reset()
  else paint()
@@ -300,7 +298,7 @@ export function hide(){
  ctx.clearRect(0,0,canvas.width,canvas.height)
 }
 function paint(){if(data&&!frame)frame=requestAnimationFrame(draw)}
-function reset(){x=y=0;z=.35;move()}
+function reset(){x=y=0;z=state?.player&&parts.length===1?1:.35;move()}
 new ResizeObserver(()=>{
  canvas.width=canvas.clientWidth;canvas.height=canvas.clientHeight;reset()
 }).observe(canvas)
@@ -312,19 +310,12 @@ $('#reset').onclick=reset
 $('#center').onclick=()=>{x=y=0;z=1;move()}
 $('#plus').onclick=()=>zoom(1.4)
 $('#minus').onclick=()=>zoom(1/1.4)
-$('#ruins').onclick=()=>{
- if(!destinations.length)return
- const [a,b,hub]=destinations[cursor++%destinations.length]
- const base=Math.min(canvas.width/2160,canvas.height/1420)
- z=Math.min(64,Math.min(canvas.width/63,canvas.height/32)/base)
- x=(1024-a)*base*z;y=(675-b)*base*z;move()
- $('#notice').textContent=(hub?'旧工业聚落':'废弃村落')+' · '+((cursor-1)%destinations.length+1)+' / '+destinations.length+' · 合成示意，再点切换'
-}
 $('#source').onclick=()=>focusLocal(true)
 $('#focusTile').onclick=()=>focusLocal(false)
-function focusLocal(source){
+canvas.addEventListener('sitezoom',()=>focusLocal(true,8))
+function focusLocal(source,magnification=2.2){
  if(!data)return
- z=Math.min(32,2.2/Math.min(canvas.width/2160,canvas.height/1420))
+ z=Math.min(64,magnification/Math.min(canvas.width/2160,canvas.height/1420))
  const s=Math.min(canvas.width/2160,canvas.height/1420)*z
  const near=(a,b)=>Math.hypot(a.x-focus[0],a.y-focus[1])<Math.hypot(b.x-focus[0],b.y-focus[1])?a:b
  const target=source?sourcePoint:(lost.length?lost.reduce(near):land.length?land.reduce(near):null)

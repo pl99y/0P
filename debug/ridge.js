@@ -208,13 +208,51 @@ function raster({width:w,height:h,left,top,ratio}){
  }
  return {pix,cells,D,hit}
 }
+// Draw actual sites only. The gold locator is symbolic; structures use local metre pitch.
+function landmarks(view,pix,hit){
+ const {width:w,height:h,ratio:r,left,top}=view
+ for(const [idx,p] of region.entries()){
+  const [,face,,gx,gy]=p.site.key.split(':').map(Number)
+  for(const site of p.state.sites){
+   const i=site.point,u=4+8*(i%16),v=4+8*(i>>4)
+   const [a,b]=[[u,128-v],[v,u],[128-u,v],[128-v,128-u]][p.q]
+   const x=Math.round((1024+(p.x-p.y)*1024+8*(a-b)-left)*r)
+   const y=Math.round((255+(p.x+p.y)*512+4*(a+b)-p.Z[a+b*129]-top)*r)
+   const pitch=6371000/8192/(1+((gx+u/128)/64-1)**2+((gy+v/128)/64-1)**2)**.75
+   const size=Math.max(1,Math.round(8*r*site.span_m/pitch))
+   const d=p.deposits.get(i)
+   const buried=d&&(d[1]||d[2]||d[4])
+   const mark=!site.remaining?0xff919891:buried?0xff8792ec:0xff97d9ff
+   function dot(dx,dy,c){
+    const X=x+dx,Y=y+dy,n=Y*w+X
+    if(X>=0&&Y>=0&&X<w&&Y<h&&hit[n]===(((idx+1)<<8)|i))pix[n]=c
+   }
+   const radius=Math.max(3,size+2)
+   for(let j=-radius;j<=radius;j++){
+    const b=Math.round((radius-Math.abs(j))*.55)
+    dot(j,b,mark);dot(j,-b,mark)
+   }
+   if(buried)continue
+   for(let n=0;n<(site.kind==='village'?7:3);n++){
+    const dx=Math.round((hash(i*101+n)-.5)*size)
+    const dy=Math.round((hash(i*151+30+n)-.5)*size*.55)
+    const half=Math.floor(size/(site.kind==='factory'?5:9))
+    const high=site.remaining?Math.max(1,half*2):0
+    for(let a=-half;a<=half;a++)for(let b=-high;b<=0;b++)
+     dot(dx+a,dy+b,b===-high?mark:a<0?0xff415361:0xff536f86)
+   }
+  }
+ }
+}
+
 self.onmessage=async({data})=>{
  const t=performance.now()
  if(data.parts){
-  try{doc=await sketch(data.parts[0].tile.site)}catch{doc=null}
+  try{doc=data.parts[0].state.player?null:await sketch(data.parts[0].tile.site)}catch{doc=null}
   scale=data.scale;prepare(data.parts,data.angle)}
  const {pix,cells,D,hit}=raster(data.view)
- const details=doc?decorate(doc,region,data.view,pix):null
+ const details=doc?decorate({...doc,towns:[]},region,data.view,pix):null
  const buffer=details?.pixels.data.buffer??pix.buffer
+ landmarks(data.view,new Uint32Array(buffer),hit)
  self.postMessage({hydro:data.parts?report:null,buffer,targets:details?.targets??[],owners:region.map(p=>p.site.key),hit:hit.buffer,cells,D,ms:performance.now()-t,view:data.view,id:data.id},[buffer,hit.buffer])
 }
