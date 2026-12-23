@@ -1,3 +1,5 @@
+import {sketch,decorate} from './traces.js?v=life1'
+let doc
 // Pixel rasterizer. Coordinates in the focus tile's projection, one sea datum.
 import {hash,clamp,surface} from '../fine/surface.js?v=engine1'
 let region=[],scale
@@ -35,7 +37,19 @@ function prepare(parts,angle){
    const shift=state.delta-state.events.tectonic-site.sea
    for(let k=0;k<m.length;k++)if(tile.rawM[k]>=128&&Math.max(1,tile.rawH[k])+shift>0)before[k]=255
   }
-  return {before,site,cache:tile.cache,h,m,green,snow,wet,state,x,y,q,Z,mask}
+  let canopy
+  if(doc){
+   canopy=cached?.canopy
+   if(!canopy){
+    const [,face,,gx,gy]=site.key.split(':').map(Number)
+    canopy=new Float32Array(Z.length)
+    for(let n=0;n<Z.length;n++){
+     const x=gx*128+n%129,y=gy*128+(n/129|0)
+     canopy[n]=noise(x/14,y/14,face)*.52+noise(x/5,y/5,face+13)*.33+noise(x/2,y/2,face+71)*.15
+    }
+   }
+  }
+  return {canopy,before,site,cache:tile.cache,h,m,green,snow,wet,state,x,y,q,Z,mask}
  }).sort((a,b)=>a.x+a.y-b.x-b.y)
 }
 function raster({width:w,height:h,left,top,ratio}){
@@ -102,6 +116,21 @@ function raster({width:w,height:h,left,top,ratio}){
      if(snow[id]&&relief>3&&grove<.39)soil=0x908577
      soil=shade(soil,.78+.32*grove)
     }
+    if(p.canopy&&land>=128&&!wet[id]&&height<3900){
+     const m=p.canopy
+     const belt=((1-r)*m[u]+r*m[v])*(1-t)+((1-r)*m[f]+r*m[g])*t
+     const canopy=belt+.055*(sample-.5)+.48*(state.cover-.5)+.08*(state.moisture-.5)
+     const micro=D===1?sample:noise((ax+r*bx+t*cx)*3,(ay+r*by+t*cy)*3,origin+15)
+     const frost=state.snow+(belt-.5)*1.6+(micro-.5)*.32+(height-site.base)/1900
+     if(state.snow>0&&(state.snow>=.99||frost>.5)){
+      soil=shade(0xede0ce,.86+micro*.16)
+     }else if(canopy>.48&&state.cover>.02){
+      const crown=canopy>.64?0x415d24:canopy>.56?0x477e38:0x58974e
+      soil=shade(crown,.74+micro*.36+sample*.14)
+     }else if(state.cover>.15){
+      soil=shade(canopy>.40?0x75b08a:0x87bfc5,.86+micro*.21+sample*.06)
+     }
+    }
     if(p.before&&land<128){
      const old=((1-r)*p.before[u]+r*p.before[v])*(1-t)+((1-r)*p.before[f]+r*p.before[g])*t
      if(old>=110&&old<=155)water=0x76b7ff
@@ -133,9 +162,13 @@ function raster({width:w,height:h,left,top,ratio}){
  }
  return {pix,cells,D,hit}
 }
-self.onmessage=({data})=>{
+self.onmessage=async({data})=>{
  const t=performance.now()
- if(data.parts){scale=data.scale;prepare(data.parts,data.angle)}
+ if(data.parts){
+  try{doc=await sketch(data.parts[0].tile.site)}catch{doc=null}
+  scale=data.scale;prepare(data.parts,data.angle)}
  const {pix,cells,D,hit}=raster(data.view)
- self.postMessage({buffer:pix.buffer,owners:region.map(p=>p.site.key),hit:hit.buffer,cells,D,ms:performance.now()-t,view:data.view,id:data.id},[pix.buffer,hit.buffer])
+ const details=doc?decorate(doc,region,data.view,pix):null
+ const buffer=details?.pixels.data.buffer??pix.buffer
+ self.postMessage({buffer,targets:details?.targets??[],owners:region.map(p=>p.site.key),hit:hit.buffer,cells,D,ms:performance.now()-t,view:data.view,id:data.id},[buffer,hit.buffer])
 }

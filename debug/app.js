@@ -1,4 +1,4 @@
-import {render,hide} from './render.js?v=walk1'
+import {render,hide} from './render.js?v=life1'
 import {installMap,region} from './map.js?v=atlas2'
 const $=id=>document.getElementById(id)
 const actions={quake:'地震',slide:'滑坡',eruption:'火山喷发',sink:'沉降',storm:'强降水',typhoon:'台风',fire:'山火'}

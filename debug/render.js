@@ -5,7 +5,7 @@ const pause=$('#pause')
 const N=129*129, layer=document.createElement('canvas')
 layer.width=1;layer.height=1
 const overview=document.createElement("canvas")
-let backdrop,frames=0,since=0,fps=0
+let destinations=[],cursor=0,backdrop,frames=0,since=0,fps=0
 const lc=layer.getContext('2d'), out=$('output')
 let loop=0,data,angle=0,x=0,y=0,z=1,focus,frame=0
 let state,previous,terrain,flows
@@ -20,11 +20,13 @@ function request(){
  const top=Math.max(-1024,Math.min(2616-height/ratio,Math.round((675-y/s)*ratio-height/2)/ratio))
  if(view&&!dirty&&view.ratio===ratio&&Math.abs(view.left-left)*ratio<65&&Math.abs(view.top-top)*ratio<65&&view.width===width&&view.height===height)return
  if(!worker){
-  worker=new Worker(new URL('./ridge.js?v=walk1',import.meta.url),{type:'module'})
+  worker=new Worker(new URL('./ridge.js?v=life1',import.meta.url),{type:'module'})
   worker.onerror=()=>{$('#notice').textContent='地形绘制失败，请刷新页面';job=0}
   worker.onmessage=({data:r})=>{
    job=0
    if(r.id===stamp&&data){
+    destinations=r.targets
+    $('#ruins').hidden=!destinations.length
     view={...r.view,owners:r.owners,hit:new Uint8Array(r.hit)};level=r.D;data.ms=r.ms
     layer.width=view.width;layer.height=view.height
     lc.putImageData(new ImageData(new Uint8ClampedArray(r.buffer),view.width,view.height),0,0)
@@ -290,7 +292,7 @@ playback()
 export function render(tile,sample,prior,fit,around){
  parts=[{tile,state:sample,i:0,j:0,turn:0},...around]
  data=tile;state=sample;previous=prior;elapsed=0
- if(fit){angle=0;view=null;x=y=0;z=.35;frames=0;since=performance.now()}
+ if(fit){cursor=0;destinations=[];$("#ruins").hidden=true;angle=0;view=null;x=y=0;z=.35;frames=0;since=performance.now()}
  bake()
  if(fit)reset()
  else paint()
@@ -305,13 +307,21 @@ new ResizeObserver(()=>{
  canvas.width=canvas.clientWidth;canvas.height=canvas.clientHeight;reset()
 }).observe(canvas)
 function zoom(f,a=0,b=0){
- const next=Math.max(.32,Math.min(36,z*f))
+ const next=Math.max(.32,Math.min(64,z*f))
  x=a+(x-a)*next/z;y=b+(y-b)*next/z;z=next;move()
 }
 $('#reset').onclick=reset
 $('#center').onclick=()=>{x=y=0;z=1;move()}
 $('#plus').onclick=()=>zoom(1.4)
 $('#minus').onclick=()=>zoom(1/1.4)
+$('#ruins').onclick=()=>{
+ if(!destinations.length)return
+ const [a,b,hub]=destinations[cursor++%destinations.length]
+ const base=Math.min(canvas.width/2160,canvas.height/1420)
+ z=Math.min(64,Math.min(canvas.width/63,canvas.height/32)/base)
+ x=(1024-a)*base*z;y=(675-b)*base*z;move()
+ $('#notice').textContent=(hub?'旧工业聚落':'废弃村落')+' · '+((cursor-1)%destinations.length+1)+' / '+destinations.length+' · 合成示意，再点切换'
+}
 $('#focusTile').onclick=()=>{
  if(!data)return
  z=Math.min(32,2.2/Math.min(canvas.width/2160,canvas.height/1420))
