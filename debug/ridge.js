@@ -1,5 +1,6 @@
-import {sketch,decorate} from './traces.js?v=life1'
-let doc
+import {sketch,decorate} from './traces.js?v=water1'
+import {solve,hydrate} from './basin.js?v=water1'
+let doc,report
 // Pixel rasterizer. Coordinates in the focus tile's projection, one sea datum.
 import {hash,clamp,surface} from '../fine/surface.js?v=engine1'
 let region=[],scale
@@ -17,25 +18,42 @@ function waterColor(depth,cold){
     blend(cold?[43,115,133]:[21,151,171],[17,55,92],Math.log(depth/120)/3.5)
 }
 function prepare(parts,angle){
+ const flow=doc?solve(doc,parts):null
+ let mapping=0
+ report=null
  const old=new Map(region.map(p=>[p.site.key,p]))
  region=parts.map(({tile,state,i,j,turn})=>{
   const {site}=tile
   const cached=old.get(site.key)
-  if(cached)tile.cache=cached.cache
-  const {h,m,green,snow,wet}=surface(tile,state)
+  const t=performance.now()
+  const cachedFlow=flow&&cached?.flowKey===flow.key&&cached?.supplyKey===flow.supply.join()
+  const hydro=cachedFlow?cached.hydro:flow?hydrate(flow,doc,tile,state):null
+  mapping+=performance.now()-t
+  if(cached&&cached.hydro===hydro)tile.cache=cached.cache
+  else if(hydro&&cached?.hydro){
+   // Preserve growth and snow ranks if no coastline/lake cell has changed.
+   const prior=cached.hydro.mask
+   let same=true
+   for(let k=0;k<prior.length;k++)if(prior[k]!==hydro.mask[k]){same=false;break}
+   if(same&&hydro.h.every((v,k)=>v===cached.hydro.h[k]))tile.cache={...cached.cache,h:hydro.h,m:hydro.mask}
+  }
+  const local=hydro?{...tile,rawH:hydro.h,rawM:hydro.mask}:tile
+  const {h,m,green,snow,wet}=surface(local,hydro?{...state,delta:site.sea}:state)
+  if(hydro&&!i&&!j){
+   const {marine,fresh,dry}=hydro
+   report={marine,fresh,dry,h,m,green,snow,wet}
+  }
   const [x,y]=[[i,-j],[j,i],[-i,j],[-j,-i]][angle]
   const q=(turn+angle)%4
   const Z=new Float32Array(129*129),mask=new Uint8Array(Z.length)
   for(let b=0;b<=128;b++)for(let a=0;a<=128;a++){
    const n=index(a,b,q),o=b*129+a
-   Z[o]=m[n]>=128?Math.max(0,h[n])*scale:0
+   Z[o]=hydro?(m[n]>=128||hydro.lake[n]?h[n]*scale:0):m[n]>=128?Math.max(0,h[n])*scale:0
    mask[o]=m[n]
   }
-  let before
-  if(!i&&!j&&state.events.tectonic<0){
-   before=new Uint8Array(m.length)
-   const shift=state.delta-state.events.tectonic-site.sea
-   for(let k=0;k<m.length;k++)if(tile.rawM[k]>=128&&Math.max(1,tile.rawH[k])+shift>0)before[k]=255
+  if(hydro&&!i&&!j){
+   report.z=new Float32Array(Z.length)
+   for(let n=0;n<h.length;n++)report.z[n]=m[n]>=128||hydro.lake[n]?h[n]*scale:0
   }
   let canopy
   if(doc){
@@ -49,8 +67,9 @@ function prepare(parts,angle){
     }
    }
   }
-  return {canopy,before,site,cache:tile.cache,h,m,green,snow,wet,state,x,y,q,Z,mask}
+  return {flowKey:flow?.key,supplyKey:flow?.supply.join(),canopy,hydro,site,cache:local.cache,h,m,green,snow,wet,state,x,y,q,Z,mask}
  }).sort((a,b)=>a.x+a.y-b.x-b.y)
+ if(report)report.ms=flow.ms+mapping
 }
 function raster({width:w,height:h,left,top,ratio}){
  const pix=new Uint32Array(w*h),hit=new Uint8Array(w*h)
@@ -84,7 +103,7 @@ function raster({width:w,height:h,left,top,ratio}){
    if(snow[id])c=blend([173,201,222],[248,252,255],patch)
    const ground=c[0]|c[1]<<8|c[2]<<16,sea=ocean[0]|ocean[1]<<8|ocean[2]<<16
    const mixed=Math.min(mask[n],mask[n+1],mask[n+129],mask[n+130])<128&&Math.max(mask[n],mask[n+1],mask[n+129],mask[n+130])>=128
-   const amp=Math.min(3,.18*relief+.17,low*.25)
+   const amp=Math.max(0,Math.min(3,.18*relief+.17,low*.25))
    const origin=site.seed*3451
    const ax=u%129,ay=u/129|0,bx=v%129-ax,by=(v/129|0)-ay,cx=f%129-ax,cy=(f/129|0)-ay
    const detail=(i,j)=>{
@@ -131,10 +150,16 @@ function raster({width:w,height:h,left,top,ratio}){
       soil=shade(canopy>.40?0x75b08a:0x87bfc5,.86+micro*.21+sample*.06)
      }
     }
-    if(p.before&&land<128){
-     const old=((1-r)*p.before[u]+r*p.before[v])*(1-t)+((1-r)*p.before[f]+r*p.before[g])*t
-     if(old>=110&&old<=155)water=0x76b7ff
-     else if(old>155)water=sample>.84?0x719eca:0x897b82
+    if(p.hydro){
+     const {bank,lake}=p.hydro
+     const riparian=bank[u]*(1-r)*(1-t)+bank[v]*r*(1-t)+bank[f]*(1-r)*t+bank[g]*r*t
+     const deep=lake[u]*(1-r)*(1-t)+lake[v]*r*(1-t)+lake[f]*(1-r)*t+lake[g]*r*t
+     if(deep>0){
+      water=shade(0x968237,.86+.26/(1+deep))
+      if(land>=128)soil=0x648568
+     }else if(land>=128&&riparian>.51&&!snow[id]&&state.cover>.1){
+      soil=shade(soil,.80+.15*sample)
+     }
     }
     const color=mixed&&land<170&&land>94?(land<128?0xffe1fff4:0xffa6daf7):
      land<128?shade(water,.98+sample*.04):shade(soil,lit*(trees?.8+sample*.4:.94+sample*.12))
@@ -147,7 +172,7 @@ function raster({width:w,height:h,left,top,ratio}){
      let end=Math.round(V+half*(1-.5*frac)-((1-frac)*E+frac*mid)*ratio)
      const front=dx<0?b===127&&j===D-1:a===127&&i===D-1
      const other=sides[dx<0?0:1]
-     if(front&&(!other||other.state.delta!==state.delta)){
+     if(front&&(!other||(!p.hydro&&other.state.delta!==state.delta))){
       const stop=other?end+Math.ceil(Math.max(0,state.delta-other.state.delta)*scale*ratio):Math.round(V+half*(1-.5*frac)+36*ratio)
       for(let yy=Math.max(0,end);yy<Math.min(h,stop);yy++)pix[yy*w+xx]=shade(color,yy-end<3*ratio?.68:.44)
      }
@@ -170,5 +195,5 @@ self.onmessage=async({data})=>{
  const {pix,cells,D,hit}=raster(data.view)
  const details=doc?decorate(doc,region,data.view,pix):null
  const buffer=details?.pixels.data.buffer??pix.buffer
- self.postMessage({buffer,targets:details?.targets??[],owners:region.map(p=>p.site.key),hit:hit.buffer,cells,D,ms:performance.now()-t,view:data.view,id:data.id},[buffer,hit.buffer])
+ self.postMessage({hydro:data.parts?report:null,buffer,targets:details?.targets??[],owners:region.map(p=>p.site.key),hit:hit.buffer,cells,D,ms:performance.now()-t,view:data.view,id:data.id},[buffer,hit.buffer])
 }

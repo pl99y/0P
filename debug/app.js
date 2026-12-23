@@ -1,4 +1,4 @@
-import {render,hide} from './render.js?v=life1'
+import {render,hide} from './render.js?v=water1'
 import {installMap,region} from './map.js?v=atlas2'
 const $=id=>document.getElementById(id)
 const actions={quake:'地震',slide:'滑坡',eruption:'火山喷发',sink:'沉降',storm:'强降水',typhoon:'台风',fire:'山火'}
@@ -56,7 +56,7 @@ async function connect(code){
 $('link').onsubmit=e=>{e.preventDefault();connect($('pass').value)}
 $('logout').onclick=()=>{sessionStorage.removeItem('op.debug.v1');location.reload()}
 function preview(kind){
- const f={...row,events:{...row.events,...sample[kind]}}
+ const f={...row,preview:true,events:{...row.events,...sample[kind]}}
  if(kind==='sink')f.delta-=120
  if(kind==='eruption')f.delta+=38
  if(kind==='fire')f.cover*=.76

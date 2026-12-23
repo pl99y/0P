@@ -20,11 +20,16 @@ function request(){
  const top=Math.max(-1024,Math.min(2616-height/ratio,Math.round((675-y/s)*ratio-height/2)/ratio))
  if(view&&!dirty&&view.ratio===ratio&&Math.abs(view.left-left)*ratio<65&&Math.abs(view.top-top)*ratio<65&&view.width===width&&view.height===height)return
  if(!worker){
-  worker=new Worker(new URL('./ridge.js?v=life1',import.meta.url),{type:'module'})
+  worker=new Worker(new URL('./ridge.js?v=water1',import.meta.url),{type:'module'})
   worker.onerror=()=>{$('#notice').textContent='地形绘制失败，请刷新页面';job=0}
   worker.onmessage=({data:r})=>{
    job=0
    if(r.id===stamp&&data){
+    data.waterMs=null
+    if(r.hydro){
+     bake(r.hydro)
+     data.waterMs=r.hydro.ms
+    }
     destinations=r.targets
     $('#ruins').hidden=!destinations.length
     view={...r.view,owners:r.owners,hit:new Uint8Array(r.hit)};level=r.D;data.ms=r.ms
@@ -48,21 +53,21 @@ function request(){
 let wait
 function move(){paint();clearTimeout(wait);wait=setTimeout(request,85)}
 let water,coast,land,hot,forest,burned,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,elapsed=0,last=0
-function bake(){
+function bake(model){
  const {site}=data
- terrain=surface(data,state)
+ terrain=model||surface(data,state)
  const {h,m,green,snow,wet}=terrain
  scale=Math.min(.105,215/Math.max(1,...parts.map(p=>p.tile.max+Math.max(0,p.state.delta))))
  const idx=(a,b)=>[a+(128-b)*129,b+a*129,128-a+b*129,128-b+(128-a)*129][angle]
  const H=new Float32Array(N),grid=new Array(N)
- for(let i=0;i<N;i++)H[i]=m[i]>=128?Math.max(0,h[i])*scale:0
+ for(let i=0;i<N;i++)H[i]=model?model.z[i]:m[i]>=128?Math.max(0,h[i])*scale:0
  outline=[];ghost=[];lost=[];priorLand=0
  const drop=state.events.tectonic<0?-state.events.tectonic:0
  for(let edge=0;edge<4;edge++)for(let step=0;step<128;step++){
   const [a,b]=[[step,0],[128,step],[128-step,128],[0,128-step]][edge],n=idx(a,b)
   const u=1024+8*(a-b),v=255+4*(a+b)
   outline.push([u,v-H[n]])
-  ghost.push([u,v-Math.max(0,h[n]+drop)*scale])
+  ghost.push([u,v-Math.max(0,data.rawH[n]+state.delta-site.sea+drop)*scale])
  }
  let fx=0,fy=0
  water=[];coast=[];land=[];forest=[];burned=[]
@@ -94,8 +99,9 @@ function bake(){
  }
  const sinking=drop>0
  $('#fall').hidden=!sinking
- if(sinking)$('#fall').textContent='↓ '+drop+' m · 虚线为原高度'+(lost.length?' · 橙色淹没 '+(lost.length*100/priorLand).toFixed(1)+'% 陆格':'')
- backdrop=null;dirty=true;stamp++;request()
+ if(sinking)$('#fall').textContent='↓ '+drop+' m · 虚线为原高度'+(model?' · 海侵 '+(model.marine*100/Math.max(1,model.dry)).toFixed(1)+'% · 湖泊 '+(model.fresh*100/Math.max(1,model.dry)).toFixed(1)+'%':'')
+
+ if(!model){backdrop=null;dirty=true;stamp++;request()}
  focus=land.length?[fx/land.length,fy/land.length]:[1024,764]
  hot=land.length?land.reduce((a,b)=>a.h>b.h?a:b):null
  flows=[]
@@ -272,7 +278,7 @@ function draw(){
  lastCost=.9*lastCost+.1*(performance.now()-start)
  frames++
  if(start-since>=1000){fps=Math.round(frames*1000/(start-since));frames=0;since=start}
- const metrics=parts.length+' 块 · '+data.kib+' KiB · '+data.net+' ms · 细分 ×'+level+' · 制图 '+Math.round(data.ms)+' ms · 绘制 '+lastCost.toFixed(1)+' ms'+(paused?'':' · '+fps+' FPS')
+ const metrics=parts.length+' 块 · '+data.kib+' KiB · '+data.net+' ms · 细分 ×'+level+' · 制图 '+Math.round(data.ms)+' ms'+(data.waterMs!=null?'（水文 '+Math.round(data.waterMs)+' ms）':'')+' · 绘制 '+lastCost.toFixed(1)+' ms'+(paused?'':' · '+fps+' FPS')
  if(out.value!==metrics)out.value=metrics
 }
 function animate(now){

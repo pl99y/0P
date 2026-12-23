@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:,">
-<title>0P · 调试世界</title>
+<title>0P · 调试世界 0.4</title>
 <style>
 :root{color-scheme:dark;font:14px system-ui,sans-serif;color:#e4eeec;background:#0c1a22;--line:#30424c;--gold:#f4d094}
 *{box-sizing:border-box}body{margin:0}main{padding:16px max(12px,3vw);height:100dvh;display:flex;flex-direction:column;gap:12px}
@@ -24,7 +24,7 @@ aside{top:12px;left:12px;font-size:12px}output,#coords{bottom:12px;right:12px}st
 @media(max-width:720px){main{height:auto;min-height:100dvh;padding:10px;gap:9px}article{min-height:52dvh}button,select,input{font-size:12px;padding:7px}section,nav,footer{gap:5px}aside,output{font-size:10px;padding:5px}strong{font-size:13px}}
 </style>
 <main>
-<header><b>0P　/　调试世界　v0.3</b><span id="tick">未连接</span><section><small>手动推进 · 每刻 2 小时</small><button id="logout" hidden>断开</button></section></header>
+<header><b>0P　/　调试世界　v0.4</b><span id="tick">未连接</span><section><small>手动推进 · 每刻 2 小时</small><button id="logout" hidden>断开</button></section></header>
 <form id="link"><input type="password" autocomplete="off" id="pass" placeholder="粘贴调试口令" required><button class="gold">连接 Paser</button><small>只在当前标签页保留。刷新与选块不会推进时间。</small></form>
 <section id="worldnav"><select id="go"><option value="">直接打开样区…</option><option value="34.6,114.4">豫东平原 · 遗迹</option><option value="1.305,-76.386">安第斯 · 遗迹</option><option value="28.8,121.45">浙东海岸 · 遗迹</option><option value="27.988,86.925">珠峰附近</option><option value="56.455,-134.045">阿拉斯加海岸</option><option value="-21.23,-159.78">拉罗汤加</option></select><button id="wide">−</button><button id="narrow">＋</button><button id="home">全球</button><small>初始地形 · 金点直达样区 · 拖动平移 · 滚轮缩放</small></section>
 <article id="atlas"><canvas id="map" aria-label="全球地形选区"></canvas><small id="coords"></small></article>
@@ -37,4 +37,4 @@ aside{top:12px;left:12px;font-size:12px}output,#coords{bottom:12px;right:12px}st
 </div>
 <footer><span role="status" id="notice">世界已暂停</span><small>NOAA ETOPO 2022 · Natural Earth</small></footer>
 </main>
-<script type="module" src="./app.js?v=life1"></script></html>
+<script type="module" src="./app.js?v=water1"></script></html>

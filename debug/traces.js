@@ -1,30 +1,16 @@
 // Synthetic vectors share one coordinate frame across the whole sample.
 import {hash} from '../fine/surface.js?v=engine1'
 const samples=[['plain',2,93,112],['ridge',3,79,65],['bay',2,103,105]]
-const dirs=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]]
 let cached
 export async function sketch(site){
  const [,f,,x,y]=site.key.split(':').map(Number)
  const name=samples.find(([,g,a,b])=>g===f&&Math.abs(a-x)<=2&&Math.abs(b-y)<=2)?.[0]
  if(!name)return null
  if(cached?.name===name)return cached
- const r=await fetch(new URL('./'+name+'-sites.json',import.meta.url))
+ const r=await fetch(new URL('./'+name+'-sites.json?v=water1',import.meta.url))
  if(!r.ok)throw Error('sample unavailable')
  const doc=await r.json()
- const paths=[]
- function unpack(width,a,b,line){
-  const coords=[[a,b]]
-  let l=a,t=b,h=a,k=b
-  for(const d of line){
-   a+=dirs[d][0];b+=dirs[d][1]
-   l=Math.min(l,a);h=Math.max(h,a);t=Math.min(t,b);k=Math.max(k,b)
-   coords.push([a,b])
-  }
-  paths.push({width,coords,l,t,h,k})
- }
- for(const row of doc.rivers)unpack(...row)
- for(const row of doc.roads)unpack(0,...row)
- return cached={...doc,name,paths}
+ return cached={...doc,name}
 }
 export function decorate(doc,region,view,pix){
  const center=region.find(p=>!p.x&&!p.y)
@@ -35,51 +21,56 @@ export function decorate(doc,region,view,pix){
  const layer=new OffscreenCanvas(w,h),c=layer.getContext('2d',{willReadFrequently:true})
  c.putImageData(new ImageData(new Uint8ClampedArray(pix.buffer),w,h),0,0)
  c.lineCap=c.lineJoin='round'
- function project(a,b){
+ function project(a,b,water=false){
   const x=a-x0,y=b-y0,dx=Math.floor(x/128),dy=Math.floor(y/128)
   if(Math.abs(dx)>1||Math.abs(dy)>1)return
   const p=tiles.get(dx-dy*8)
   if(!p)return
   const u=x-dx*128,v=128-y+dy*128,i=Math.min(127,Math.floor(u)),j=Math.min(127,Math.floor(v)),n=i+j*129
   const mix=m=>(m[n]*(1-u+i)+m[n+1]*(u-i))*(1-v+j)+(m[n+129]*(1-u+i)+m[n+130]*(u-i))*(v-j)
-  if(mix(p.mask)<128)return
+  if(!water&&mix(p.mask)<128)return
   return [(1024+(x+y-128)*8-left)*R,(255+(x-y+128)*4-mix(p.Z)-top)*R,p]
  }
  function stroke(color,width){
   c.strokeStyle=color;c.lineWidth=width;c.stroke()
  }
  const targets=[]
- for(const path of doc.paths){
-  const {width:g,coords,l,t,h:hi,k}=path
-  if((1024+(hi+k-x0-y0-128)*8-left)*R< -10||(1024+(l+t-x0-y0-128)*8-left)*R>w+10||
-     (255+(hi-t-x0+y0+128)*4-top)*R< -10||(35+(l-k-x0+y0+128)*4-top)*R>h+10)continue
-  if(R<.4&&g===1)continue
-  const width=g?Math.max(.55+g*.17,[0,.42,.86,1.65,2.6][g]*R):Math.max(.75,.29*R)
-  c.beginPath()
-  let last=null
-  for(const [a,b] of coords){
-   const bend=g?.32:.08
-   const p=project(a+bend*(hash(a*779+b)-.5),b+bend*(hash(b*337+a)-.5))
-   if(!p){if(last)c.lineTo(last[0],last[1]);last=null;continue}
-   if(!last)c.moveTo(p[0],p[1])
-   else {
-    if(g&&R>1){
-     const sign=(hash(17*a+479*b)-.5)*R
-     c.quadraticCurveTo(last[0]+sign,last[1]-sign,(p[0]+last[0])/2,(p[1]+last[1])/2)
-    }else c.quadraticCurveTo(last[0],last[1],(p[0]+last[0])/2,(p[1]+last[1])/2)
+ // Soft shoulders, varying channel widths and a broken sunlit edge.
+ const lines=[]
+ for(const coords of doc.flow.paths){
+  let prev=null
+  for(let i=0;i<coords.length;i++){
+   const [u,v,g,k]=coords[i]
+   const sway=doc.name==='plain'?2.8:1.35
+   const a=u+sway*(hash(k*17)-.5),b=v+sway*(hash(k*53)-.5)
+   const pt=project(a,b)
+   if(!pt){
+    const outlet=project(a,b,true)
+    if(prev&&outlet)lines.push([prev,outlet,outlet,g])
+    prev=null
+    continue
    }
-   last=p
+   if(prev){
+    const mid=[(pt[0]+prev[0])/2,(pt[1]+prev[1])/2]
+    if(Math.min(pt[0],prev[0])<w+80*R&&Math.max(pt[0],prev[0])>-80*R&&
+       Math.min(pt[1],prev[1])<h+80*R&&Math.max(pt[1],prev[1])>-80*R){
+     const bend=(hash(k*19)-.5)*R*10
+     lines.push([prev.last||prev,[prev[0]+bend,prev[1]-bend*.6],mid,g])
+     if(i===coords.length-1||!project(coords[i+1][0],coords[i+1][1]))
+      lines.push([mid,pt,pt,g])
+    }
+    pt.last=mid
+   }
+   prev=pt
   }
-  if(last)c.lineTo(last[0],last[1])
-  if(g){
-   stroke('#244e42a8',width*1.9)
-   stroke(g>2?'#328ca5':'#397e90',width)
-   if(R>=1)stroke('#ade9daae',width*.26)
-  }else{
-   stroke('#493e33bf',width*2.3)
-   stroke('#d5b68b',width)
-   if(R>=2){c.setLineDash([1.5*R,3.6*R]);stroke('#72614d',width*.7);c.setLineDash([])}
-  }
+ }
+ for(let pass=0;pass<3;pass++)for(const [a,b,d,g] of lines){
+  const width=Math.max(.68+g*1.2,(.45+2.1*g*g)*R)
+  if(pass===2&&width<1.2)continue
+  c.beginPath();c.moveTo(a[0],a[1]);c.quadraticCurveTo(b[0],b[1],d[0],d[1])
+  if(pass===0)stroke('#356e6490',width*2.1)
+  else if(pass===1)stroke(g>.55?'#277c93':'#478e96',width)
+  else stroke('#93daccab',width*.34)
  }
  for(const [a,b,hub] of doc.towns){
   const point=project(a,b)
