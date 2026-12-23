@@ -239,6 +239,7 @@ async function select(lat,lon){
 
 async function enter(lat,lon){
   const cell=await select(lat,lon);
+  if(cell&&document.documentElement.dataset.local){location.href="./fine/?tile="+encodeURIComponent(cell.id);return}
   const sample={'cube1:2:7:60:98':'peak','cube1:4:7:33:93':'fjord',
     'cube1:1:7:98:42':'reef','cube1:1:7:87:37':'isle'}[cell?.id];
   if(sample)location.href='./fine/#'+sample;
@@ -274,6 +275,7 @@ fit();
 const waitFrame=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
 const boot=performance.now();
 const ready=(async()=>{
+  if(document.documentElement.dataset.local)$('samples').style.display='none';
   manifest=JSON.parse(new TextDecoder().decode(await fetchBytes('world.json')));
   const data=await fetchBytes(manifest.map);
   image=await createImageBitmap(new Blob([data],{type:'image/webp'}));

@@ -20,15 +20,18 @@ output{bottom:12px;right:14px;font:12px monospace}small{font-size:12px;color:#97
 .modes{border-top:1px solid #304753;padding-top:9px}.modes label{color:#92b7bd;font-size:12px}.modes select{color:#f6d99a}
 #phase{color:#a4c8c8}article{min-height:225px}main{gap:10px}
 @media(max-width:700px){#phase{width:100%}main{gap:6px}select{padding:6px}}
+button:disabled{opacity:.4;cursor:default}
+#mode{max-width:245px}aside{font-size:12px}#location{font-family:monospace}
+@media(max-width:730px){#mode{max-width:140px}.modes{gap:4px}aside{font-size:10px;line-height:1.55;padding:6px}output{font-size:10px;padding:5px}strong{font-size:13px}article{min-height:365px}#cases{max-width:145px}main{padding:6px}.modes button{padding:6px 5px}}
 </style>
 <main>
-<header><a href="../">← 地球图集</a><b>0P　/　地形观察台</b><small>128 × 128　 ·　地形样区</small></header>
-<nav><button id="peak">喜马拉雅山</button><button id="fjord">阿拉斯加海岸</button><button id="reef">波拉波拉</button><button id="isle">拉罗汤加</button></nav>
-<section class="modes"><label>自然现象　<select id="mode" aria-label="自然现象"></select></label>
-<button id="pause">暂停</button><small id="phase"></small></section>
-<article><canvas aria-label="等距地形，可拖动和缩放"></canvas><aside><strong></strong><span></span></aside><output>读取地形中…</output></article>
+<header><a href="../">← 地球图集</a><b>0P　/　地形观察台</b><small>128 × 128　 ·　引擎离线样本</small></header>
+<nav><button id="peak">喜马拉雅山</button><button id="fjord">阿拉斯加海岸</button><button id="reef">波拉波拉</button><button id="isle">拉罗汤加</button><select id="cases" aria-label="事件样区"><option value="">更多事件样区</option></select></nav>
+<section class="modes"><button id="before">上一步</button><select id="mode" aria-label="引擎采样时刻"></select><button id="next">下一步</button>
+<button id="run">连续观察</button><button id="pause">暂停</button><small id="phase"></small></section>
+<article><canvas aria-label="等距地形，可拖动和缩放"></canvas><aside><strong></strong><span></span><div id="soil"></div><div id="air"></div></aside><output>读取地形中…</output></article>
 <footer><section><button id="left">↶ 90°</button><button id="right">↷ 90°</button><button id="minus">−</button><button id="plus">＋</button><button id="focusTile">看局部</button><button id="reset">全块</button></section>
-<small>拖动平移 · 滚轮或双指缩放 · 各样区独立夸张高差</small></footer>
-<small>NOAA ETOPO 2022　/　Natural Earth　 ·　色彩示意海深与海拔，陆地比例按顶点采样计算</small>
+<small id="location"></small></footer>
+<small>NOAA ETOPO 2022　/　Natural Earth　 ·　每刻 2 小时 · 非等间隔采样 · 事件和指标来自引擎，格内路径与景观为推算</small>
 </main>
-<script type="module" src="view.js?v=landscape1"></script></html>
+<script type="module" src="view.js?v=engine1"></script></html>
