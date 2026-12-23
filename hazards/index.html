@@ -25,9 +25,15 @@ dl{margin:9px 0 0}dl div{display:flex;justify-content:space-between;border-botto
 footer{justify-content:space-between;flex-wrap:wrap;font-size:12px;line-height:1.8;color:var(--muted);padding:15px 0 22px}#hint{font-size:12px;color:#a4bfc0}
 @media(max-width:900px){.layout{display:flex;flex-direction:column}.timeline{order:1;padding:10px;gap:8px}aside{order:2;border:0;border-top:1px solid var(--line);padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:15px}aside section{border:0;padding:0}aside section:last-child{grid-column:1/-1}#caption{min-height:0}#hint{display:none}.scene{min-height:290px;height:min(59vw,480px)}h1{font-size:23px}.box{display:flex;flex-direction:column}.layout{display:contents}.scene{order:0}}
 @media(max-width:660px){header{flex-wrap:wrap;padding:14px 0;gap:12px}header small{display:none}nav{width:100%;gap:6px}nav button{flex:1;padding:9px 0;font-size:13px}main{padding:0 3vw}.timeline button,.timeline select{font-size:13px;padding:7px}#toggle{min-width:66px}.rail button{font-size:12px}aside{display:flex;gap:12px}.scene{height:80vw}#site{top:10px;left:12px;font-size:10px}.cam{bottom:8px;right:8px}.cam button{width:30px;height:30px}#meta{font-size:12px}h2{font-size:16px;margin:0}p{font-size:13px}dl div{padding:6px 0}h1{font-size:22px}footer{padding:12px 6px}}
+#samples{display:flex;justify-content:center;gap:8px;margin:0 auto 16px;flex-wrap:wrap}
+#samples button{border-radius:16px;font-size:13px;padding:6px 14px}
+#samples button[aria-pressed=true]{background:color-mix(in srgb,var(--t) 12%,#10232c);border-color:var(--t);color:var(--t)}
+#site{white-space:pre-line}dd{font-size:14px}
+@media(max-width:660px){#samples{margin-bottom:10px;gap:5px}#samples button{padding:5px 8px;font-size:12px}}
 </style>
 <main>
-<header><a href="../"><b class="brand">0P</b>← 地球图集</a><nav aria-label="演示地块"><button>火山喷发</button><button>台风登陆</button><button>林地野火</button></nav><small>FIELD NOTES　/　01</small></header>
+<header><a href="../"><b class="brand">0P</b>← 地球图集</a><nav aria-label="演示地块"><button>火山喷发</button><button>台风过境</button><button>林地野火</button></nav><small>FIELD NOTES　/　01</small></header>
+<div id="samples" aria-label="切换地块"></div>
 <div class="box">
 <div class="layout">
 <div class="scene"><canvas aria-label="64 × 64 等距沙盘，可拖动、滚轮缩放" tabindex="0"></canvas>
@@ -35,13 +41,13 @@ footer{justify-content:space-between;flex-wrap:wrap;font-size:12px;line-height:1
 <div class="cam"><button title="左转" aria-label="左转">↶</button><button title="右转" aria-label="右转">↷</button><button title="缩小" aria-label="缩小">−</button><button title="放大" aria-label="放大">+</button><button title="复位" aria-label="复位">◎</button></div></div>
 <aside><div><span id="tag" class="label"></span><h1></h1><p id="meta"></p></div>
 <section id="caption"><h2></h2><p id="story"></p></section>
-<section><small>当月记录　/　模拟值</small><dl></dl></section>
+<section><small id="label">当月记录　/　模拟值</small><dl></dl></section>
 <span id="hint">拖动平移 · 滚轮缩放 · Q / E 旋转<br>空格播放或暂停</span></aside>
 </div>
 <div class="timeline"><button id="toggle"></button><div class="rail"><input type="range" min="0" max="1000" aria-label="事件进度"><div class="row"><button>事前</button><button>高峰</button><button>事后</button></div></div>
-<select aria-label="播放速度"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
+<select id="rate" aria-label="播放速度"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
 </div>
-<footer><span>0P · 第 1 年模拟记录　/　地块位置与事件数值取自实验。格内地貌、粒子与播放时长为示意。</span><a href="../replay/">早期灾害回放 ↗</a></footer>
+<footer><span>模拟记录来自世界引擎。自由试演只借用事件参数。格内地形、路径和播放时长为示意。</span><a href="../replay/">早期灾害回放 ↗</a></footer>
 </main>
-<script src="scene.js"></script>
+<script type="module" src="./scene.js?v=2"></script>
 </html>

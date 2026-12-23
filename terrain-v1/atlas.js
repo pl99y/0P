@@ -267,7 +267,11 @@ async function enter(lat,lon){
 
     const [sx,sy]=toScreen(lat,lon);
     $('scene').style.setProperty('--origin',sx+'px '+sy+'px');
-    openLand({seed:face*16384+y*128+x,alt,lat:a,kind,fraction,dem,tile,coast,history,relief:view.getInt16((y*128+x)*16+6,true)-view.getInt16((y*128+x)*16+4,true)});
+    const relief=view.getInt16((y*128+x)*16+6,true)-view.getInt16((y*128+x)*16+4,true);
+    const params=[face*16384+y*128+x,a.toFixed(3),b.toFixed(3),alt,fraction,relief];
+    const fine=tile===null?'':'&dem='+(coast?-1:tile);
+    $('try-event').href='./hazards/?tile='+params.join(',')+fine+'&biome='+encodeURIComponent(kind)+(fraction?'#lava':'#wind');
+    openLand({seed:face*16384+y*128+x,alt,lat:a,kind,fraction,dem,tile,coast,history,relief});
   }catch(err){$('notice').textContent='景观加载失败，请重试';console.error(err)}
 }
 $('back').onclick=()=>$('scene').close();

@@ -106,6 +106,8 @@ a{color:#d3e4dc}
 @media(max-height:510px){#phase{margin-top:2px;font-size:11px}.track input{order:0;flex:1}#scene .track [data-month]{display:none}#era{padding:3px 6px}#scene .pad{bottom:0}#scene .bar:first-child small{display:none}}
 #range.coast #tiles,#range.coast small,#range.coast #lines{display:none}
 .archive{position:absolute;left:22px;top:249px;color:#adcccf;font-size:13px;text-decoration:none;text-shadow:0 1px 3px #091f28}.archive:hover{color:white}@media(max-width:640px){.archive{left:168px;top:116px;font-size:12px}}
+#try-event{color:var(--accent);white-space:nowrap;text-decoration:none;font-size:13px;margin-left:auto}#try-event:hover{text-decoration:underline}#back{margin-left:12px}
+@media(max-width:640px){#back{margin-left:6px}#try-event{font-size:12px}#scene .bar:first-child>div{min-width:0}#scene-name{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}#location{overflow-wrap:anywhere}}
 </style>
 <canvas id="map" tabindex="0" aria-label="全球地形。拖动或用方向键平移，滚轮或加减键缩放，点击打开地块属性。"></canvas>
 <header><div class="brand">0P</div><div><h1>地球图集</h1><p>POSTHUMAN EARTH</p></div></header>
@@ -114,7 +116,7 @@ a{color:#d3e4dc}
 <button id="sample" disabled>喜马拉雅 · 九区 ↗</button>
 <button id="coastal" disabled>阿拉斯加 · 海岸 ↗</button>
 <dialog id="scene" aria-labelledby="scene-name">
- <div class="bar"><div><strong id="scene-name"></strong><br><small id="location"></small></div><button id="back" autofocus>← 返回地图</button></div>
+ <div class="bar"><div><strong id="scene-name"></strong><br><small id="location"></small></div><a id="try-event" target="_blank" rel="noopener">在此试演 ↗</a><button id="back" autofocus>← 返回地图</button></div>
  <div class="stage">
   <canvas id="pixel" tabindex="0" aria-label="等距沙盘，拖动平移，滚轮缩放，Q 和 E 旋转，点选物件"></canvas>
   <canvas id="weather" aria-hidden="true"></canvas><div id="sites"></div>
@@ -155,5 +157,5 @@ a{color:#d3e4dc}
  </div>
  <p>地貌色彩与山体为示意 · <a href="https://www.ncei.noaa.gov/products/etopo-global-relief-model">NOAA ETOPO 2022</a> · <a href="https://www.naturalearthdata.com/">Natural Earth</a></p>
 </footer>
-<script type="module" src="./terrain-v1/atlas.js?v=era1"></script>
+<script type="module" src="./terrain-v1/atlas.js?v=events2"></script>
 </html>

@@ -1,17 +1,33 @@
-(()=>{
-'use strict';
+import {plan} from './effects.js';
 const $=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
-const scenes=[
- {key:'lava',title:'山脊上的新矿脉',area:'巴西东部',coord:'17.80° S　43.86° W',month:1,color:'#ffb470',
-  notes:[['喷发前','留意山顶的凹口和山脚的林地。高地热区的地下压力已接近喷发阈值。'],['熔岩沿陡坡流下','亮橙色是熔岩，灰色是落灰。熔岩流出喷口地块，继续向两个更低的地块推进。'],['冷却后的岩带','黑色岩带留在坡面。青色闪点标出新增材料，喷口地块增加 17 件，整条熔岩路径共增加 31 件。']],
-  data:[['喷口地块抬升','+28.7 m'],['熔岩 / 灰降范围','3 格 / 5 格'],['本格新增结构材料','+17 件'],['植被覆盖','95.14 → 81.52%']]},
- {key:'wind',title:'台风穿过海岸',area:'马达加斯加东岸',coord:'20.69° S　48.06° E',month:1,color:'#8edfdc',
-  notes:[['暖海蓄势','海面生成台风，中心沿海洋移动。看右侧海面上的白浪和逐渐靠岸的云带。'],['中心登陆','螺旋云带和暴雨扫过海岸。中心在路径第 16 格登陆，强度从 1.00 降至 0.60。'],['风雨消退','台风进入陆地后迅速减弱。靠岸林带出现缺口，当月植被覆盖率下降 6.56 个百分点。']],
-  data:[['中心经过','19 格'],['总影响范围','51 格'],['其中陆地','10 格'],['植被覆盖','94.02 → 87.46%']]},
- {key:'fire',title:'林地燃烧之后',area:'印度南部',coord:'14.11° N　77.23° E',month:4,color:'#ffd276',
-  notes:[['干燥的林地','地表偏干，覆盖较高的林地有机会起火。留意溪流旁边的黄绿色山坡。'],['火线推进','橘色火线掠过树冠，后方留下焦黑的地表。火线是格内示意，只记录到了本格起火。'],['焦痕留在林间','烟散后，林间留下一片焦土。这个月地块植被覆盖率净减少 14.57 个百分点。']],
-  data:[['当月干旱指数','0.413'],['地块海拔','605 m'],['植被覆盖','72.88 → 58.31%'],['覆盖净变化','−14.57 个百分点']]}
-];
+const kinds=['eruption','typhoon','fire'],links=['lava','wind','fire'];
+let samples=[],record,model,notes;
+const coord=(v,a,b)=>Math.abs(v).toFixed(2)+'° '+(v<0?a:b);
+const pct=x=>(100*x).toFixed(2)+'%';
+const address=location.hash.slice(1).split('/');
+const raw=new URLSearchParams(location.search).get('tile')?.split(',').map(Number);
+function preview(){
+ if(!raw||raw.length!==6||!raw.every(Number.isFinite))return null;
+ const [seed,lat,lon,alt,fraction,relief]=raw;
+ if(!Number.isInteger(seed)||seed<0||seed>=98304||Math.abs(lat)>90||Math.abs(lon)>180||Math.abs(alt)>12000||fraction<0||fraction>1000||relief<0||relief>16000)return null;
+ return {seed,lat,lon,alt,fraction,relief,place:'地图选区',id:['cube1',seed>>14,7,seed%128,(seed>>7)%128].join(':')};
+}
+const custom=preview();
+let heights;
+async function readTile(){
+ const query=new URLSearchParams(location.search);
+ if(!custom||!query.has('dem'))return;
+ const id=Number(query.get('dem'));
+ if(!Number.isInteger(id)||id< -1||id>8)return;
+ const {loadTile}=await import('../terrain-v1/range.js?v=era1');
+ const values=await loadTile(id,id===-1);
+ const base=Math.max(0,Math.min(...values)),span=Math.max(1,Math.max(...values)-base);
+ heights=values.map((z,i)=>{
+  const meters=values[(63-(i>>6))*64+(i%64)];
+  return {material:meters<=0?'water':meters>4700?'snow':'grass',
+          h:meters<=0?0:1+(meters-base)/span*(id===-1?45:82)};
+ });
+}
 const cv=$('canvas'),ctx=cv.getContext('2d'),cache=document.createElement('canvas'),g=cache.getContext('2d');
 cache.width=600;cache.height=460;
 const sin=Math.sin,cos=Math.cos,f=Math.floor,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -20,31 +36,6 @@ let mode=0,turn=0,zoom=1,pan=[0,0],scale,t=.42,playing=true,last=0,clock=0,layer
 let embers=[],water=[],burns=[],ore=[],top,tiles=[],stage=-1;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const box=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(f(x),f(y),w,h)};
-function terrain(){
- tiles=[];
- for(let y=0;y<64;y++)for(let x=0;x<64;x++){
-  let i=x+y*64,r=hash(i),a=x-30,b=y-28,d=Math.hypot(a,b),theta=Math.atan2(b,a);
-  let hills=sin(x*.23)+sin(y*.19)+cos(x*.31-y*.15)+.38*sin(x*.72+y*.37);
-  let h,wet=false,depth=0,flow=99;
-  if(mode===0){
-   let ridge=cos(theta*8+d*.24)+sin(theta*5-d*.21);
-   h=5+Math.max(0,5+hills*3)+Math.max(0,25-d+ridge*1.7)*3.8;
-   if(d<5)h=87-Math.max(0,3.6-d)*4;
-   let main=Math.abs(a-.28*b-2*sin(b*.43)),side=Math.abs(b-.29*a-1.6*sin(a*.5)),west=Math.abs(a+.68*b+sin(b*.7));
-   if(d<3.8 || (b>=0&&main<1.65&&b<31)||(a>=0&&side<1.3&&a<25)||(b>=0&&west<1.25&&b<18))flow=d/32;
-   if(flow<2)h-=2;
-  }else if(mode===1){
-   let shore=39+4*sin(y*.17)+2*sin(y*.41)+.8*hills-x;
-   depth=-shore;wet=shore<0;
-   h=wet?0:2+Math.max(0,shore*.75+hills*3.6)*clamp(shore/7);
-  }else{
-   depth=1.9-Math.abs(x-14-4*sin(y*.154)-1.6*cos(y*.36));wet=depth>0;
-   h=wet?0:3+Math.max(0,11+hills*4+.19*(63-y))*clamp(-depth/8);
-   flow=Math.hypot((x-40)*.9,y-32)+1.5*hills+2*r;
-  }
-  tiles.push({x,y,i,r,h:Math.round(h),wet,depth,d,flow,hills});
- }
-}
 function project(x,y){
  for(let n=0;n<turn;n++) [x,y]=[63-y,x];
  return [300+4*(x-y),112+2*(x+y)];
@@ -68,13 +59,18 @@ function build(frame){
   for(let n=0;n<turn;n++)[x,y]=[y,63-x];
   let {i,r,h,wet,depth,d,flow,hills}=tiles[x+64*y];
   let X=300+4*(u-v),base=112+2*(u+v);
-  if(!mode)h+=Math.round(6*front*clamp(1-d/20));
+  if(!mode&&!wet)h+=Math.round(record.rise*.20*front*clamp(1-d/20));
   let Y=base-h;
-  if(x===30&&y===28)top=[X,Y];
-  const coast=mode===1,fire=mode===2;
-  let black=fire&&flow<front*18,rock=!mode&&d<18+2*hills,lava=!mode&&flow<front&&front>0;
-  let strip=coast&&depth>-3&&!wet;
+  if(i===model.vent)top=[X,Y];
+  const tile=tiles[i],fire=mode===2;
+  let black=fire&&flow<front,rock=!mode&&d<15+1.1*hills,lava=!mode&&flow<front&&front>0;
+  let strip=tile.sand||model.dry;
   let pal=wet?['#6dc5b9','#389da2','#247e92','#206883','#1a5473']:black?['#423433','#473d38','#504840','#645046']:strip?['#d2b979','#d6c78b','#efdb9a','#bda26d']:rock?['#48434a','#5e5152','#756561','#8a7667']:fire?['#767233','#94813e','#ada24a','#b8a655']:['#395b37','#557542','#68904d','#82a658'];
+  if(!wet&&!black&&!rock){
+   if(tile.snow)pal=['#8296a4','#acbec6','#d7e2e4','#f2f5eb'];
+   else if(strip)pal=['#b5794f','#cf9563','#e6b379','#ffd393'];
+   else if(tile.rock)pal=['#5a604e','#75775d','#908461','#96936c'];
+  }
   let shade=wet?clamp(f(depth*.21+r+.2),0,4):clamp(f(1.6+sin(x*.35)*.75+hills*.55+r*1.5),0,3);
   let color=pal[shade];
   if(lava)color=r<cool?'#302c35':r<.4?'#ff5a19':r<.8?'#ffa324':'#ffe481';
@@ -92,12 +88,12 @@ function build(frame){
   if(wet){if(r<.21||depth<1.3)water.push([X,Y,i,depth]);continue}
   if(lava){
    if(r>.26)embers.push([X,Y,i,flow]);
-   if(r>.94&&d>5)ore.push([X,Y,i]);
+   if(tile.ore)ore.push([X,Y,i]);
   }else if(black){
    if(r>.55)tree(X,Y,i,true,true);
    if(r<.55)burns.push([X,Y,i,flow]);
-  }else if(!rock&&!strip&&r>(fire?.65:.57)&&!(coast&&depth>-11&&q>.58&&r<.84)){
-   tree(X,Y,i,fire&&x>19,false);
+  }else if(!rock&&tile.tree&&!(mode===1&&tile.scour&&q>.58)){
+   tree(X,Y,i,fire&&record.dry>.18,false);
   }else if(r<.18)box(g,X-2,Y-2,3,2,rock?'#a1907b':'#a6ac62');
  }
 }
@@ -119,12 +115,13 @@ function flame(x,y,i,s,h){
  box(ctx,x-1,y-size*.5,2,Math.ceil(size*.5),'#fff3a3');
 }
 function fx(s){
- const power=clamp((t-.12)*5)*clamp((.87-t)*4),front=clamp((t-.15)/.55);
+ const power=clamp((t-.12)*5)*clamp((.87-t)*4)*(.55+.45*record.power),front=clamp((t-.15)/.55);
  for(const [x,y,i,d] of water){
   let k=sin(i+s*2);
   if(k>.36||d<1.4)box(ctx,x-3+k,y,4+f(k*2),1,d<1.4?'#dcf9ce':'#80cdca');
  }
  if(!mode){
+  if(model.submerged)return;
   const [x,y]=top;
   if(power>0)smoke(x,y-3,power,s);
   for(const [a,b,i,d] of embers){
@@ -147,10 +144,11 @@ function fx(s){
   }
  }else if(mode===1){
   if(power<=0)return;
-  let [cx,cy]=project(63-56*front,22+15*front);
+  const dist=52*(front-.5);
+  let [cx,cy]=project(model.cx+model.dx*dist,model.cy+model.dy*dist);
   ctx.globalAlpha=power*.20;box(ctx,0,0,600,460,'#10243a');
   for(let i=0;i<730;i++){
-   let p=hash(i+13),rad=10+p*102,angle=i%3*2.094+p*4.8-s*1.35+hash(840+i)*.65;
+   let p=hash(i+13),rad=9+p*(60+65*record.power),angle=i%3*2.094+p*4.8-s*1.35*Math.sign(record.lat||1)+hash(840+i)*.65;
    let x=cx+rad*cos(angle),y=cy-39+rad*sin(angle)*.48;
    ctx.globalAlpha=power*(1-p*.84)*.72;
    puff(x,y,3+f(hash(i+22)*8),i%4?'#c5dbd9':'#86a6b2');
@@ -166,7 +164,7 @@ function fx(s){
  }else{
   if(t<=.15)return;
   for(let [x,y,i,d] of burns){
-   let v=18*front-d;
+   let v=18*(front-d);
    if(v<3&&power>.1){
     if(i%14===0)smoke(x,y,power*.58,s+hash(i));
     flame(x,y,i,s,Math.max(2,17-3*v)*power);
@@ -182,17 +180,55 @@ function resize(){
 const scrub=$('input'),toggle=$('#toggle');
 function play(v){playing=v;toggle.textContent=v?'Ⅱ 暂停':t>=1?'↻ 重播':'▶ 播放'}
 function reset(){pan=[0,0];turn=0;zoom=1;layer=''}
-function choose(n){
- mode=n;const d=scenes[n];reset();terrain();stage=-1;
+function choose(n,index=0){
+ mode=n;
+ const list=samples.filter(v=>v.kind===kinds[n]);
+ if(custom){
+  const biome=new URLSearchParams(location.search).get('biome');
+  const before=!custom.fraction?0:['雪山','荒漠'].includes(biome) ? .08 : .72;
+  list.unshift({...list[0],...custom,before,after:before*.8,preview:true});
+ }
+ if(!list[index])index=0;
+ const d=record=list[index];
+ const target=$('#samples');target.replaceChildren();
+ list.forEach((r,i)=>{
+  const b=document.createElement('button');b.textContent=r.place;
+  b.setAttribute('aria-pressed',i===index);
+  b.onclick=()=>choose(n,i);target.append(b);
+ });
+ reset();model=plan(d,d.preview?heights:null);tiles=model.tiles;stage=-1;
  t=reduced ? .5 : .42;clock=t*17;play(!reduced);
- document.body.style.setProperty('--t',d.color);
- $('h1').textContent=d.title;
- $('header small').textContent='FIELD NOTES　/　0'+(n+1);
- $('#tag').textContent='0'+(n+1)+'　/　第 '+d.month+' 月';
- $('#meta').textContent=d.area+' · '+d.coord;
- $('#site').innerHTML='0P　/　'+['ERUPTION','TYPHOON','WILDFIRE'][n]+'<br>64 × 64　·　'+['0 / 106 / 99','2 / 06 / 31','2 / 49 / 80'][n];
- $('dl').innerHTML=d.data.map(([name,val])=>'<div><dt>'+name+'</dt><dd>'+val+'</dd></div>').join('');
+ document.body.style.setProperty('--t',['#ffb470','#8edfdc','#ffd276'][n]);
+ $('header small').textContent=d.preview?'PREVIEW':'WORLD  /  0.1.5';
+ $('#tag').textContent=d.preview?'自由试演 · 虚拟事件':'模拟记录 · 第 '+d.month+' 月';
+ $('#meta').textContent=coord(d.lat,'S','N')+'　'+coord(d.lon,'W','E')+'  ·  陆地 '+d.fraction/10+'%';
+ $('h1').textContent=d.place;
+ $('#site').textContent='64 × 64  /  '+d.id+(d.preview&&heights?'  ·  DEM':'');
+ const change=pct(d.before)+' → '+pct(d.after);
+ const facts=[
+  [['本格抬升','+'+d.rise+' m'],['熔岩 / 灰降',d.reach+' 格 / '+d.ash+' 格'],['新增结构材料','+'+d.ore+' 件']],
+  [['中心位置','全程第 '+d.step+' / '+d.steps+' 格'],['本格强度',d.power.toFixed(2)],['总影响范围',d.reach+' 格']],
+  [['当月干旱指数',d.dry?.toFixed(3)],['地块海拔',d.alt+' m'],['覆盖净变化',((d.after-d.before)*100).toFixed(2)+' 个百分点']]
+ ][n];
+ facts.push(['植被覆盖',change]);
+ const rows=d.preview?[['地块海拔',d.alt+' m'],['局部起伏',d.relief+' m'],['试演参数',list[1].place+'样本']]:facts;
+ $('#label').textContent=d.preview?'试演 · 不代表此处发生过灾害':'当月记录　/　模拟值';
+ $('dl').replaceChildren();
+ for(const [name,val] of rows){
+  const el=document.createElement('div');
+  for(const [tag,text] of [['dt',name],['dd',val]]){
+   const part=document.createElement(tag);part.textContent=text;el.append(part);
+  }
+  $('dl').append(el);
+ }
+ notes=[
+  [['喷发前','观察高处的喷口。地表坡度决定熔岩从哪里流下。'],['熔岩下坡','橙色熔岩沿坡面向低处流动，灰烬随烟柱散落。'],['冷却后的岩带','黑色熔岩冷却后留下岩带，青色亮点示意新出现的矿物。']],
+  [['风雨到来前','观察林地和海面。白色螺旋标出移动中的台风中心。'],['台风过境','云带沿路径方向扫过沙盘。风雨的范围和强弱取自这段路径上的台风强度。'],['风雨消退','云带离开，风雨减弱。林带缺口用来表现此次过境带来的扰动。']],
+  [['起火前','留意林带、裸地和坡面，起火后再对比。'],['火线推进','火线沿林地扩展，遇水停止。扩展范围参考地块当月的植被损失。'],['余烬与焦土','橙色火线消退，焦黑的地表和树干仍留在原处。']]
+ ][n];
+ if((!n&&model.submerged)||(n===2&&(model.barren||model.submerged)))notes=Array(3).fill(['地形不适用','本格没有适合这项地表效果的区域。可切换台风试演或选择其他地块。']);
  all('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===n));
+ history.replaceState(null,'','#'+links[n]+'/'+index);
 }
 let drawn='';
 function paint(now){
@@ -200,8 +236,8 @@ function paint(now){
  if(now-last<40||document.hidden)return;
  let dt=Math.min(.09,(now-last)/1000);last=now;
  if(playing){
-  clock+=dt*Number($('select').value);
-  t+=dt*Number($('select').value)/17;
+  clock+=dt*Number($('#rate').value);
+  t+=dt*Number($('#rate').value)/17;
   if(t>=1){t=1;play(false)}
  }
  let signature=[mode,t,clock,turn,zoom,...pan,cv.width,cv.height].join(',');
@@ -210,7 +246,7 @@ function paint(now){
  let current=t<.19?0:t<.81?1:2;
  if(current!==stage){
   stage=current;
-  let [name,story]=scenes[mode].notes[stage];
+  let [name,story]=notes[stage];
   $('h2').textContent=name;$('#story').textContent=story;
   all('.rail button').forEach((b,i)=>b.classList.toggle('active',stage===i));
  }
@@ -229,7 +265,7 @@ function rotate(k){turn=(turn+k+4)%4}
 toggle.onclick=flip;
 scrub.oninput=()=>jump(+scrub.value/1000);
 all('.rail button').forEach((b,i)=>b.onclick=()=>jump([0,.51,1][i]));
-all('nav button').forEach((b,i)=>b.onclick=()=>{choose(i);history.replaceState(null,'','#'+scenes[i].key)});
+all('nav button').forEach((b,i)=>b.onclick=()=>choose(i));
 all('.cam button').forEach((b,i)=>b.onclick=[()=>rotate(-1),()=>rotate(1),()=>magnify(.8),()=>magnify(1.25),reset][i]);
 cv.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.0015))};
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,...pan]};
@@ -242,5 +278,6 @@ window.onkeydown=e=>{
  if(e.code==='KeyE')rotate(1);
 };
 window.onresize=resize;
-choose(Math.max(0,scenes.findIndex(d=>'#'+d.key===location.hash)));resize();paint(50);
-})();
+Promise.all([fetch('./samples.json').then(r=>{if(!r.ok)throw Error();return r.json()}),readTile()]).then(([data])=>{
+ samples=data;choose(Math.max(0,links.indexOf(address[0])),Number(address[1])||0);resize();paint(50);
+}).catch(err=>{$('#site').textContent='载入失败，请刷新重试';console.error(err)});
