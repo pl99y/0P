@@ -20,7 +20,7 @@ function request(){
  const top=Math.max(-1024,Math.min(2616-height/ratio,Math.round((675-y/s)*ratio-height/2)/ratio))
  if(view&&!dirty&&view.ratio===ratio&&Math.abs(view.left-left)*ratio<65&&Math.abs(view.top-top)*ratio<65&&view.width===width&&view.height===height)return
  if(!worker){
-  worker=new Worker(new URL('./ridge.js?v=local9',import.meta.url),{type:'module'})
+  worker=new Worker(new URL('./ridge.js?v=cool11',import.meta.url),{type:'module'})
   worker.onerror=()=>{$('#notice').textContent='地形绘制失败，请刷新页面';job=0}
   worker.onmessage=({data:r})=>{
    job=0
@@ -107,7 +107,8 @@ function bake(model){
  pits=state.deposits.filter(r=>r[5]).map(r=>pointAt(r[0]))
  plumes=[]
  for(const [i,,hot,,soil] of state.deposits||[]){
-  if(hot||soil&&state.events.slide)plumes.push({p:pointAt(i),lava:!!hot})
+  if(hot||soil&&state.events.slide)plumes.push({p:pointAt(i),lava:!!hot,
+   heat:hot?clamp(((state.coolUntil?.[i]??state.tick+12)-state.tick)/12):1})
  }
 
 }
@@ -198,12 +199,13 @@ function atmosphere(t,s){
   ctx.lineWidth=1.6/s
   ctx.beginPath();ctx.ellipse(x,y,Math.max(52,12/s),Math.max(26,6/s),0,0,Math.PI*2);ctx.stroke()
  }
- for(const {p,lava} of plumes){
-  for(let i=0;i<28;i++){
-   const q=(hash(i+6)+t*.62)%1
-   ctx.fillStyle=lava&&q<.25?'#ff9325':lava?'#8f8580':'#e5c59b'
-   ctx.globalAlpha=1-q
-   ctx.fillRect(p.x+(hash(i+51)-.5)*(14+q*55)+q*q*28,p.y-q*(lava?105:36),6,6)
+ for(const {p,lava,heat} of plumes){
+  const count=Math.round(28*heat)
+  for(let i=0;i<count;i++){
+   const q=(hash(i+6)+t*.62*(.55+.45*heat))%1
+   ctx.fillStyle=lava&&heat>.45&&q<.25*heat?'#ff9325':lava?'#8f8580':'#e5c59b'
+   ctx.globalAlpha=(1-q)*Math.sqrt(heat)
+   ctx.fillRect(p.x+(hash(i+51)-.5)*(14+q*55)+q*q*28,p.y-q*(lava?35+70*heat:36),6,6)
   }
   ctx.globalAlpha=1
  }

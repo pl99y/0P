@@ -7,6 +7,13 @@ let region=[],scale
 const index=(a,b,q)=>q===0?a+(128-b)*129:q===1?b+a*129:q===2?128-a+b*129:128-b+(128-a)*129
 const shade=(c,k)=>0xff000000|Math.min(255,(c&255)*k)|Math.min(255,(c>>8&255)*k)<<8|Math.min(255,(c>>16&255)*k)<<16
 const blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*clamp(t))
+// Packed ABGR. The exposed rim forms crust before the insulated core.
+function lavaColor(heat,radius,sample){
+ const t=clamp(heat*(1.04-.33*radius*radius+.22*(sample-.5)))
+ const glow=t*t
+ return (25+230*Math.min(1,t*1.62)) | (23-18*t+glow*glow*(sample>.68?215:81))<<8 |
+        (28-20*t+glow*glow*(sample>.68?80:18))<<16
+}
 function noise(x,y,seed){
  const a=Math.floor(x),b=Math.floor(y),k=a+b*4099+seed
  let u=x-a,v=y-b
@@ -100,6 +107,7 @@ function raster({width:w,height:h,left,top,ratio}){
    const dxCell=id%129,dyCell=Math.floor(id/129)
    const cell=(dxCell>>3)+16*(dyCell>>3)
    const deposit=p.deposits.get(cell)
+   const heat=deposit?.[2]?clamp(((state.coolUntil?.[cell]??state.tick+12)-state.tick)/12):0
    const height=(p.h[u]+p.h[v]+p.h[f]+p.h[g])*.25
    const depth=Math.max(0,-height)
    const ocean=waterColor(depth,cold)
@@ -179,8 +187,8 @@ function raster({width:w,height:h,left,top,ratio}){
      const radius=Math.hypot(dx%8-4,dy%8-4)+rim*.92
      const size=Math.min(3.6,1.6+Math.sqrt(pool+hot+rock+soil+pit)*.43)
      if(radius<size+sample*.25){
-      const surface=hot?(sample>.68?0x63deff:0x205bff):pool&&radius<size*((rock||soil)?.58:.86)?(radius<size*.45?0xb48029:0xdfc65a):
-       soil&&(!rock||sample>.4)?0x558bba:rock?0x524550:radius<size*.61?0x312331:0x708ca3
+      const surface=hot?lavaColor(heat,radius/size,sample):pool&&radius<size*((rock||soil)?.58:.86)?(radius<size*.45?0xb48029:0xdfc65a):
+       soil&&(!rock||sample>.4)?0x558bba:rock?0x1c1719:radius<size*.61?0x312331:0x708ca3
       color=shade(surface,.73+sample*.41)
      }
     }

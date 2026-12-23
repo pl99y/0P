@@ -1,4 +1,4 @@
-import {render,hide} from './render.js?v=local9'
+import {render,hide} from './render.js?v=cool11'
 import {installMap,region} from './map.js?v=atlas2'
 const $=id=>document.getElementById(id)
 const actions={scan:'勘探',mine:'开采',rare:'采稀矿',salvage:'回收遗迹',quake:'地震',slide:'滑坡',eruption:'岩浆喷发',sink:'沉降',storm:'强降雨',typhoon:'台风',fire:'山火'}
@@ -151,6 +151,11 @@ function display(fit=false){
  const sums=[0,0,0,0,0]
  for(const [, ...values] of row.deposits)values.forEach((v,i)=>sums[i]+=v)
  $('flow').innerHTML='<span style="color:#6fe2ff">积水 '+sums[0]+'</span>　<span style="color:#ff965c">熔岩 '+sums[1]+'</span>　凝岩 '+sums[2]+'<br>碎屑 '+sums[3]+'　坑深 '+sums[4]+'　已采 '+row.mined
+ const ends=Object.values(row.coolUntil||{})
+ if(ends.length){
+  const lo=2*(Math.min(...ends)-row.tick),hi=2*(Math.max(...ends)-row.tick)
+  $('flow').append(document.createElement('br'),'预计凝固还需 '+lo+(hi>lo?'–'+hi:'')+' 小时')
+ }
  const i=point(),d=row.deposits.find(r=>r[0]===i)||[i,0,0,0,0,0]
  const next=row.routes.find(([a])=>a===i)?.[1]
  $('point').textContent=i==null?'无陆地':label(i)+' · '+(row.levels[i]?'谷底 '+row.levels[i]+' m':'水域')+(next==null?'':' → '+label(next))
