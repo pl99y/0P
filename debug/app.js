@@ -1,4 +1,4 @@
-import {render,hide} from './render.js?v=region1'
+import {render,hide} from './render.js?v=walk1'
 import {installMap,region} from './map.js?v=atlas2'
 const $=id=>document.getElementById(id)
 const actions={quake:'地震',slide:'滑坡',eruption:'火山喷发',sink:'沉降',storm:'强降水',typhoon:'台风',fire:'山火'}
@@ -121,9 +121,9 @@ async function read(k){
   entry.last=f
   return {tile:entry,state:f,prior,bytes:bytes.byteLength,decode:performance.now()-end}
 }
-async function neighbors(k,center){
+async function neighbors(k,center,reuse=new Map()){
  const plan=region(k).slice(1)
- const parts=await Promise.allSettled(plan.map(async p=>({...p,...await read(p.id)})))
+ const parts=await Promise.allSettled(plan.map(async p=>({...p,...(reuse.get(p.id)??await read(p.id))})))
  around=parts.filter(r=>r.status==='fulfilled'&&r.value.state.tick===center.tick).map(r=>r.value)
  while(cache.size>9)cache.delete(cache.keys().next().value)
  if(around.length!==plan.length)info('部分邻块未同步，已隐藏 · 可重新同步')
@@ -172,6 +172,34 @@ $('step').onclick=async()=>{
  }catch(e){locked=true;info(e.message+'。请点「重新同步」确认结果，未自动重试。')}
  finally{block(false)}
 }
+$('land').addEventListener('recenter',async({detail:id})=>{
+ if(busy||!row)return
+ if(locked){info('请先重新同步');return}
+ if(pending){info('请先取消预演或提交，再切换中心');return}
+ const current=[{tile,state:row,prior},...around]
+ const reuse=new Map()
+ for(const p of current){
+  if(p.state.tick===tick)reuse.set(p.tile.site.key,{tile:p.tile,state:p.state,prior:p.prior,bytes:0,decode:0})
+ }
+ const target=reuse.get(id)
+ if(!target)return
+ block(true)
+ const start=performance.now()
+ try{
+  const plan=region(id)
+  const unseen=plan.filter(p=>!reuse.has(p.id))
+  info('正在补齐 '+unseen.length+' 个邻块…')
+  // Pin the intersection before incoming tiles displace the previous outer edge.
+  cache.clear()
+  for(const p of plan)if(reuse.has(p.id))cache.set(p.id,reuse.get(p.id).tile)
+  await neighbors(id,target.state,reuse)
+  key=id;tile=target.tile;row=target.state;prior=target.prior
+  measure(start,0,0)
+  display(true)
+  if(around.length===plan.length-1)info('复用 '+(plan.length-unseen.length)+' 块 · 新载 '+unseen.length+' 块')
+ }catch(e){info(e.message)}
+ finally{block(false)}
+})
 installMap(open)
 const saved=sessionStorage.getItem('op.debug.v1')
 if(saved)connect(saved)

@@ -39,10 +39,11 @@ function prepare(parts,angle){
  }).sort((a,b)=>a.x+a.y-b.x-b.y)
 }
 function raster({width:w,height:h,left,top,ratio}){
- const pix=new Uint32Array(w*h)
+ const pix=new Uint32Array(w*h),hit=new Uint8Array(w*h)
  const D=ratio>=8?16:ratio>=2?4:1,half=8*ratio/D
  let cells=0
  for(const p of region){
+  const owner=region.indexOf(p)+1
   const {site,Z,mask,green,snow,wet,state,x,y,q}=p
   const cold=Math.abs(site.lat)>48
   const ox=Math.round((1024+(x-y)*1024-left)*ratio)
@@ -123,17 +124,18 @@ function raster({width:w,height:h,left,top,ratio}){
      }
      for(let yy=Math.max(0,start);yy<Math.min(h,end);yy++){
       const grain=hash((yy-V)*257+dx+seed+i*2571+j*331)
+      hit[yy*w+xx]=owner
       pix[yy*w+xx]=land>=128&&grain<.22?shade(color,grain<.11?.8:1.16):color
      }
     }
    }
   }
  }
- return {pix,cells,D}
+ return {pix,cells,D,hit}
 }
 self.onmessage=({data})=>{
  const t=performance.now()
  if(data.parts){scale=data.scale;prepare(data.parts,data.angle)}
- const {pix,cells,D}=raster(data.view)
- self.postMessage({buffer:pix.buffer,cells,D,ms:performance.now()-t,view:data.view,id:data.id},[pix.buffer])
+ const {pix,cells,D,hit}=raster(data.view)
+ self.postMessage({buffer:pix.buffer,owners:region.map(p=>p.site.key),hit:hit.buffer,cells,D,ms:performance.now()-t,view:data.view,id:data.id},[pix.buffer,hit.buffer])
 }

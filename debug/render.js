@@ -20,12 +20,12 @@ function request(){
  const top=Math.max(-1024,Math.min(2616-height/ratio,Math.round((675-y/s)*ratio-height/2)/ratio))
  if(view&&!dirty&&view.ratio===ratio&&Math.abs(view.left-left)*ratio<65&&Math.abs(view.top-top)*ratio<65&&view.width===width&&view.height===height)return
  if(!worker){
-  worker=new Worker(new URL('./ridge.js?v=region1',import.meta.url),{type:'module'})
+  worker=new Worker(new URL('./ridge.js?v=walk1',import.meta.url),{type:'module'})
   worker.onerror=()=>{$('#notice').textContent='地形绘制失败，请刷新页面';job=0}
   worker.onmessage=({data:r})=>{
    job=0
    if(r.id===stamp&&data){
-    view=r.view;level=r.D;data.ms=r.ms
+    view={...r.view,owners:r.owners,hit:new Uint8Array(r.hit)};level=r.D;data.ms=r.ms
     layer.width=view.width;layer.height=view.height
     lc.putImageData(new ImageData(new Uint8ClampedArray(r.buffer),view.width,view.height),0,0)
     if(view.ratio<=.5&&z<=.36){
@@ -296,7 +296,7 @@ export function render(tile,sample,prior,fit,around){
  else paint()
 }
 export function hide(){
- data=null;state=null;previous=null;view=null;parts=[];worker?.terminate();worker=null;job=0;stamp++
+ data=null;state=null;previous=null;backdrop=null;view=null;parts=[];worker?.terminate();worker=null;job=0;stamp++
  ctx.clearRect(0,0,canvas.width,canvas.height)
 }
 function paint(){if(data&&!frame)frame=requestAnimationFrame(draw)}
@@ -320,16 +320,31 @@ $('#focusTile').onclick=()=>{
  const target=flows[0]?.cells[0]?.p||(lost.length?lost.reduce(near):land.length?land.reduce(near):null)
  x=(1024-(target?.x??focus[0]))*s;y=(675-(target?.y??focus[1]))*s;move()
 }
-for(const [sel,d] of [['#left',3],['#right',1]])$(sel).onclick=()=>{
- if(data){angle=(angle+d)%4;reset();bake()}
-}
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.offsetX-canvas.width/2,e.offsetY-canvas.height/2)}
 const pointers=new Map()
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e)}
+let tap
+canvas.onpointerdown=e=>{
+ canvas.setPointerCapture(e.pointerId)
+ tap=!pointers.size&&e.button===0?e:null
+ pointers.set(e.pointerId,e)
+}
+canvas.onpointerup=e=>{
+ const start=tap
+ tap=null
+ if(!start||start.pointerId!==e.pointerId||!view||!data||Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>6)return
+ const u=1024+(e.offsetX-canvas.width/2-x)/scaleView()
+ const v=675+(e.offsetY-canvas.height/2-y)/scaleView()
+ const a=Math.floor((u-view.left)*view.ratio),b=Math.floor((v-view.top)*view.ratio)
+ if(a<0||b<0||a>=view.width||b>=view.height)return
+ const id=view.owners[view.hit[b*view.width+a]-1]
+ if(id&&id!==data.site.key)canvas.dispatchEvent(new CustomEvent('recenter',{detail:id}))
+}
 canvas.onlostpointercapture=e=>pointers.delete(e.pointerId)
 canvas.onpointermove=e=>{
  const old=pointers.get(e.pointerId)
  if(!old)return
+ if(tap&&Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<=6)return
+ tap=null
  pointers.set(e.pointerId,e)
  if(pointers.size===1){x+=e.clientX-old.clientX;y+=e.clientY-old.clientY;move()}
  else{
