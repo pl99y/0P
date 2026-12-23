@@ -78,16 +78,29 @@ a{color:#d3e4dc}
 #summit:before{content:"";position:absolute;top:calc(100% + 10px);left:calc(50% - 2px);background:#ffdc7d;box-shadow:0 0 0 2px #463c26;width:6px;height:6px;border-radius:50%}
 #scene #exaggerate{font-size:13px;color:var(--accent);white-space:nowrap}
 @media(max-width:390px){#scene .pad button{min-width:32px;padding:5px}#scene #fit{padding-inline:7px}.pad{gap:3px}}
+#range{position:absolute;right:12px;top:58px;background:#0a202ce8;padding:8px;border-radius:10px;text-align:center}
+#range button,#range select{font-size:12px;padding:3px;min-height:29px;border-radius:5px;width:100%;display:block}
+#range select{margin-top:5px}
+#tiles{display:grid;grid-template-columns:repeat(3,30px);gap:3px;margin:6px 0}
+#tiles button.loaded,#lines[aria-pressed=true]{background:#f4d28a;color:#132937;font-weight:bold}
+#tiles button:disabled{opacity:1;cursor:default}
+@media(max-width:650px),(max-height:510px){#range{top:44px;right:4px;padding:4px}#tiles{grid-template-columns:repeat(3,25px);gap:2px;margin:2px 0}#range small{font-size:10px}#range button,#range select{min-height:24px}}
 </style>
 <canvas id="map" tabindex="0" aria-label="全球地形。拖动或用方向键平移，滚轮或加减键缩放，点击打开地块属性。"></canvas>
 <header><div class="brand">0P</div><div><h1>地球图集</h1><p>POSTHUMAN EARTH</p></div></header>
 <a class="replay" href="./replay/">▶ 第六轮 · 灾害回放</a>
-<button id="sample" disabled>珠峰沙盘 ↗</button>
+<button id="sample" disabled>喜马拉雅 · 九区 ↗</button>
 <dialog id="scene" aria-labelledby="scene-name">
  <div class="bar"><div><strong id="scene-name"></strong><br><small id="location"></small></div><button id="back" autofocus>← 返回地图</button></div>
  <div class="stage">
   <canvas id="pixel" tabindex="0" aria-label="等距沙盘，拖动平移，滚轮缩放，Q 和 E 旋转，点选物件"></canvas>
   <div id="summit" hidden></div><div class="hud"><span id="readout"></span><span id="scale"></span></div>
+  <div id="range" hidden>
+    <small>点选邻块 · 北↑</small>
+    <div id="tiles"></div>
+    <button id="lines" aria-pressed="false">显示边界</button>
+    <select id="detail" aria-label="高程采样精度"><option value="64">64 × 64</option><option value="32">32 × 32</option><option value="16">16 × 16</option><option value="8">8 × 8</option></select>
+  </div>
   <div class="pad"><button id="exaggerate" title="切换地形垂直比例" hidden>高度 ×5</button><button id="left" aria-label="左转九十度">↶</button><button id="right" aria-label="右转九十度">↷</button><button id="minus" aria-label="缩小沙盘">−</button><button id="fit">全景</button><button id="plus" aria-label="放大沙盘">＋</button></div>
  </div>
  <div class="bar"><span id="metrics"></span><small><span id="source"></span></small></div>
@@ -110,5 +123,5 @@ a{color:#d3e4dc}
  </div>
  <p>地貌色彩与山体为示意 · <a href="https://www.ncei.noaa.gov/products/etopo-global-relief-model">NOAA ETOPO 2022</a> · <a href="https://www.naturalearthdata.com/">Natural Earth</a></p>
 </footer>
-<script type="module" src="./terrain-v1/atlas.js?v=peak1"></script>
+<script type="module" src="./terrain-v1/atlas.js?v=range1"></script>
 </html>

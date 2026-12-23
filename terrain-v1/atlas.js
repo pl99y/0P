@@ -242,11 +242,11 @@ async function enter(lat,lon){
   if(!result)return;
   const version=cardVersion;
   try{
-    const peak=result.id==='cube1:2:7:60:98';
-    const [{openLand},bytes]=await Promise.all([import('./sandbox.js?v=peak1'),peak?fetchBytes('peak.bin'):null]);
-    if(peak&&bytes.byteLength!==8192)throw Error('高程文件长度异常');
-    const data=peak?new DataView(bytes):null;
-    const dem=peak?Array.from({length:4096},(_,i)=>data.getInt16(i*2,true)):null;
+    const [f,tx,ty]=selected;
+    const peak=f===2&&tx>=59&&tx<=61&&ty>=97&&ty<=99;
+    const tile=peak?tx-59+3*(ty-97):null;
+    const [{openLand},dem]=await Promise.all([import('./sandbox.js?v=range1'),
+      peak?import('./range.js').then(m=>m.loadTile(tile)):null]);
     if(version!==cardVersion)return;
     const [face,x,y]=selected;
     const [a,b]=point(face,x+.5,y+.5);
@@ -258,14 +258,14 @@ async function enter(lat,lon){
     const kind=!fraction?'海洋':fraction<1000?'海岸':alt>3200||Math.abs(a)>68?'雪山':
       (a>15&&a<32&&b>-17&&b<56)||(a<-19&&a>-31&&b>116&&b<142)?'荒漠':'森林';
 
-    $('scene-name').textContent=peak?'喜马拉雅 · 珠峰地区':kind+' · 区域沙盘';
+    $('scene-name').textContent=peak?'喜马拉雅 · 连片沙盘':kind+' · 区域沙盘';
     $('location').textContent=result.id+' · '+a.toFixed(2)+'° / '+b.toFixed(2)+'°';
     $('metrics').textContent='陆地 '+fraction/10+'% · '+(fraction?'平均海拔 ':'平均水深 ')+fmt(Math.abs(value))+' m';
     $('source').textContent=peak?'ETOPO 2022 · 小格平均海拔':'局部地形为程序生成';
-    if(peak)$('metrics').textContent='6,735 km² · 单格等效边长约 1.28 km';
+
     const [sx,sy]=toScreen(lat,lon);
     $('scene').style.setProperty('--origin',sx+'px '+sy+'px');
-    openLand({seed:face*16384+y*128+x,alt,lat:a,kind,fraction,dem,relief:view.getInt16((y*128+x)*16+6,true)-view.getInt16((y*128+x)*16+4,true)});
+    openLand({seed:face*16384+y*128+x,alt,lat:a,kind,fraction,dem,tile,relief:view.getInt16((y*128+x)*16+6,true)-view.getInt16((y*128+x)*16+4,true)});
   }catch(err){$('notice').textContent='景观加载失败，请重试';console.error(err)}
 }
 $('back').onclick=()=>$('scene').close();

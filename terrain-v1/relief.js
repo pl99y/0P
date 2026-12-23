@@ -27,17 +27,7 @@ function biome(kind) {
 }
 
 /** Return 64×64 cells in row-major order, with x increasing inside each row. */
-export function buildLand({seed, alt, lat, kind, fraction, dem, relief}) {
-  if(dem){
-    const floor=Math.min(...dem);
-    return Array.from(dem,(meters,i)=>{
-      const x=i%64,y=i>>6;
-      const slope=Math.hypot(dem[i+(x<63?1:-1)]-meters,dem[i+(y<63?64:-64)]-meters);
-      const snow=meters>5460+Math.min(670,slope*.65)+noise(seed,x,y)*155;
-      const material=snow?'snow':meters<4480?'grass':meters<4770?'earth':'rock';
-      return {meters,rise:(meters-floor)*Math.sqrt(216)/1282,h:0,material,object:null};
-    });
-  }
+export function buildLand({seed, alt, lat, kind, fraction, relief}) {
   seed |= 0;
   const type = biome(String(kind || ''));
   const share = Number.isFinite(fraction) ? clamp(fraction, 0, 1000)
