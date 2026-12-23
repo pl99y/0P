@@ -238,45 +238,11 @@ async function select(lat,lon){
 }
 
 async function enter(lat,lon){
-  const result=await select(lat,lon);
-  if(!result)return;
-  const version=cardVersion;
-  try{
-    const [f,tx,ty]=selected;
-    const peak=f===2&&tx>=59&&tx<=61&&ty>=97&&ty<=99;
-    const coast=result.id==='cube1:4:7:33:93';
-    const tile=coast?4:peak?tx-59+3*(ty-97):null;
-    const [{openLand},dem,history]=await Promise.all([import('./sandbox.js?v=era1'),
-      tile!==null?import('./range.js?v=era1').then(m=>m.loadTile(tile,coast)):null,
-      tile!==null?fetchBytes(coast?'coast.json':'alpine.json').then(b=>JSON.parse(new TextDecoder().decode(b))):null]);
-    if(version!==cardVersion)return;
-    const [face,x,y]=selected;
-    const [a,b]=point(face,x+.5,y+.5);
-    const fraction=result.fraction;
-    const view=await faceData(face);
-    if(version!==cardVersion)return;
-    const value=view.getInt16((y*128+x)*16+(fraction?2:8),true);
-    const alt=fraction?value:-Math.abs(value);
-    const kind=!fraction?'海洋':fraction<1000?'海岸':alt>3200||Math.abs(a)>68?'雪山':
-      (a>15&&a<32&&b>-17&&b<56)||(a<-19&&a>-31&&b>116&&b<142)?'荒漠':'森林';
-
-    $('scene-name').textContent=coast?'阿拉斯加 · 海岸演化':peak?'喜马拉雅 · 九区演化':kind+' · 区域沙盘';
-    $('location').textContent=result.id+' · '+a.toFixed(2)+'° / '+b.toFixed(2)+'°';
-    $('metrics').textContent='陆地 '+fraction/10+'% · '+(fraction?'平均海拔 ':'平均水深 ')+fmt(Math.abs(value))+' m';
-    $('source').textContent=peak?'ETOPO 2022 · 小格平均海拔':'局部地形为程序生成';
-
-    const [sx,sy]=toScreen(lat,lon);
-    $('scene').style.setProperty('--origin',sx+'px '+sy+'px');
-    const relief=view.getInt16((y*128+x)*16+6,true)-view.getInt16((y*128+x)*16+4,true);
-    const params=[face*16384+y*128+x,a.toFixed(3),b.toFixed(3),alt,fraction,relief];
-    const fine=tile===null?'':'&dem='+(coast?-1:tile);
-    $('try-event').href='./hazards/?tile='+params.join(',')+fine+'&biome='+encodeURIComponent(kind)+(fraction?'#chain':'#wind');
-    openLand({seed:face*16384+y*128+x,alt,lat:a,kind,fraction,dem,tile,coast,history,relief});
-  }catch(err){$('notice').textContent='景观加载失败，请重试';console.error(err)}
+  const cell=await select(lat,lon);
+  const sample={'cube1:2:7:60:98':'peak','cube1:4:7:33:93':'fjord',
+    'cube1:1:7:98:42':'reef','cube1:1:7:87:37':'isle'}[cell?.id];
+  if(sample)location.href='./fine/#'+sample;
 }
-$('back').onclick=()=>$('scene').close();
-$('coastal').onclick=()=>enter(56.455,-134.045);
-$('sample').onclick=()=>enter(27.988,86.925);
 $('home').onclick=()=>position(0,0,1);
 $('more').onclick=()=>zoomBy(1.4);
 $('less').onclick=()=>zoomBy(1/1.4);
@@ -312,10 +278,6 @@ const ready=(async()=>{
   const data=await fetchBytes(manifest.map);
   image=await createImageBitmap(new Blob([data],{type:'image/webp'}));
   $('status').hidden=true;
-  $('sample').disabled=$('coastal').disabled=false;
-  if(location.hash==='#coast')$('coastal').click();
-  if(location.hash==='#everest')$('sample').click();
-  if(['#pixel','#land'].includes(location.hash))enter(57,-135);
   invalidate();
   await waitFrame();
   return performance.now()-boot;
