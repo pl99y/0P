@@ -78,7 +78,7 @@ function prepare(parts,angle){
  if(report)report.ms=flow.ms+mapping
 }
 function raster({width:w,height:h,left,top,ratio}){
- const pix=new Uint32Array(w*h),hit=new Uint8Array(w*h)
+ const pix=new Uint32Array(w*h),hit=new Uint16Array(w*h)
  const D=ratio>=8?16:ratio>=2?4:1,half=8*ratio/D
  let cells=0
  for(const p of region){
@@ -98,7 +98,8 @@ function raster({width:w,height:h,left,top,ratio}){
    const u=index(a,b,q),v=index(a+1,b,q),f=index(a,b+1,q),g=index(a+1,b+1,q)
    const id=Math.min(u,v,f,g),seed=id+site.seed*16741
    const dxCell=id%129,dyCell=Math.floor(id/129)
-   const deposit=p.deposits.get((dxCell>>3)+16*(dyCell>>3))
+   const cell=(dxCell>>3)+16*(dyCell>>3)
+   const deposit=p.deposits.get(cell)
    const height=(p.h[u]+p.h[v]+p.h[f]+p.h[g])*.25
    const depth=Math.max(0,-height)
    const ocean=waterColor(depth,cold)
@@ -198,7 +199,7 @@ function raster({width:w,height:h,left,top,ratio}){
      }
      for(let yy=Math.max(0,start);yy<Math.min(h,end);yy++){
       const grain=hash((yy-V)*257+dx+seed+i*2571+j*331)
-      hit[yy*w+xx]=owner
+      hit[yy*w+xx]=(owner<<8)|cell
       pix[yy*w+xx]=land>=128&&grain<.22?shade(color,grain<.11?.8:1.16):color
      }
     }

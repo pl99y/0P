@@ -1,4 +1,4 @@
-import {render,hide} from './render.js?v=flow1'
+import {render,hide} from './render.js?v=pick1'
 import {installMap,region} from './map.js?v=atlas2'
 const $=id=>document.getElementById(id)
 const actions={mine:'开采',quake:'地震',slide:'滑坡',eruption:'岩浆喷发',sink:'沉降',storm:'强降雨',typhoon:'台风',fire:'山火'}
@@ -6,7 +6,38 @@ const effects={...actions,ash:'火山灰',aftershock:'余震',tectonic:'地壳�
 const sample={quake:{quake:1},eruption:{eruption:1,lava:.95,ash:.84},sink:{tectonic:-120},slide:{slide:.85},storm:{storm:1},typhoon:{typhoon:1},fire:{fire:1}}
 const api='https://149.118.130.74:25566'
 let secret,tick,tile,row,prior,key,busy=false,pending=null,around=[],locked=false
-const cache=new Map()
+const cache=new Map(), local=new Set(['mine','slide','eruption'])
+let selected,selectedKey
+function point(){
+ if(pending?.key===key&&pending.point!=null)return pending.point
+ return selectedKey===key?selected:row.source
+}
+const label=i=>String.fromCharCode(65+i%16)+(1+(i>>4))
+function slopes(){
+ const h=row.levels
+ return [...row.routes].sort(([a,b],[c,d])=>h[c]-h[d]-h[a]+h[b])
+}
+function pick(i,focus=false){
+ if(busy||locked||!row)return
+ if(pending){info('请先取消预演或提交，再选点');return}
+ selected=i;selectedKey=key
+ display();block(false)
+ if(focus)$('source').click()
+ info(!row.levels[i]?'该流动单元为水域，请选择陆地':'已选 '+label(i)+' · 开采、岩浆、滑坡在此发生，降雨覆盖区块')
+}
+$('land').addEventListener('pick',e=>pick(e.detail))
+$('down').onclick=()=>{
+ const pair=slopes().find(([a,b])=>row.levels[a]-row.levels[b]>=25)||slopes()[0]
+ if(pair)pick(pair[1],true)
+}
+$('up').onclick=()=>{
+ const pair=slopes().find(([a,b])=>b===point())
+ if(pair){
+  pick(pair[0],true)
+  const drop=row.levels[pair[0]]-row.levels[pair[1]]
+  info('上游 '+label(pair[0])+' → '+label(pair[1])+' · 落差 '+drop+' m'+(drop<25?' · 不足以触发下坡滑移':' · 实际流向以结算为准'))
+ }
+}
 const pct=v=>(v*100).toFixed(1)+'%'
 const info=m=>$('notice').textContent=m
 function clock(n){
@@ -30,11 +61,14 @@ async function call(path,body){
 const parse=b=>JSON.parse(new TextDecoder().decode(b))
 function block(yes){
  busy=yes
+ $('up').disabled=$('down').disabled=true
  for(const b of document.querySelectorAll('#tools button,#step,#cancel,#back,#refresh,#logout,#link button'))b.disabled=yes
  if(!yes&&row){
   $('step').disabled=locked
   $('cancel').disabled=locked||!pending
-  for(const el of $('tools').children)el.disabled=locked||!row.allowed.includes(el.dataset.kind)
+  for(const el of $('tools').children)el.disabled=locked||!row.allowed.includes(el.dataset.kind)||(local.has(el.dataset.kind)&&!row.levels[point()])
+  $('down').disabled=locked||!!pending||!row.routes.length
+  $('up').disabled=locked||!!pending||!row.routes.some(([,b])=>b===point())
  }
 }
 async function connect(code){
@@ -64,7 +98,7 @@ function preview(kind){
 function display(fit=false){
  const choice=pending?.key===key?pending.kind:null
  const f=choice?preview(choice):row
- render(tile,f,choice?row:prior,fit,around)
+ render(tile,{...f,source:point()},choice?row:prior,fit,around)
  $('location').textContent=key+'　'+tile.site.lat.toFixed(2)+'°, '+tile.site.lon.toFixed(2)+'°'
  $('land').setAttribute('aria-label',key)
  document.querySelector('aside strong').textContent='植被 '+pct(row.cover)+'　积雪 '+pct(row.snow)
@@ -74,14 +108,19 @@ function display(fit=false){
  const sums=[0,0,0,0,0]
  for(const [, ...values] of row.deposits)values.forEach((v,i)=>sums[i]+=v)
  $('flow').innerHTML='<span style="color:#6fe2ff">积水 '+sums[0]+'</span>　<span style="color:#ff965c">熔岩 '+sums[1]+'</span>　凝岩 '+sums[2]+'<br>碎屑 '+sums[3]+'　坑深 '+sums[4]+'　已采 '+row.mined
- $('source').disabled=row.source==null
+ const i=point(),d=row.deposits.find(r=>r[0]===i)||[i,0,0,0,0,0]
+ const next=row.routes.find(([a])=>a===i)?.[1]
+ $('point').textContent=i==null?'无陆地':label(i)+' · '+(row.levels[i]?'谷底 '+row.levels[i]+' m':'水域')+(next==null?'':' → '+label(next))
+ $('cell').textContent='本格  水 '+d[1]+' · 熔岩 '+d[2]+' · 岩 '+d[3]+' · 碎屑 '+d[4]+' · 坑深 '+d[5]
+ $('flow').prepend('全区  ')
+ $('source').disabled=i==null
  const e=row.events
  $('yield').textContent=e._status==null?'':['采得 '+e._count+' · 成本 '+e._cost.toFixed(1),'未探明，可重试','矿藏已空','预算不足'][e._status]
  const ongoing=Object.entries(row.active).map(([k,left])=>k==='mine'?'开采已结算':actions[k]+'进行中（含本刻还剩 '+left+' 刻）')
  const events=Object.keys(row.events).filter(k=>effects[k]&&!row.active[k]).map(k=>effects[k])
  $('phase').textContent=[choice?actions[choice]+'预演中 · 待提交 T'+(tick+1):'',...ongoing,...events].filter(Boolean).join(' · ')||'当前区块无灾害'
  for(const b of $('tools').children)b.setAttribute('aria-pressed',String(choice===b.dataset.kind))
- $('step').textContent=pending?'提交'+actions[pending.kind]+'并推进 →':'下一刻　+2h →'
+ $('step').textContent=pending?'提交'+actions[pending.kind]+(pending.point==null?'':' '+label(pending.point))+'并推进 →':'下一刻　+2h →'
  if(pending)info('待提交 · '+pending.key+' · '+actions[pending.kind]+'（数值仍为当前刻）')
 }
 for(const [kind,title] of Object.entries(actions)){
@@ -89,7 +128,7 @@ for(const [kind,title] of Object.entries(actions)){
  b.dataset.kind=kind;b.textContent=title
  b.onclick=()=>{
   if(pending&&pending.key!==key){info('另一区块有预演，请先取消或返回原区块提交');return}
-  pending={key,kind,tick};display();block(false)
+  pending={key,kind,tick,point:local.has(kind)?point():null};display();block(false)
  }
  $('tools').append(b)
 }
@@ -164,6 +203,7 @@ $('step').onclick=async()=>{
  if(busy||locked||!row)return
  if(pending&&pending.key!==key){info('请返回预演区块提交，或取消预演');return}
  const req={key,tick,kind:pending?.kind||null}
+ if(pending?.point!=null)req.point=pending.point
  block(true);info('Paser 正在结算全球 T'+(tick+1)+'，请稍候…')
  const start=performance.now()
  try{

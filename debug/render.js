@@ -8,7 +8,7 @@ const overview=document.createElement("canvas")
 let destinations=[],cursor=0,backdrop,frames=0,since=0,fps=0
 const lc=layer.getContext('2d'), out=$('output')
 let loop=0,data,angle=0,x=0,y=0,z=1,focus,frame=0
-let state,previous,terrain,sourcePoint,plumes
+let state,previous,terrain,sourcePoint,plumes,pits=[]
 let parts=[],scale,outline=[],ghost=[],worker,stamp=0,job=0,queued=false,dirty=true,view,lastCost=0,level=1,lost=[],priorLand=0
 const scaleView=()=>Math.min(canvas.width/2160,canvas.height/1420)*z
 function request(){
@@ -20,7 +20,7 @@ function request(){
  const top=Math.max(-1024,Math.min(2616-height/ratio,Math.round((675-y/s)*ratio-height/2)/ratio))
  if(view&&!dirty&&view.ratio===ratio&&Math.abs(view.left-left)*ratio<65&&Math.abs(view.top-top)*ratio<65&&view.width===width&&view.height===height)return
  if(!worker){
-  worker=new Worker(new URL('./ridge.js?v=flow1',import.meta.url),{type:'module'})
+  worker=new Worker(new URL('./ridge.js?v=pick1',import.meta.url),{type:'module'})
   worker.onerror=()=>{$('#notice').textContent='地形绘制失败，请刷新页面';job=0}
   worker.onmessage=({data:r})=>{
    job=0
@@ -32,7 +32,7 @@ function request(){
     }
     destinations=r.targets
     $('#ruins').hidden=!destinations.length
-    view={...r.view,owners:r.owners,hit:new Uint8Array(r.hit)};level=r.D;data.ms=r.ms
+    view={...r.view,owners:r.owners,hit:new Uint16Array(r.hit)};level=r.D;data.ms=r.ms
     layer.width=view.width;layer.height=view.height
     lc.putImageData(new ImageData(new Uint8ClampedArray(r.buffer),view.width,view.height),0,0)
     if(view.ratio<=.5&&z<=.36){
@@ -106,6 +106,7 @@ function bake(model){
  hot=land.length?land.reduce((a,b)=>a.h>b.h?a:b):null
  const pointAt=i=>grid[(i%16*8+4)+(Math.floor(i/16)*8+4)*129]
  sourcePoint=state.source==null?null:pointAt(state.source)
+ pits=state.deposits.filter(r=>r[5]).map(r=>pointAt(r[0]))
  plumes=[]
  for(const [i,,hot,,soil] of state.deposits||[]){
   if(hot||soil&&state.events.slide)plumes.push({p:pointAt(i),lava:!!hot})
@@ -188,6 +189,10 @@ function atmosphere(t,s){
    const r=(t*130+i*135)%405
    ctx.beginPath();ctx.ellipse(...focus,r,r*.5,0,0,Math.PI*2);ctx.stroke()
   }
+ }
+ for(const p of pits){
+  ctx.strokeStyle='#60f0ea';ctx.lineWidth=1.5/s
+  ctx.beginPath();ctx.ellipse(p.x,p.y,Math.max(42,9/s),Math.max(21,4.5/s),0,0,Math.PI*2);ctx.stroke()
  }
  if(sourcePoint){
   const {x,y}=sourcePoint
@@ -341,7 +346,9 @@ canvas.onpointerup=e=>{
  const v=675+(e.offsetY-canvas.height/2-y)/scaleView()
  const a=Math.floor((u-view.left)*view.ratio),b=Math.floor((v-view.top)*view.ratio)
  if(a<0||b<0||a>=view.width||b>=view.height)return
- const id=view.owners[view.hit[b*view.width+a]-1]
+ const hit=view.hit[b*view.width+a]
+ const id=view.owners[(hit>>8)-1]
+ if(id===data.site.key)canvas.dispatchEvent(new CustomEvent('pick',{detail:hit&255}))
  if(id&&id!==data.site.key)canvas.dispatchEvent(new CustomEvent('recenter',{detail:id}))
 }
 canvas.onlostpointercapture=e=>pointers.delete(e.pointerId)
