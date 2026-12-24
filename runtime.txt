@@ -22,7 +22,8 @@ h1{font:600 34px/1.25 serif;letter-spacing:4px;margin:5px 0}
 aside{overflow:auto;background:#142326;border-left:1px solid #40514d}
 section{padding:19px 21px;border-bottom:1px solid #344443}
 section p{margin:8px 0;color:#b4c4bd;font-size:13px}
-h2{margin:0;font-size:17px;letter-spacing:1px}
+#city{font-size:13px;padding-inline:6px;min-width:0}
+h2{white-space:nowrap;margin:0;font-size:17px;letter-spacing:1px}
 button,select{font:inherit;color:#e6ede1;background:#223537;border:1px solid #415654;border-radius:5px;padding:7px 10px;cursor:pointer}
 button:hover,select:hover{border-color:#f1ca83;color:white}
 button:disabled{opacity:.5;cursor:default}
@@ -823,7 +824,9 @@ function siteEvents(cells, cfg, random){
       c.connected=c.bed;
       if(c.bed && sea.has(c)) queue.push(c);
       c.delta=0;
-      c.pool=Math.max(0,c.pool+(scenario==='dry'?-.21:scenario==='storm' && weather===2?.22:[-.08,.075,.08][weather]));
+      // 地区可指定每小时强降雨量。入渗只消耗格内可用水，潮位和相邻格通量另算。
+      const rainfall=scenario==='dry'?-.21:scenario==='storm' && weather===2?(cfg.stormRain??.22):[-.08,.075,.08][weather];
+      c.pool=Math.max(0,c.pool+rainfall-(c.infiltration??0));
     }
     for(const c of queue){
       for(const next of c.adjacent){
@@ -906,8 +909,8 @@ function register(id,definition){catalog.set(id,definition)}
 // BEGIN EAST REGIONS
 // 仅配置试验边界及观察位置，不储存各地的逐时事件。
 const presets={
-  yueli:{demo:'typhoon',inlet:[1140,405],yaw:54,pitch:39,hidePins:true,shore:[500,570],fault:[560,320,.18,120],slide:[600,490,110]},
-  xiangzhou:{demo:'surge',inlet:[160,420],yaw:-18,pitch:43,shore:[740,250],fault:[550,300,-.16,120],slide:[370,225,90]},
+  yueli:{demo:'typhoon',inlet:[1140,405],yaw:-69,pitch:38,narrow:[-10,49,-112,-32],hidePins:true,shore:[500,570],fault:[560,320,.18,120],slide:[600,490,110]},
+  xiangzhou:{demo:'storm',stormRain:.048,yaw:-20,pitch:43,narrow:[8,43,-45,-45],hidePins:true,wind:[-.82,-.43],fault:[550,300,-.16,120],slide:[370,225,90]},
   qiao:{demo:'surge',inlet:[280,180],pitch:46,yaw:28,observer:[440,320],
     track:[1210,640,-104,-46,225],shore:[360,320],coastal:c=>c.distance<135,
     ignition:[320,260,74],slide:[930,160,80],wind:[-.75,-.54]},
@@ -951,8 +954,8 @@ function adaptEvents(list,cfg){
 // 地标依 points 的顺序指定。普通格沿用场景布局属性，避免重复建模判断。
 // 地标的可采集物与承重材质互相独立。自然观察点没有结构。
 const buildingSets={
-  yueli:[['steel','steel','concrete','timber'],()=> 'concrete'],
-  xiangzhou:[['light','steel','masonry','mixed'],()=> 'mixed'],
+  yueli:[['steel','steel','concrete','steel'],c=>c.lamp?'masonry':c.pier?'steel':'concrete'],
+  xiangzhou:[['masonry','timber','concrete','steel'],c=>c.civic?'steel':c.school?'concrete':'mixed'],
   qiao:[['timber','mixed','timber','timber'],()=> 'timber'],
   xianglu:[['masonry','steel','concrete','masonry'],()=> 'concrete'],
   huitong:[['mixed','mixed','mixed','masonry'],()=> 'mixed'],
@@ -1050,6 +1053,11 @@ city.add(new Option('返回地区目录',''));
 for(const [id,[name]] of Object.entries(@@menu@@))city.add(new Option(name,id));
 window.stopScene=()=>workers.forEach(w=>w.terminate());
 city.value=areaId;
+if(areaId==='yueli'||areaId==='xiangzhou'){
+  const credit=document.createElement('small');
+  credit.textContent=(areaId==='yueli'?'渔港取迁港前旧景 · ':'凤凰北路本部 · ')+'地图参考 © OpenStreetMap contributors (ODbL)';
+  $('action').append(credit);
+}
 city.onchange=()=>{
  const target=city.value;city.value=areaId;
  if(target)parent.choose(target);else parent.closeScene();
@@ -1176,7 +1184,12 @@ function frame(){
   pitch=(preset?.pitch??(tokyo?36:32))*radians;
   zoom=areaId==='shanghai'?1.12:1;
   focusX=focusY=preset?-45:tokyo?-75:-180;
-  if(areaId==='yueli'){if(canvas.clientWidth<600){yaw=-25*radians;pitch=50*radians;focusX=-53;focusY=-45}else{focusX=-76;focusY=-15}}
+  if(areaId==='xiangzhou' && canvas.clientWidth>=600){focusX=-55;focusY=-12}
+  if(canvas.clientWidth<600 && preset?.narrow){
+    const [rotation,tilt,x,y]=preset.narrow;
+    yaw=rotation*radians;pitch=tilt*radians;
+    focusX=x;focusY=y;
+  }
   if(areaId==='hashima'){focusX=0;focusY=-18}
   if(areaId==='beijing')focusY=-65;
   draw();
