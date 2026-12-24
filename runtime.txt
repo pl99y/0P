@@ -910,7 +910,7 @@ function register(id,definition){catalog.set(id,definition)}
 // 仅配置试验边界及观察位置，不储存各地的逐时事件。
 const presets={
   yueli:{demo:'typhoon',inlet:[1140,405],yaw:-69,pitch:38,narrow:[-10,49,-112,-32],hidePins:true,shore:[500,570],fault:[560,320,.18,120],slide:[600,490,110]},
-  xiangzhou:{demo:'storm',stormRain:.048,yaw:-20,pitch:43,narrow:[8,43,-45,-45],hidePins:true,wind:[-.82,-.43],fault:[550,300,-.16,120],slide:[370,225,90]},
+  xiangzhou:{demo:'storm',views:{1:{yaw:13,pitch:28,zoom:1.5,offsetY:-32}},stormRain:.048,yaw:12,pitch:35,narrow:[5,41,-49,-14],hidePins:true,wind:[-.82,-.43],fault:[550,300,-.16,120],slide:[370,225,90]},
   qiao:{demo:'surge',inlet:[280,180],pitch:46,yaw:28,observer:[440,320],
     track:[1210,640,-104,-46,225],shore:[360,320],coastal:c=>c.distance<135,
     ignition:[320,260,74],slide:[930,160,80],wind:[-.75,-.54]},
@@ -955,7 +955,7 @@ function adaptEvents(list,cfg){
 // 地标的可采集物与承重材质互相独立。自然观察点没有结构。
 const buildingSets={
   yueli:[['steel','steel','concrete','steel'],c=>c.lamp?'masonry':c.pier?'steel':'concrete'],
-  xiangzhou:[['masonry','timber','concrete','steel'],c=>c.civic?'steel':c.school?'concrete':'mixed'],
+  xiangzhou:[['concrete','steel','concrete','steel'],c=>c.civic?'steel':c.school?'concrete':'mixed'],
   qiao:[['timber','mixed','timber','timber'],()=> 'timber'],
   xianglu:[['masonry','steel','concrete','masonry'],()=> 'concrete'],
   huitong:[['mixed','mixed','mixed','masonry'],()=> 'mixed'],
@@ -1184,7 +1184,7 @@ function frame(){
   pitch=(preset?.pitch??(tokyo?36:32))*radians;
   zoom=areaId==='shanghai'?1.12:1;
   focusX=focusY=preset?-45:tokyo?-75:-180;
-  if(areaId==='xiangzhou' && canvas.clientWidth>=600){focusX=-55;focusY=-12}
+  if(areaId==='xiangzhou' && canvas.clientWidth>=600){focusX=-78;focusY=-12;zoom=1.04}
   if(canvas.clientWidth<600 && preset?.narrow){
     const [rotation,tilt,x,y]=preset.narrow;
     yaw=rotation*radians;pitch=tilt*radians;
@@ -1547,6 +1547,13 @@ function choose(k){
   selected=k;
   focusX=(sites[k].i-19)*20;
   focusY=(sites[k].j-19)*20;
+  const view=preset?.views?.[k];
+  if(view){
+    yaw=view.yaw*radians;
+    pitch=view.pitch*radians;
+    zoom=clamp(view.zoom,1,maxZoom);
+    focusY+=view.offsetY??0;
+  }
   draw();update();
 }
 function update(){
