@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>0P · 上海与东京</title>
+<title>0P · 东亚遗址</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111d20;color:#e9e9d8;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
 header,footer,.row,.controls{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -70,7 +70,7 @@ footer{bottom:8px;left:10px;right:10px}.pin{font-size:11px;padding:3px 5px}
 <aside>
 <section><div class="row"><h2>环境推演</h2><select id="city" aria-label="切换地区，重置本地试演" title="切换地区将重置本地试演"><option value="shanghai">上海 · 黄浦江</option><option value="tokyo">东京 · 台场</option></select></div>
 <div class="row" id="demo"><select id="scenario" aria-label="自然事件"></select><button id="play">试演</button></div>
-<p id="forecast"></p><label><input id="keep" type="checkbox"> 接着当前地表试演</label><p class="row">建筑坍塌 <b id="ruins"></b></p><div id="effect" aria-live="polite"></div>
+<p id="forecast"></p><label><input id="keep" type="checkbox"> 接着当前地表试演</label><p class="row">结构坍塌 <b id="ruins"></b></p><div id="effect" aria-live="polite"></div>
 <div class="controls" id="weather"><button>晴朗</button><button>降雨</button><button>风暴潮</button></div>
 <p class="row">江面相对水位 <b id="level"></b></p><p class="row">陆地积水 <b id="wet"></b></p>
 <div class="controls"><button id="step">推进 1 小时</button><button id="auto">连续推演</button></div></section>
@@ -87,6 +87,867 @@ function random(i,j,k=0){
   n=Math.imul(n^(n>>>15),2246822519);
   return ((n^(n>>>13))>>>0)/4294967296;
 }
+const catalog=new Map();
+function register(id,definition){catalog.set(id,definition)}
+// BEGIN EAST ART
+// 坡城与河谷。屋檐、轨梁、跨河桥均留在体素层，承载格仍按真实地表排水。
+;(()=>{
+  const anchor=(name,i,j,metal,description)=>[name,560+(i-j)*20,(i+j)*10,metal,description,.7];
+  const bush=(c,x,y,z,r)=>{
+    if(c.burnt||c.fire||c.hot||c.depth>1)return;
+    if(c.seed<.54)tree(x,y,z,r);
+    else canopy(x,y,z+r,r);
+  };
+  // 退去窗玻璃和外皮，露出隔墙、竖向支撑和部分幸存的阳台。
+  function slab(x,y,z,w,d,floors,stone,seed,cool=false,station=false){
+    const edge=cool?alloy:ashlar;
+    const left=x-w/2,back=y-d/2;
+    for(let f=0;f<floors;f++){
+      const base=z+4*f,pass=station&&(f===5||f===6);
+      for(let a=0;a<w;a++)for(let b=0;b<d;b++){
+        const px=left+a,py=back+b,t=random(px,py,f+91);
+        const corner=seed>.45?a:w-1-a;
+        if(f>=floors-3 && corner+b<(f-floors+4)*1.8+t*2)continue;
+        const rim=a===0||a===w-1||!b||b===d-1;
+        if(!pass||f===5)cuboid(px,py,base+.5,1,1,.5,rim?edge:13);
+        if(pass&&b>=1&&b<d-1)continue;
+        if(!rim){
+          if(a%4===2&&b%4===2)cuboid(px,py,base+1,1,1,3.5,9);
+          continue;
+        }
+        const k=(!b||b===d-1)?a:b;
+        if(k%3===0||!k||a===0&&b===d-1){
+          cuboid(px,py,base+1,1,1,3.5,stone);
+        }else if(t>.18+.25*(f/floors)){
+          cuboid(px,py,base+1,1,1,1,stone);
+          cuboid(px,py,base+2,1,1,2.5,t>.77?core:cool?glass:35);
+        }
+        if(b===d-1 && !cool && k%6<4 && t>.14){
+          cuboid(px,py+1,base+.5,1,1,.5,stone);
+          if(t>.84)cuboid(px,py+1,base+1,1,1,1,30);
+        }
+        if(f===floors-1){
+          cuboid(px,py,base+4,1,1,1,t>.75?15:9);
+          if(t>.88)beam(px,py,base+5,px+1,py+1,base-3,19);
+        }
+      }
+    }
+    cuboid(x-1,y-(station?6:1),z+1,3,3,floors*4+1,13);
+    if(seed>.55)canopy(x+1,y,z+floors*4+2,2);
+  }
+  const line=i=>15-.45*(i-16)+2.6*Math.tanh((i-16)/5);
+  function rail(i,x,y,z){
+    const path=a=>Math.round(20*(line(a)-19))*.5;
+    const floor=32;
+    if(i%2===0){
+      cuboid(x-1.5,y-1.5,z,3,3,floor-z-1,30);
+      cuboid(x-1.5,y-4,floor-2,3,8,2,9);
+      for(const d of [-1,1])beam(x,y,z+4,x,y+4*d,floor-2,13);
+    }
+    for(const d of [-2,2])for(let k=-5;k<5;k++){
+      const v=path(i+k/10)+d;
+      cuboid(x+k,v-.5,floor,1,1.5,2,39);
+      cuboid(x+k,v-.5,floor+2,1,.5,.5,k%4?9:25);
+      if(d===2&&i>=18&&i<22){
+        const join=(k===-5||k===4);
+        cuboid(x+k,v-1.5,floor+2,1,3,1,oxide);
+        cuboid(x+k,v-1.5,floor+3,1,3,2,join?30:core);
+        if(i!==21||k<1)cuboid(x+k,v-1.5,floor+5,1,3,1,31);
+      }
+    }
+  }
+  register('chongqing',{
+    label:'重庆 · 李子坝',
+    points:[
+      anchor('穿楼车站',16,15,'钢材','两条单轨从住宅中段的敞口穿过。候车层外墙已经脱落。'),
+      anchor('观景台',12,21,'合金','台阶尽头是破碎的护栏，江边旧路被荒草遮住。'),
+      anchor('断轨',26,13,'钢筋','靠江一侧的轨道断在桥墩之间，锈蚀的线缆还在向下垂。'),
+      anchor('坡顶老楼',19,6,'铜管','老楼紧贴山壁，楼下的路几乎和车站的屋顶齐平。')
+    ],
+    terrain(c){
+      const {i,j,seed,site}=c,s=j-line(i),jetty=site===1;
+      const distance=10*(8.8-s+1.25*Math.sin(i*.31));
+      const bed=distance<0&&site<0;
+      const elevation=bed?-2:s< -2?Math.min(26,8+Math.floor((-s-1)/2)*3.6+seed*.5):
+        s<2?5.65:s<3?3.4:s<6?1.05:.36+Math.max(0,distance)*.014;
+      const station=Math.abs(i-16)<=2&&Math.abs(j-15)<=1;
+      const track=j===Math.round(line(i))&&i!==27&&i!==28;
+      const road=s>=3&&s<6||s< -2&&(i%7===0||Math.floor(s)%7===0);
+      const lot=!bed&&!station&&(track||!road&&s< -1.8&&!(Math.abs(i-16)<4&&s> -5)&&seed>.48);
+      return {elevation,bed,distance,road,lot,track,station,jetty};
+    },
+    ground(c,u,v,r){
+      if(c.road)return Math.abs(u+v*2)%36<2&&r>.65?12:r>.8?9:10;
+      return c.distance<10?mud:c.lot||c.station?r>.64?13:9:r>.67?15:16;
+    },
+    draw(c,x,y,z){
+      if(c.bed)return;
+      if(c.site===0)structure(c,x,y,z,17,68,()=>{
+        slab(x,y,z,30,14,16,12,.6,false,true);
+        for(let k=-1;k<=1;k++)rail(c.i+k,x+10*k,y,z);
+        for(const d of [-1,1]){
+          cuboid(x-15,y+d*8,z+20,30,1,1.5,brick);
+          cuboid(x-15,y+d*8,z+27,30,1,1.5,brick);
+        }
+        for(const d of [-1,1]){
+          cuboid(x+d*12,y+7,z+29,2,2,30,brick);
+          cuboid(x+d*12,y+8,z+29,1,2,31,12);
+        }
+        cuboid(x-4,y+7,z+1,8,3,19,patina);
+        for(let p=0;p<4;p++)cuboid(x-4+p*2,y+10,z+1,1,1,19,12);
+      });
+      else if(c.jetty)structure(c,x,y,z,9,6,()=>{
+        cuboid(x-8,y-4,z+1,16,9,1,ashlar);
+        for(let k=-8;k<7;k+=2)cuboid(x+k,y+4,z+2,1,1,2,25);
+        beam(x-8,y+4,z+4,x+3,y+4,z+4,30);
+      });
+      else if(c.track&&Math.abs(c.i-16)>1)structure(c,x,y,z,4,36-z,()=>{
+        rail(c.i,x,Math.round(20*(line(c.i)-19))*.5,z);
+        if(c.site===2)beam(x+4,y+2,32,x+7,y+2,21,25);
+      });
+      else if(c.lot||c.site===3){
+        const floors=c.site===3?11:3+Math.floor(8*random(x,y,8));
+        structure(c,x,y,z,5,4*floors,()=>slab(x,y,z,8,8,floors,c.seed>.8?53:12,c.seed));
+      }else if(!c.station&&!c.road&&c.seed>.16)bush(c,x,y,z,3+Math.floor(random(x,y,5)*4));
+      else if(c.road&&c.seed>.88)canopy(x,y,z+1,2);
+    }
+  });
+  // 双岸桥台不占用溪床，桥面与踏石的高度分别独立于溪水。
+  function span(x,y,z,d,old){
+    const top=z+1;
+    for(let t=0;t<120;t++){
+      const v=y+t*d;
+      if(t>87&&t<95&&!old)continue;
+      const width=old?5:7;
+      cuboid(x-width,v,top,width*2,1,2,old?ashlar:slate);
+      for(const a of [-width,width-1]){
+        if(old){
+          const drop=Math.floor(12*(1-Math.sin(t%40*Math.PI/40))**2);
+          cuboid(x+a,v,top-drop,1,1,drop+2,t%4?12:9);
+        }else if(t%2===0)beam(x+a,v,top,x+a,v+2,top-2,25);
+        if(t%4===0)cuboid(x+a,v,top+2,1,1,2,old?12:30);
+        if(t<47||t>60)cuboid(x+a,v,top+4,1,1,.5,old?12:slate);
+      }
+      if(t%40===0)cuboid(x-width+1,v-1,1,width*2-2,3,top,9);
+    }
+  }
+  register('seoul',{
+    label:'首尔 · 清溪川',
+    points:[
+      anchor('石拱桥',6,10,'铜件','桥腹暗下去的石缝里爬满蕨类。几道拱洞仍在过水。'),
+      anchor('汀步',14,19,'石料','石块横渡浅滩，涨水时从中间开始消失。'),
+      anchor('断桥',25,22,'钢材','一跨桥板脱离桥台，断口下的河岸步道还能辨认。'),
+      anchor('玻璃街角',18,7,'铝材','斑驳的玻璃幕墙后只剩一层层空楼板。')
+    ],
+    terrain(c){
+      const {i,j,seed,site}=c;
+      const bend=i<0?Math.round(Math.sin(i*.22)*1.4):i>31?Math.round(1.6*Math.sin((i-31)*.24)):0;
+      const offset=j-16-bend,bankSide=Math.abs(offset),distance=10*(bankSide-1.5);
+      const bed=distance<0&&site<0;
+      const road=bankSide===7||bankSide>=8&&(i%6===0||j%7===0||i%13===3);
+      const elevation=bed?-2:bankSide===2?.19:bankSide===3?.42:bankSide===4?.78:bankSide===5?1.62:4.5;
+      const lot=!bed&&!road&&bankSide>7&&seed>.36;
+      return {bed,elevation,distance,lot,road,offset};
+    },
+    ground(c,u,v,r){
+      if(c.road)return (Math.abs(u)%120===0||Math.abs(v)%140===0)&&r>.3?39:asphalt;
+      const a=Math.abs(c.offset);
+      if(a===2)return r>.55?grass:r>.33?7:9;
+      if(a===3)return r>.8?39:50;
+      if(a===4||a===5)return r>.86?grass:lawn;
+      return r>.67?slate:30;
+    },
+    draw(c,x,y,z){
+      const a=Math.abs(c.offset),side=Math.sign(c.offset);
+      if(c.bed){
+        if(a===1)for(let k=0;k<12;k++){
+          const u=x+Math.floor(random(x,k)*10)-5,v=y+side*(2+Math.floor(random(y,k)*3));
+          if(random(x+y,k,9)>.5)beam(u,v,3,u+1,v,5+k%3,k%2?57:16);
+          else cuboid(u,v,2,2,1,2,9);
+        }
+        return;
+      }
+      if(c.site===0||c.site===2){
+        structure(c,x,y,z,7,7,()=>span(x,y,z,-side,c.site===0));return;
+      }
+      if(c.site===1){
+        structure(c,x,y,z,3,2,()=>{
+          for(let k=0;k<19;k++)cuboid(x+(k%2),y-3*k-3,1,3,2,k<4||k>14?5:4,9);
+        });return;
+      }
+      if(c.lot||c.site===3){
+        const high=c.site===3||c.offset<0&&c.seed>.62;
+        const h=c.site===3?17:high?6+Math.floor(random(x,y,4)*9):2+Math.floor(random(x,y,3)*4);
+        structure(c,x,y,z,5,4*h,()=>slab(x,y,z,8,8,h,high?alloy:c.seed>.55?30:39,c.seed,true));
+      }else if(a===2){
+        if(c.i===14)return;
+        if(c.seed>.64)bush(c,x,y,z,2);
+        else for(let k=0;k<7;k++){
+          const u=x+Math.floor(random(x,k)*8)-4;
+          beam(u,y-3+k,z,u+1,y-3+k,z+2+k%2,k%2?57:16);
+        }
+      }else if(a===6){
+        for(let u=-5;u<5;u++){
+          cuboid(x+u,y-side*5,4,1,1,8,u%4?slate:30);
+          if(c.i!==6&&c.i!==25&&c.seed<.75)cuboid(x+u,y-side*5,z+2,1,1,.5,alloy);
+        }
+      }else if(a===4||a===5){
+        if(c.i%9===0){
+          for(let k=0;k<10;k++)cuboid(x-2,y+side*(k-5),z,5,1,1+k*.5,39);
+        }else if(c.seed>.42)bush(c,x,y,z,a===5?4:2);
+      }else if(!c.road&&a>=8)bush(c,x,y,z,4);
+    }
+  });
+  // 横向分段建模，墙头逐跨断落，侧墙与柱洞使用同一模数。
+  function ruin(x,y,z,storeys,seed){
+    const tone=seed>.58?52:seed>.27?46:brick;
+    cuboid(x-5,y+3,z-4,10,2,6,tone);
+    for(let f=0;f<storeys;f++){
+      const h=z+5*f;
+      for(let k=-5;k<5;k++){
+        const u=x+k,r=random(u,y,f+11);
+        if(f===storeys-1&&r<.12)continue;
+        const pier=(k+5)%3===0;
+        cuboid(u,y+4,h+.5,1,1,pier?5:1,tone);
+        if(pier)cuboid(u,y+3,h+.5,1,1,5,13);
+        if(r>.24)cuboid(u,y+4,h+4.5,1,1,1,seed>.48?11:46);
+        if(f===0)cuboid(u,y-4,h+.5,1,8,1,13);
+        if(k%5===0)cuboid(u,y-4,h+.5,1,8,4+Math.floor(r*2),r>.4?tone:9);
+        if(r>.77)beam(u,y+4,h+5,u-1,y+5,h+1,19);
+      }
+      if(seed>.48)beam(x-5,y+1,h+4,x+4,y+1,h+5,25);
+    }
+    if(seed>.69)canopy(x-2,y+2,z+3,2);
+  }
+  register('jinguashi',{
+    label:'新北 · 金瓜石',
+    points:[
+      anchor('十三层遗址',15,15,'铜材','一排排选矿车间的外墙顺坡后退，梁柱间冒出小树。'),
+      anchor('山脊烟道',8,9,'耐火砖','砖砌烟道从旧炉房一直爬到山脊，塌口积着厚厚的腐叶。'),
+      anchor('沉淀池',19,25,'铁件','池壁内侧有一圈褐色矿泥，沟里的水顺坡流向海湾。'),
+      anchor('矿砂栈桥',27,30,'钢材','海岸公路外的锈桥伸向黄褐色浅海，桥头停着翻倒的料斗。')
+    ],
+    terrain(c){
+      const {i,j,seed,site}=c;
+      const distance=(58-i-j+1.8*Math.sin(i*.4))*7;
+      const bed=distance<0&&site<0;
+      const tier=21-j,delta=i-15,flank=Math.abs(delta);
+      const plant=tier>=0&&tier<13&&flank<=9-Math.floor(tier*.36);
+      const gutter=i===13||i===20&&j>=14;
+      const flue=(i===8||i===6)&&j<=14&&j>=-2;
+      const road=!bed&&distance<27&&distance>10;
+      const plot=i>=18&&i<=20&&j>=24&&j<=26;
+      const lot=!bed&&!road&&(plant&&!gutter&&!flue&&seed>.14||flue);
+      const ridge=Math.min(7,Math.max(0,flank-5)*(.37+.14*Math.sin(j*.4)))+1.3*Math.cos(i*.65)+.8*Math.sin(j*.33);
+      const slope=plant?4+1.69*tier:Math.max(.55,3.6+1.52*tier+ridge+seed);
+      const elevation=bed?-2:road?.9:plot?1.3:Math.min(26,Math.max(.22,Math.min(Math.max(.9,(distance-23)*.19),slope-(gutter?1.6:0))));
+      return {bed,elevation,distance,road,lot,plant,gutter,flue,plot,tier};
+    },
+    ground(c,u,v,r){
+      if(c.road)return r>.9?30:10;
+      if(c.distance<11)return r>.72?52:7;
+      if(c.gutter)return r>.56?46:22;
+      if(c.plot)return r>.58?52:13;
+      if(c.plant||c.flue)return r>.78?15:r>.38?13:52;
+      return r>.76?17:r>.43?16:15;
+    },
+    draw(c,x,y,z){
+      if(c.bed)return;
+      if(c.flue){
+        structure(c,x,y,z,4,5,()=>{
+          for(let t=-5;t<5;t++){
+            const h=z-Math.round(t*.44)*.5;
+            cuboid(x-2,y+t,h-3,4,1,6,34);
+            if(c.seed>.14)cuboid(x-1,y+t,h+3,2,1,1,45);
+            if(t%5===0)cuboid(x-2,y+t,h+3,4,1,.5,25);
+          }
+        });
+      }else if(c.site===2){
+        structure(c,x,y,z,12,4,()=>{
+          for(let n=-10;n<=10;n+=10)cuboid(x+n,y-10,z+.5,1,20,3,13);
+          for(let n=-10;n<=10;n+=10)cuboid(x-10,y+n,z+.5,20,1,3,52);
+        });
+      }else if(c.site===3){
+        structure(c,x,y,z,6,12,()=>{
+          for(let k=0;k<41;k+=6)for(const d of [-2,2])cuboid(x+d,y+k,0,1,1,10,25);
+          cuboid(x-2,y,9,5,38,1,13);
+          for(const d of [-2,2])beam(x+d,y,11,x+d,y+34,11,25);
+          cuboid(x-2,y+8,10,4,6,3,22);
+        });
+      }else if(c.lot||c.site===0){
+        const h=c.site===0?3:c.seed>.78?2:1;
+        structure(c,x,y,z,6,5*h,()=>ruin(x,y,z,h,c.seed));
+      }else if(!c.road&&!c.plot){
+        if(c.gutter){
+          for(let n=0;n<7;n++)cuboid(x+n%3-1,y+n-3,z+.5,1,1,1,n%2?22:46);
+        }else if(c.seed>.07)bush(c,x,y,z,c.plant?2:2+Math.floor(random(x,y,63)*4));
+      }
+    }
+  });
+})();
+;
+// 旧城以宫墙和院落为骨架，矿岛以护岸和残存楼板为骨架。
+// 格坐标 a、b 沿模型的两条轴，均以镜头中心为原点。
+(()=>{
+  const alive=c=>!c.burnt&&!c.fire&&!c.rock&&!c.hot&&c.depth<1;
+  function wild(c,x,y,z,density){
+    if(!alive(c)||c.seed>density)return;
+    const r=random(c.i,c.j,221);
+    if(r>.32)tree(x,y,z,2+Math.floor(r*4));
+    else canopy(x,y,z+2,2);
+    if(r>.65)canopy(x-3,y+2,z+2,3);
+  }
+  // 黄瓦分层向脊线收分，角部挑起；缺瓦后留出檩条和裸露的木梁。
+  function hip(x,y,z,w,d,gold,ruin){
+    const h=Math.max(2,Math.ceil(d*.68));
+    for(let row=0;row<h;row++){
+      const a=w-Math.round(d*.82*row/h),b=d-Math.round(d*row/h);
+      for(let i=-a;i<=a;i++)for(let j=-b;j<=b;j++){
+        const edge=Math.min(a-Math.abs(i),b-Math.abs(j));
+        if(edge>1&&row<h-1)continue;
+        const r=random(x+i,y+j,row),corner=Math.max(0,3-a+Math.abs(i)-b+Math.abs(j));
+        if(ruin&&i+j>w*.51+3*r&&row<h-1&&i%4)continue;
+        const tone=gold?(r>.91?37:r<.21?23:24):(r>.72?9:35);
+        cuboid(x+i,y+j,z+row+Math.max(0,Math.round(corner*.65-row*.3)),1,1,1.5,tone);
+      }
+    }
+    const len=w-Math.round(d*.82);
+    cuboid(x-len-1,y,z+h,len*2+3,1,1,gold?32:9);
+    for(const k of [-1,1])cuboid(x+k*(len+1),y,z+h,1,1,2,gold?32:9);
+  }
+  function hall(x,y,z,w,d,tiers,ruin,gold=true){
+    cuboid(x-w,y-d,z-1,2*w+1,2*d+1,4,gold?12:13);
+    for(const k of [-1,1]){
+      for(let j=0;j<3;j++)cuboid(x-3,y+k*(d+j+1),z,7,1,3-j,12);
+    }
+    for(let t=0;t<tiers;t++){
+      const f=z+3+t*(5+Math.floor(d*.55)),a=w-t*2,b=d-t;
+      cuboid(x-a+2,y-b+2,f-1,2*a-3,2*b-3,7,gold?48:14);
+      for(const k of [-1,1]){
+        cuboid(x-a+1,y+k*(b-1),f,2*a-1,1,5,21);
+        for(let j=-a+1;j<a;j+=3){
+          cuboid(x+j,y+k*(b-1),f,1,1,6,gold?33:13);
+          if(!ruin||j<1)cuboid(x+j,y+k*(b-1),f+4,2,1,1,patina);
+        }
+        cuboid(x+k*(a-1),y-b+1,f,1,2*b-1,5,gold?25:9);
+      }
+      cuboid(x-a,y-b,f+5,2*a+1,2*b+1,1,44);
+      hip(x,y,f+6,a+2,b+2,gold,ruin);
+    }
+  }
+  register('beijing',{
+    label:'北京 · 景山与故宫',
+    points:[
+      ['万春亭',820,250,'铜件','山脊上只余一座相对完整的亭子，旧石阶在柏林中时断时续。',.69],
+      ['神武门',660,330,'木料','城台下的门洞被草埋住，重檐一角露出了木梁。',.72],
+      ['西北角楼',380,190,'瓦件','护城河在这里转弯，两道残墙汇向角楼的石基。',.62],
+      ['乾清宫',400,460,'石料','中轴御道两侧长出灌木，褪色的屋脊仍能越过宫墙。',.78]
+    ],
+    terrain(c){
+      const a=c.i-19,b=c.j-19,u=Math.abs(a),d=Math.max(u-14,-5-b);
+      const moat=d>=1&&d<=3&&b<23;
+      const hill=Math.max(0,1-((b+13)/5.6)**2-(a/16)**2);
+      const top=hill*(7+5*Math.cos(a*.65)**2+5*Math.exp(-a*a/12));
+      const wall=d===0&&b<23;
+      const court=d<0&&b<23,center=u<4;
+      const gallery=court&&((u===4&&b>=1)||(b===1&&u>4)||(u===10&&b>1));
+      const palace=court&&(center?a===0&&[0,4,8,14,19].includes(b):
+        [7,12].includes(u)&&b>=3&&(b-3)%5===0);
+      const park=b<=-9&&u<=17;
+      const lane=(!park&&!court&&!wall&&!moat)&&(u%6===0||b%5===0);
+      const row=!park&&!court&&!wall&&!moat&&!lane&&b%2===0&&u%2===1&&c.seed>.28;
+      const road=lane||(!moat&&!wall&&(b===-9||a===0||court&&b%5===0));
+      const elevation=moat?-2:wall?3.5:park?1.1+top:1.2+(palace?.38:0)+c.seed*.18;
+      return {bed:moat,distance:moat?-18:10+Math.abs(d-2)*16,elevation,road,wall,park,court,gallery,palace,row,
+        lot:wall||gallery||palace||row||park&&u===8&&b===-13};
+    },
+    ground(c,u,v,r){
+      if(c.road||c.court&&Math.abs(c.i-19)<4){
+        if(Math.abs(u)<3)return r>.8?12:31;
+        if(r<.12&&Math.sin(u*.08+v*.11)>.35)return 15;
+        return v%5===0||u%7===0?13:r>.72?11:ashlar;
+      }
+      if(c.wall||c.gallery)return r>.6?9:13;
+      if(c.park)return Math.sin(u*.035)+Math.cos(v*.06)+r>.6?15:19;
+      return r>.86?11:Math.sin(u*.18+v*.05)>0?8:15;
+    },
+    draw(c,x,y,z){
+      const a=c.i-19,b=c.j-19,u=Math.abs(a);
+      if(c.bed)return;
+      if(c.structure){
+        const main=c.site>=0;
+        structure(c,x,y,z,main?16:7,main?33:13,()=>{
+          if(c.wall){
+            const xWall=u===14;
+            const h=main?7:c.seed<.12?2:5;
+            cuboid(x-5,y-5,z-5,10,10,h+5,48);
+            cuboid(x-5,y-5,z+h,10,10,1,13);
+            for(let k=-5;k<5;k+=2)cuboid(x+(xWall?Math.sign(a)*4:k),y+(xWall?k:-5),z+h+1,1,1,1,9);
+            if(c.site===1){
+              for(let j=0;j<6;j++){
+                const h=z+1-Math.floor(j/2),v=y-11-j*5;
+                cuboid(x-4,v,h,9,5,1,12);
+                for(const s of [-1,1]){
+                  cuboid(x+s*3,v,1,1,1,h,9);
+                  if(j!==2||s===1)cuboid(x+s*4,v,h+1,1,1,2,31);
+                }
+              }
+              cuboid(x-17,y-6,z-4,35,13,12,25);
+              for(let j=-9;j<=9;j+=9)for(const sign of [-1,1]){
+                cuboid(x+j-2,y+sign*7,z-3,5,1,7,41);
+                cuboid(x+j-1,y+sign*7,z+4,3,1,1,41);
+              }
+              hall(x,y,z+8,15,6,2,true);
+            }else if(u===14&&b===-5)hall(x,y,z+h+1,8,7,2,true);
+          }else if(c.park)hall(x,y,z,main?9:6,main?8:5,main?3:1,!main);
+          else if(c.gallery){
+            const side=u===4||u===10;
+            cuboid(x-(side?1:5),y-(side?5:1),z,side?3:10,side?10:3,5,25);
+            for(let n=0;n<3;n++){
+              const e=2-n;
+              cuboid(x-(side?e:5),y-(side?5:e),z+5+n,side?2*e+1:10,side?10:2*e+1,1,n===2?24:23);
+            }
+          }else if(c.palace)hall(x,y,z,a===0?18:11,a===0?7:5,a===0?2:1,c.seed>.29);
+          else hall(x,y,z,7,3,1,c.seed>.31,false);
+        });
+      }else if(c.park&&b===-13&&u<9){
+        cuboid(x-5,y-2,z-2,10,5,3,11);
+      }else if(!c.road&&!(c.court&&u<3))wild(c,x,y,z,c.park?.88:c.court?.31:.46);
+      else if(c.seed<.075&&alive(c))canopy(x+2,y,z+1,2);
+    }
+  });
+
+  // 逐跨破坏的钢筋混凝土楼，剥掉外壁仍可数清楼层。
+  function tenement(x,y,z,w,d,floors,seed){
+    const facing=seed>.46?1:-1,stone=seed>.6?9:seed>.26?50:13;
+    cuboid(x-w,y-d,z-3,2*w+1,2*d+1,4,45);
+    for(let i=-w;i<=w;i+=3){
+      const erode=Math.max(0,i*facing/w+.21);
+      const count=Math.max(1,floors-Math.floor(erode*random(x+i,y,5)*floors*.9));
+      for(let f=0;f<count;f++){
+        const base=z+f*4;
+        const r=random(x+i,y,f);
+        cuboid(x+i,y-d,base+1,3,2*d+1,1,r<.2?13:stone);
+        if(f===count-1){
+          if(r>.36)beam(x+i,y+d,base+2,x+i+1,y+d-1,base+2+Math.floor(r*5),25);
+          if(seed>.5&&r<.28)canopy(x+i,y-d+1,base+2,2);
+          if(r>.85)cuboid(x+i,y-1,base+2,3,3,2,13);
+          continue;
+        }
+        cuboid(x+i,y-1,base+2,3,2,3,14);
+        for(const k of [-1,1]){
+          cuboid(x+i,y+k*(d-1),base+2,1,1,3,stone);
+          if(r>.16)cuboid(x+i,y+k*d,base+2,3,1,1,k===1?9:13);
+          if(r>.87)cuboid(x+i,y+k*d,base+3,1,1,2,19);
+        }
+        if(Math.abs(i)>=w-2||i===0)cuboid(x+i,y-d+1,base+2,1,2*d-1,3,stone);
+      }
+    }
+  }
+  function headframe(x,y,z){
+    cuboid(x-6,y-6,z-1,13,13,4,13);
+    for(const sign of [-1,1]){
+      for(const k of [-1,1]){
+        for(let off=0;off<2;off++)beam(x+sign*6+off,y+6*k,z+3,x+sign*3+off,y+3*k,z+36,25);
+        for(let j=0;j<4;j++){
+          const h=z+3+j*8;
+          beam(x+sign*(6-j),y+k*(6-j),h,x-sign*(5-j),y+k*(5-j),h+8,21);
+          beam(x+sign*(6-j),y+k*(6-j),h,x+sign*(5-j),y-k*(5-j),h+8,21);
+        }
+      }
+    }
+    cuboid(x-5,y-5,z+35,11,11,2,45);
+    for(const side of [-2,2])for(let n=0;n<24;n++){
+      const t=n*Math.PI/12;
+      put(x+Math.round(3*Math.cos(t)),y+side,z+39+Math.round(3*Math.sin(t)),25);
+    }
+    beam(x-2,y-2,z+40,x-23,y-2,z+9,21);
+    beam(x-2,y+2,z+40,x-23,y+2,z+9,21);
+  }
+  register('hashima',{
+    label:'端岛 · 矿城',
+    points:[
+      ['旧校舍',280,280,'钢筋','北端的楼板暴露在海风里，操场已被碎石覆盖。',.63],
+      ['矿工宿舍',420,390,'钢材','外廊一层层剥落，天井朝向一线窄巷。',.73],
+      ['矿井架遗址',780,390,'铁件','残架下是封住的竖井，废弃的索轮偏向海面。',.62],
+      ['南侧登陆栈桥',820,510,'混凝土','桩列从缺口伸入海中，只剩靠岸的几节桥板。',.52]
+    ],
+    terrain(c){
+      const a=c.i-19,b=c.j-19,t=b+.35*a;
+      const d=Math.min(18.6-Math.abs(a),8.6-Math.abs(t),15.4-Math.abs(a)*.55-Math.abs(t),20.2-Math.abs(a)-.65*Math.abs(t));
+      const bed=d<0, gap=a>=11&&a<=14&&t>3;
+      const wall=!bed&&d<1.21&&!gap;
+      const knoll=Math.max(0,1-((a+2)/12)**2-((t+.3)/3.3)**2);
+      const road=gap||Math.abs(t-2)<.54||a===-9;
+      const hill=knoll>0&&c.site<0;
+      const elevation=bed?-2:wall?3.8:gap?.32:.74+(hill?7*knoll:0)+.18*c.seed;
+      const near=Math.abs(a+12)<3&&Math.abs(b-2)<2||Math.abs(a+3)<3&&Math.abs(b-4)<2||
+        Math.abs(a-6)<3&&Math.abs(b+5)<2||Math.abs(a-13)<2&&Math.abs(b)<2;
+      const housing=t>0||a<-6;
+      const lot=!bed&&!wall&&!near&&!road&&d>1.5&&
+        (housing?a%2===0&&b%2===0&&c.seed>.06:!hill&&a%2===0&&c.seed>.53);
+      return {bed,wall,gap,hill,housing,distance:d*18,elevation,road,lot};
+    },
+    ground(c,u,v,r){
+      if(c.wall)return r>.65?13:9;
+      if(c.road)return r>.82?13:30;
+      if(c.hill)return Math.sin(u*.08)+Math.cos(v*.09)+r>.7?15:10;
+      if(!c.housing)return r>.77?13:r<.12?45:14;
+      return r>.76?9:r<.12?15:10;
+    },
+    draw(c,x,y,z){
+      if(c.bed){
+        if(c.distance>-25&&c.seed>.44){
+          for(let k=0;k<5;k++){
+            const u=x+Math.floor(random(x,k)*9)-4,v=y+Math.floor(random(y,k)*10)-5;
+            cuboid(u,v,1,2,2,3+Math.floor(random(x,y,k)*3),k%2?45:13);
+          }
+        }
+        return;
+      }
+      if(c.wall){
+        cuboid(x-5,y-5,z,10,10,1,30);
+        for(let j=-4;j<5;j+=3)if(random(x,y,j)>.53)cuboid(x+j,y+2,z+1,2,2,1,13);
+        return;
+      }
+      if(c.structure){
+        const k=c.site;
+        structure(c,x,y,z,k>=0?16:8,k===2?43:k===3?9:33,()=>{
+          if(k===0)tenement(x,y,z,16,6,8,.2);
+          else if(k===1){
+            for(const sign of [-1,1])tenement(x,y+sign*7,z,13,3,sign===1?6:9,sign===1?.82:.4);
+            tenement(x-11,y,z,3,3,8,.52);
+          }else if(k===2)headframe(x,y,z);
+          else if(k===3){
+            for(let j=0;j<=36;j+=6){
+              for(const s of [-1,1])cuboid(x+s*3,y+j,1,2,2,9,13);
+              if(j!==24)cuboid(x-4,y+j,10,9,6,1,9);
+            }
+          }else if(c.housing)tenement(x,y,z,8,5,3+Math.floor(c.seed*6),c.seed);
+          else{
+            for(let i=-7;i<=7;i+=4){
+              const h=3+Math.floor(random(x+i,y)*8);
+              for(const j of [-3,3])cuboid(x+i,y+j,z,1,1,h,13);
+              if(h>5)beam(x+i,y-3,z+h,x+i,y+3,z+h,25);
+            }
+            cuboid(x-7,y-4,z,14,8,2,9);
+            if(c.seed>.82)cuboid(x-2,y-2,z,3,3,15,45);
+          }
+        });
+      }else if(!c.road){
+        if(c.hill||c.housing)wild(c,x,y,z,c.hill?.8:.19);
+        for(let j=0;j<6;j++)if(random(x,y,j)>.38){
+          const u=Math.floor(random(x,y,j+9)*8)-4,v=Math.floor(random(x,y,j+17)*8)-4;
+          cuboid(x+u,y+v,z,2,1,2+Math.floor(random(y,x,j)*3),j===0?25:13);
+        }
+      }
+    }
+  });
+})();
+;
+// 三种无海岸地貌。地形使用环境格坐标，镜阵、岩脊和围院按体素世界坐标铺设。
+;(()=>{
+  const {PI,sin,cos,hypot,atan2,round,abs,floor,max,min}=Math;
+  const tau=PI*2;
+  const local=(n)=>(n-19)*10;
+  const dry={bed:false,distance:600,road:false,lot:false,fuel:0};
+  // 圆台、围箍和圆形地基。体素直写保持圆周边缘的半格精度。
+  function band(x,y,z,r,h,tone,inside=0){
+    const radius=2*r;
+    for(let u=-radius;u<=radius;u++)for(let v=-radius;v<=radius;v++){
+      const d=u*u+v*v;
+      if(d>radius*radius||d<4*inside*inside)continue;
+      for(let k=0;k<h*2;k++)voxel(2*x+u,2*y+v,2*z+k,tone);
+    }
+  }
+  function rubble(c,x,y,z,count,tone){
+    for(let k=0;k<count;k++){
+      const dx=floor(random(x,y,k+81)*10)-5,dy=floor(random(x,y,k+22)*10)-5;
+      const h=.5+floor(random(x,y,k+11)*4)*.5;
+      cuboid(x+dx,y+dy,z-1,h,.5+h,h+2,k%4?tone:13);
+    }
+  }
+  // 火山口用内陡外缓的连续剖面，东南鞍部衔接外坡冲沟。
+  function cone(x,y){
+    const a=atan2(y,x),r=hypot(x,y);
+    const lip=195+10*sin(5*a)+6*sin(9*a+.7)+8*cos(3*a);
+    const gap=max(0,cos(a-.785))**28;
+    const ridge=28+2.6*cos(3*a)+1.9*sin(7*a)+1.2*cos(12*a)-9*gap;
+    const d=r-lip,wrinkle=sin(a*22+sin(r*.017))+.6*sin(a*41+r*.013)+.46*cos(a*67);
+    const h=d<0?5+(ridge-5)*min(1,max(0,(r-63)/(lip-63))**1.26):
+      ridge*max(0,1-d/435)**1.64;
+    return max(.45,min(33,h+min(1,r/150)*(wrinkle*1.45+.55*cos(r*.13+a*4))+.6*cos(y*.041)*sin(x*.05)));
+  }
+  register('fuji',{
+    label:'富士山 · 山顶火口',
+    points:[
+      ['剑峰观测站',400,320,'铜件','残存的白色观测室卡在西侧高脊，旧天线已折向火口。',.68],
+      ['东南低鞍',700,450,'岩样','外坡的深色冲沟在缺口汇合，坡上横着多层凝固岩。',.62],
+      ['山顶鸟居',720,320,'木材','红褐横梁挂着半截绳索，斜坡下只剩石阶。',.61],
+      ['旧山屋',360,480,'钢材','铁皮屋顶压着火山石，堆砌的矮墙只挡住了半边屋舍。',.71]
+    ],
+    terrain(c){
+      const x=c.x-560,y=2*(c.y-380),a=atan2(y,x),r=hypot(x,y);
+      const elevation=cone(x,y);
+      return {...dry,elevation,natural:c.site===1,radius:r,
+        // 沿两个体素轴的局部坡度供近景渲染，物理高度仍以环境格中心为准。
+        du:(cone(x+10,y+10)-cone(x-10,y-10))*.16,
+        dv:(cone(x-10,y+10)-cone(x+10,y-10))*.16,
+        frost:sin(a*16+sin(r*.014))+.5*sin(a*31-r*.012)+.4*cos(a*48)-.82*sin(a)+.35*cos(r*.04)
+      };
+    },
+    relief(c,u,v,r){
+      if(c.depth>.12||c.hot||c.rock||c.moving)return 0;
+      const a=u-local(c.i)*2,b=v-local(c.j)*2;
+      return a*c.du+b*c.dv+(r-.5)*2+sin(u*.3+v*.12)*.8;
+    },
+    ground(c,u,v,r){
+      const x=u-v,y=u+v,d=hypot(x,y);
+      const a=atan2(y,x);
+      const ridge=sin(a*43+3*sin(a*9+d*.013)+.5*sin(y*.09))+r*.65;
+      if(d<72)return ridge>.95?13:r>.72?10:45;
+      const snow=c.frost+.48*sin(x*.1+y*.081)+.4*sin(v*.15)+.8*r;
+      if(d>158&&d<458&&snow>(d-165)*.006+.20)return snow>1.2?38:77;
+      if(d>170&&d<245&&abs(d-210+11*sin(a*6))<3)return 12;
+      if(d<190)return ridge>.88?46:ridge>.43?44:r>.71?13:45;
+      return ridge>1.17?13:ridge>.06?45:r>.5?10:41;
+    },
+    draw(c,x,y,z){
+      if(c.hot||c.depth>.5)return;
+      if(c.site<0||c.natural){
+        if(c.seed>.42 || c.radius<215)rubble(c,x,y,z,3+floor(c.seed*8),c.frost>1.25?38:45);
+        if(c.radius>195&&c.radius<222&&c.seed>.52)beam(x,y,z-1,x+.5,y,z+3,21);
+        return;
+      }
+      structure(c,x,y,z,9,c.site===0?15:9,()=>{
+        if(c.site===2){
+          for(const q of [-5,5]){
+            cuboid(x+q-1,y-1,z-7,2,2,9,13);
+            cuboid(x+q-.5,y-.5,z+1,1.5,1.5,8,25);
+          }
+          cuboid(x-7,y-.5,z+7,15,1,1,25);
+          cuboid(x-8,y-1,z+9,17,2,1,44);
+          beam(x-5,y,z+6,x,y,z+5,37);
+          return;
+        }
+        const station=c.site===0;
+        cuboid(x-7,y-4,z-8,14,9,9,13);
+        cuboid(x-6,y-3,z+1,12,7,station?6:3,station?77:21);
+        for(let a=-5;a<5;a+=2)cuboid(x+a,y+3.5,z+2,1.5,1,station?3:1,28);
+        if(station){
+          cuboid(x-7,y-4,z+7,14,9,1,75);
+          for(let a=0;a<5;a++)band(x-2,y,z+8+a,3.5-floor(a*a/7),1,a<2?78:38);
+          beam(x+5,y,z+7,x+5,y,z+16,14);
+          beam(x+5,y,z+15,x+10,y+3,z+12,14);
+        }else for(let a=0;a<5;a++)cuboid(x-7,y-4+a,z+4+a*.5,14-a%2,9-2*a,1,a%2?45:75);
+      });
+    }
+  });
+  // 定日镜按极坐标分环。每面镜只归属一个地块，断带是维护通道与缺失扇区。
+  const field=new Map();
+  for(let ring=0;ring<21;ring++){
+    const r=29+ring*7+(ring>=7?5:0)+(ring>=14?5:0);
+    const count=12*round(tau*r/84);
+    for(let k=0;k<count;k++){
+      const theta=(k+(ring%2)*.42)*tau/count;
+      if(abs(sin(theta*6))<14/r)continue;
+      const x=round(r*cos(theta)*2)/2,y=round(r*sin(theta)*2)/2;
+      const key=round(x/10)*1000+round(y/10);
+      if(!field.has(key))field.set(key,[]);
+      field.get(key).push([x,y,cos(theta),sin(theta),ring]);
+    }
+  }
+  function heliostat(x,y,z,a,b,ring,buried){
+    const seed=random(x*2,y*2,91);
+    if(seed<.07+buried*.36)return;
+    const broken=seed<.16+buried*.8 || (a>0&&b>.48&&b<.75&&ring>8);
+    const top=z+(broken?1.5:3);
+    beam(x,y,z,x,y,top,14);
+    const mirror=broken?13:seed>.86?77:seed>.54?70:seed>.26?75:78;
+    const tilt=broken?-.17:.76-ring*.014;
+    for(let i=-5;i<=5;i++)for(let j=-4;j<=4;j++){
+      if(broken&&i+j>3)continue;
+      const u=round(2*x-i*b+j*a*.83),v=round(2*y+i*a+j*b*.83);
+      const h=round(top*2+j*tilt);
+      voxel(u,v,h-1,35);
+      voxel(u,v,h,i===0||j===0?35:mirror);
+    }
+  }
+  register('dunhuang',{
+    label:'敦煌 · 戈壁镜场',
+    points:[
+      ['熔盐吸热塔',560,380,'合金','塔顶吸热器早已熄灭，裸露的环形检修台悬在高处。',.68],
+      ['储热盐罐',640,380,'钢板','两台保温罐立在砾石围堰内，低处的阀组被沙掩埋。',.74],
+      ['东侧检修棚',1080,380,'钢材','检修棚里只剩起吊架，卷起的屋面断在半途。',.66],
+      ['西侧升压站',40,380,'铜线','风沙磨掉了绝缘子的釉面，出线在塔架下断开。',.59]
+    ],
+    terrain(c){
+      const x=local(c.i),y=local(c.j),r=hypot(x,y);
+      const mirror=field.has((c.i-19)*1000+c.j-19);
+      return {...dry,elevation:1.6+max(0,r-194)*(.036+.026*cos(x*.065+y*.042))+.18*c.seed,
+        lot:mirror,road:!mirror&&r<188,mirror};
+    },
+    relief(c,u,v,r){
+      if(c.depth>.12||c.mirror)return 0;
+      return min(1,max(0,(hypot(u,v)-365)/110))*(1.2*sin(.18*u+.1*v)+r*2);
+    },
+    ground(c,u,v,r){
+      const d=hypot(u,v)/2;
+      if(d<18)return r>.72?74:9;
+      if(d<189){
+        if(abs(sin(atan2(v,u)*6))*d<12||abs(d-77)<2||abs(d-131)<2||d>183)return r>.82?13:74;
+        return r>.84?68:r>.6?53:11;
+      }
+      const dune=sin(.096*u+.063*v+1.2*sin(v*.03))+cos(.019*u-.024*v)+r*.85;
+      return dune>1.36?73:dune>.14?53:dune>-.45?40:r>.8?46:52;
+    },
+    draw(c,x,y,z){
+      if(c.site<0){
+        if(c.mirror)structure(c,x,y,z,5,5,()=>{
+          for(const [u,v,a,b,ring] of field.get((c.i-19)*1000+c.j-19))
+            heliostat(u,v,z,a,b,ring,c.sand||0);
+        });
+        else if(c.seed>.9&&!c.road)rubble(c,x,y,z,3,52);
+        return;
+      }
+      structure(c,x,y,z,c.site===0?10:9,[81,10,11,16][c.site],()=>{
+        if(c.site===0){
+          band(x,y,z,9,2,13);
+          for(let h=1;h<64;h++)band(x,y,z+h,h<12?6:h<32?5:4,1,h%11===0?78:39,3);
+          for(let i=0;i<3;i++)cuboid(x-1+i,y+4,z,1,1,65,i===1?25:35);
+          for(const h of [61,64,77]){
+            band(x,y,z+h,7,1,75);
+            band(x,y,z+h+1,7,1,14,6.5);
+          }
+          band(x,y,z+65,5.5,12,28);
+          for(let i=0;i<16;i++)beam(x+6*cos(i*PI/8),y+6*sin(i*PI/8),z+65,x+6*cos(i*PI/8),y+6*sin(i*PI/8),z+76,35);
+          beam(x,y,z+77,x,y,z+84,14);
+        }else if(c.site===1){
+          for(const j of [-5,5]){
+            band(x+j,y,z,4.5,8,78);
+            band(x+j,y,z+7,4.5,1,35);
+            band(x+j,y,z+8,4,1,77);
+          }
+          cuboid(x-19,y+1,z+2,20,1,1,25);
+        }else if(c.site===2){
+          for(let a=-9;a<10;a+=3){
+            for(const b of [-5,5])cuboid(x+a,y+b,z,1,1,8,25);
+            beam(x+a,y-5,z+8,x+a,y+5,z+8,25);
+            if(a<3)cuboid(x+a,y-5,z+8,3,11,1,75);
+          }
+        }else{
+          for(const a of [-6,0,6]){
+            cuboid(x+a-2,y-2,z,4,4,5,35);
+            for(const b of [-3,3])beam(x+a,y+b,z,x+a,y+b,z+14,25);
+            beam(x+a,y-4,z+14,x+a,y+4,z+14,14);
+          }
+          for(const b of [-3,3])beam(x-6,y+b,z+13,x+6,y+b,z+12,14);
+        }
+      });
+    }
+  });
+  function ger(x,y,z,ruin){
+    band(x,y,z,4,1,13);
+    band(x,y,z+1,3.5,ruin?1:3,ruin?21:31,3);
+    if(ruin){
+      for(let i=0;i<7;i++)beam(x,y,z+2,x+3*cos(i),y+3*sin(i),z+1,21);
+      return;
+    }
+    band(x,y,z+2,3.5,.5,75,3);
+    for(let i=0;i<5;i++)band(x,y,z+4+i*.5,3.5-i*.5,.5,i===4?13:77);
+    band(x,y,z+6,1,.5,21);
+    cuboid(x+1,y,z+5,.5,.5,3,14);
+    cuboid(x-1,y+3,z+1,2,1,3,24);
+  }
+  function yard(c,x,y,z){
+    const tint=c.burnt?41:c.seed>.72?37:c.seed>.44?21:46;
+    for(let i=-5;i<5;i++){
+      if(random(x+i,y,63)>.12)cuboid(x+i,y-5,z-1,1,.5,3.5,tint);
+      if(i<0 || i>2)cuboid(x-5,y+i,z-1,.5,1,3,tint);
+    }
+    if(c.burnt||c.seed<.14){rubble(c,x,y,z,4,tint);return}
+    if(c.seed>.53){ger(x,y,z,c.seed>.84);return}
+    const roof=[25,75,72,80,44,35,69][floor(random(x,y)*7)];
+    cuboid(x-3,y-3,z,6,5,4,c.seed>.33?53:46);
+    for(const dx of [-2,1])cuboid(x+dx,y+2,z+2,1.5,.5,1.5,28);
+    for(let h=0;h<4;h++)cuboid(x-3.5,y-3.5+h,z+4+h*.5,7,7-2*h,1,roof);
+    cuboid(x+2,y,z+5,.5,.5,2.5,41);
+  }
+  register('ulaanbaatar',{
+    label:'乌兰巴托 · 坡地围院',
+    points:[
+      ['毡房旧址',440,380,'木材','风撕掉了毡顶，只剩放射状的屋架和几圈围栏。',.82],
+      ['坡顶中继塔',620,190,'线缆','天线朝向谷底，拉索从断裂的横杆垂到地面。',.63],
+      ['旧锅炉房',780,450,'钢材','烟囱下散落着铁皮，供热管道伸进封死的院门。',.69],
+      ['谷底住宅',400,600,'合金','公寓的山墙已经脱落，成排的空窗朝向北坡。',.66]
+    ],
+    terrain(c){
+      const {x,y,i,j,seed}=c;
+      const valley=y+34*sin(x*.009)+15*sin(x*.019);
+      const stream=abs(x-570-60*sin(y*.018)-.28*(y-360));
+      const elevation=1+max(0,610-valley)*.047*(.86+.14*sin(x*.017))+.25*seed;
+      const city=valley>547;
+      const road=stream<29||abs(valley-500)<13||abs(valley-557)<12||
+        (i+floor(j/9))%8===0||(j+floor(i/6))%7===0;
+      const lot=!road&&(city?seed>.68&&i%2===0:
+        valley>123+47*sin(x*.01)&&seed>.055&&stream>45);
+      return {...dry,elevation:min(34,elevation),lot,city,road,fuel:road?0:city?.23:lot||c.site===0?1:.17};
+    },
+    relief(c,u,v,r){
+      if(c.city||c.lot||c.site>=0)return 0;
+      return .065*(2*c.y-760-u-v)+r-.5;
+    },
+    ground(c,u,v,r){
+      if(c.road)return r>.88?13:74;
+      if(c.city){
+        if(c.road||abs(u%80)<4||abs(v%100)<5)return 10;
+        return sin(.045*u)+cos(.06*v)+r>.6?7:6;
+      }
+      if(c.lot||c.site>=0)return r>.68?52:11;
+      const tuft=cos(.061*u+.042*v)+sin(u*.028-v*.04)+r;
+      return tuft>1.55?58:tuft>.28?7:r>.85?11:6;
+    },
+    draw(c,x,y,z){
+      if(!c.structure){
+        if(!c.road&&!c.burnt&&c.seed>(c.city?.68:.92))tree(x,y,z,2);
+        else if(c.seed<.09)rubble(c,x,y,z,3,13);
+        return;
+      }
+      const tower=c.site===3||c.site<0&&c.city;
+      const floors=c.site===3?9:4+floor(random(y,x)*5);
+      structure(c,x,y,z,c.site>=0?8:5,tower?floors*3:c.site===1?28:c.site===2?20:7,()=>{
+        if(c.site===0){
+          ger(x,y,z,true);
+          for(let i=-4;i<=4;i++)cuboid(x+i,y-5,z-1,1,.5,i<2?3:2,21);
+        }else if(c.site===1){
+          for(const q of [-1,1]){
+            beam(x+q*3,y,z,x,y,z+28,14);
+            beam(x,y+q*3,z,x,y,z+28,14);
+            beam(x,y,z+21,x+q*9,y+6,z,35);
+          }
+          for(let h=5;h<=23;h+=4)cuboid(x-2,y-1,z+h,5,2,1,h%8===5?25:78);
+        }else if(c.site===2){
+          cuboid(x-6,y-4,z-2,11,9,8,66);
+          cuboid(x-6,y-4,z+6,11,9,1,75);
+          for(let h=0;h<20;h+=4)band(x+5,y-3,z+h,1.5,4,h%8?39:25);
+          for(const a of [0,2])cuboid(x-15,y+a,z+2,10,1,1,25);
+        }else if(tower){
+          for(let h=0;h<floors;h++){
+            const height=z+h*3;
+            cuboid(x-5,y-3,height,10,6,3,h%4===0?68:39);
+            for(let i=-4;i<=3;i+=2){
+              cuboid(x+i,y+3,height+1,1,1,1.5,28);
+              cuboid(x+i,y-3,height+1,1,1,1.5,28);
+            }
+          }
+          cuboid(x-5,y-3,z+floors*3,10,6,1,45);
+        }else yard(c,x,y,z);
+      });
+    }
+  });
+})();
+// END EAST ART
+let scene;
 let cells,sites,tide,bay=false;
 // 一个环境格细分成 20×20 根体素柱。地基连续，地面以上允许空洞与悬挑。
 const size=1920,center=size/2,area=size*size;
@@ -572,7 +1433,7 @@ function build(){
           color=ripple>2.25?riverGlint:ripple>1.43?2:1;
         }
         if(r>.999)color=5;
-      }else color=c.silt?6:waterfront(c,c.distance+a*di+b*dj,c.x+a-b,u,v,r,beach,port);
+      }else color=c.silt?6:scene?scene.ground(c,u,v,r):waterfront(c,c.distance+a*di+b*dj,c.x+a-b,u,v,r,beach,port);
       if(c.bed && c.runup<-.45 && c.distance>c.runup*26)color=r>.7?7:6;
       if(submerged && c.wave>.2){
         const lip=c.wave+.09*Math.sin((u+v)*.21);
@@ -590,11 +1451,20 @@ function build(){
         if(c.rock)color=45;
         if(c.hot)color=c.hot>12?(Math.sin(u*.41+v*.29+Math.sin(v*.7))>0?42:48):c.hot>5?48:44;
       }
-      ground[n]=tops[n]=clamp(z+(!submerged && !c.road && r>.91?1:0),1,250);
+      ground[n]=tops[n]=clamp(z+(scene?.relief&&!submerged?Math.round(scene.relief(c,u,v,r)):0)+(!submerged && !c.road && r>.91?1:0),1,250);
       tint[n]=color;
     }
     c.z=z/2;
   }
+  if(scene){
+    for(const c of cells){
+
+      const x=(c.i-19)*10,y=(c.j-19)*10,z=3+Math.round(c.elevation*3.2)/2;
+      scene.draw(c,x,y,z);
+      if(c.debris||c.moving)for(let k=0;k<14;k++)
+        cuboid(x+k%5*2-5,y+Math.floor(k/5)*3-4,z+1,2,2,1+Math.floor(random(c.i,k)*4),k%2?13:46);
+    }
+  }else{
   for(const c of cells){
     if(c.bed){
       if(c.distance>-14 && !bay && c.seed>.68){
@@ -673,6 +1543,7 @@ function build(){
       else structure(c,x,y,z,[20,13,12,20][k],[45,86,26,14][k],()=>[clock,pearl,crane,bridge][k](x,y,z));
 
     });
+  }
   }
   // 积雪和灰层覆盖体素柱最上方的树冠与楼板。
   for(const cell of cells){
@@ -821,7 +1692,7 @@ onmessage=({data})=>{
   }else if(data.port){
     peers.push(data.port);
   }else if(data.cells){
-    bay=data.bay;prepare(data.cells,data.tide);
+    scene=catalog.get(data.areaId);bay=data.bay;prepare(data.cells,data.tide);
     for(const peer of peers)peer.postMessage({columns,ranges});
     postMessage({ready:true});
   }else if(data.columns){
@@ -923,7 +1794,7 @@ function siteEvents(cells, cfg, random){
         c.wx=(dy-.3*dx)/d*c.wind;c.wy=(-dx-.3*dy)/d*c.wind;
       }
       if(c.bed)continue;
-      if(kind==='fire' && t===1 && !c.burnt && !c.rock && distance(c,cfg.ignition)<cfg.ignition[2] && !wet(c))c.fire=4;
+      if(kind==='fire' && t===1 && c.fuel!==0 && !c.burnt && !c.rock && distance(c,cfg.ignition)<cfg.ignition[2] && !wet(c))c.fire=4;
       if(kind==='eruption'){
         const [u,v,radius]=cfg.vent,d=distance(c,cfg.vent)/radius;
         if(t===1 && d<2.1 && !c.rock){
@@ -954,7 +1825,7 @@ function siteEvents(cells, cfg, random){
       if(age<=10)for(const n of c.adjacent){
         if(wet(n)||n.rock||n.burnt||n.fire||n.snow>.2)continue;
         const bias=Math.sign((n.x-c.x)*cfg.wind[0]+(n.y-c.y)*cfg.wind[1]);
-        const chance=(.58+.2*bias+.14*n.dry)*(n.road?.42:1);
+        const chance=(.58+.2*bias+.14*n.dry)*(n.road?.42:1)*(n.fuel??1);
         if(random(n.i,n.j,hour)<chance)ignition.add(n);
       }
       if(--c.fire===0)c.burnt=true;
@@ -1024,7 +1895,7 @@ function siteEvents(cells, cfg, random){
         weather=2;
         if(stormPhase(t)==='风眼过境' && (t===1 || stormPhase(t-1)!=='风眼过境'))log('风眼经过观察点。');
       }
-      if(scenario==='surge' && t<=5){weather=2;surge=2.65}
+      if(scenario==='surge' && t<=5){weather=2;surge=cfg.river?5.2:2.65}
 
       if(scenario==='storm' && t<=6){weather=2;surge=.95}
       if(scenario==='rain' && t<=4 || scenario==='chain' && t<=5){weather=1;surge=.55}
@@ -1054,7 +1925,7 @@ function siteEvents(cells, cfg, random){
       }
       return surge;
     }
-    const target=forcing()+.18*Math.sin(hour*Math.PI/6);
+    const target=forcing()+(cfg.river?0:.18*Math.sin(hour*Math.PI/6));
     if(cells.some(c=>c.moving>0))transport();
     tide=sea.size?tide+(target-tide)*.45:0;
     const queue=[];
@@ -1134,11 +2005,909 @@ function siteEvents(cells, cfg, random){
 }
 // END SITE EVENTS
 const W=1120;
-const tokyo=history.state?.city==='tokyo';
-if(location.search || location.hash || location.pathname.endsWith('/index.html')){
-  history.replaceState({city:tokyo?'tokyo':'shanghai'},'',location.pathname.replace(/index[.]html$/,''));
+const catalog=new Map();
+function register(id,definition){catalog.set(id,definition)}
+// BEGIN EAST ART
+// 坡城与河谷。屋檐、轨梁、跨河桥均留在体素层，承载格仍按真实地表排水。
+;(()=>{
+  const anchor=(name,i,j,metal,description)=>[name,560+(i-j)*20,(i+j)*10,metal,description,.7];
+  const bush=(c,x,y,z,r)=>{
+    if(c.burnt||c.fire||c.hot||c.depth>1)return;
+    if(c.seed<.54)tree(x,y,z,r);
+    else canopy(x,y,z+r,r);
+  };
+  // 退去窗玻璃和外皮，露出隔墙、竖向支撑和部分幸存的阳台。
+  function slab(x,y,z,w,d,floors,stone,seed,cool=false,station=false){
+    const edge=cool?alloy:ashlar;
+    const left=x-w/2,back=y-d/2;
+    for(let f=0;f<floors;f++){
+      const base=z+4*f,pass=station&&(f===5||f===6);
+      for(let a=0;a<w;a++)for(let b=0;b<d;b++){
+        const px=left+a,py=back+b,t=random(px,py,f+91);
+        const corner=seed>.45?a:w-1-a;
+        if(f>=floors-3 && corner+b<(f-floors+4)*1.8+t*2)continue;
+        const rim=a===0||a===w-1||!b||b===d-1;
+        if(!pass||f===5)cuboid(px,py,base+.5,1,1,.5,rim?edge:13);
+        if(pass&&b>=1&&b<d-1)continue;
+        if(!rim){
+          if(a%4===2&&b%4===2)cuboid(px,py,base+1,1,1,3.5,9);
+          continue;
+        }
+        const k=(!b||b===d-1)?a:b;
+        if(k%3===0||!k||a===0&&b===d-1){
+          cuboid(px,py,base+1,1,1,3.5,stone);
+        }else if(t>.18+.25*(f/floors)){
+          cuboid(px,py,base+1,1,1,1,stone);
+          cuboid(px,py,base+2,1,1,2.5,t>.77?core:cool?glass:35);
+        }
+        if(b===d-1 && !cool && k%6<4 && t>.14){
+          cuboid(px,py+1,base+.5,1,1,.5,stone);
+          if(t>.84)cuboid(px,py+1,base+1,1,1,1,30);
+        }
+        if(f===floors-1){
+          cuboid(px,py,base+4,1,1,1,t>.75?15:9);
+          if(t>.88)beam(px,py,base+5,px+1,py+1,base-3,19);
+        }
+      }
+    }
+    cuboid(x-1,y-(station?6:1),z+1,3,3,floors*4+1,13);
+    if(seed>.55)canopy(x+1,y,z+floors*4+2,2);
+  }
+  const line=i=>15-.45*(i-16)+2.6*Math.tanh((i-16)/5);
+  function rail(i,x,y,z){
+    const path=a=>Math.round(20*(line(a)-19))*.5;
+    const floor=32;
+    if(i%2===0){
+      cuboid(x-1.5,y-1.5,z,3,3,floor-z-1,30);
+      cuboid(x-1.5,y-4,floor-2,3,8,2,9);
+      for(const d of [-1,1])beam(x,y,z+4,x,y+4*d,floor-2,13);
+    }
+    for(const d of [-2,2])for(let k=-5;k<5;k++){
+      const v=path(i+k/10)+d;
+      cuboid(x+k,v-.5,floor,1,1.5,2,39);
+      cuboid(x+k,v-.5,floor+2,1,.5,.5,k%4?9:25);
+      if(d===2&&i>=18&&i<22){
+        const join=(k===-5||k===4);
+        cuboid(x+k,v-1.5,floor+2,1,3,1,oxide);
+        cuboid(x+k,v-1.5,floor+3,1,3,2,join?30:core);
+        if(i!==21||k<1)cuboid(x+k,v-1.5,floor+5,1,3,1,31);
+      }
+    }
+  }
+  register('chongqing',{
+    label:'重庆 · 李子坝',
+    points:[
+      anchor('穿楼车站',16,15,'钢材','两条单轨从住宅中段的敞口穿过。候车层外墙已经脱落。'),
+      anchor('观景台',12,21,'合金','台阶尽头是破碎的护栏，江边旧路被荒草遮住。'),
+      anchor('断轨',26,13,'钢筋','靠江一侧的轨道断在桥墩之间，锈蚀的线缆还在向下垂。'),
+      anchor('坡顶老楼',19,6,'铜管','老楼紧贴山壁，楼下的路几乎和车站的屋顶齐平。')
+    ],
+    terrain(c){
+      const {i,j,seed,site}=c,s=j-line(i),jetty=site===1;
+      const distance=10*(8.8-s+1.25*Math.sin(i*.31));
+      const bed=distance<0&&site<0;
+      const elevation=bed?-2:s< -2?Math.min(26,8+Math.floor((-s-1)/2)*3.6+seed*.5):
+        s<2?5.65:s<3?3.4:s<6?1.05:.36+Math.max(0,distance)*.014;
+      const station=Math.abs(i-16)<=2&&Math.abs(j-15)<=1;
+      const track=j===Math.round(line(i))&&i!==27&&i!==28;
+      const road=s>=3&&s<6||s< -2&&(i%7===0||Math.floor(s)%7===0);
+      const lot=!bed&&!station&&(track||!road&&s< -1.8&&!(Math.abs(i-16)<4&&s> -5)&&seed>.48);
+      return {elevation,bed,distance,road,lot,track,station,jetty};
+    },
+    ground(c,u,v,r){
+      if(c.road)return Math.abs(u+v*2)%36<2&&r>.65?12:r>.8?9:10;
+      return c.distance<10?mud:c.lot||c.station?r>.64?13:9:r>.67?15:16;
+    },
+    draw(c,x,y,z){
+      if(c.bed)return;
+      if(c.site===0)structure(c,x,y,z,17,68,()=>{
+        slab(x,y,z,30,14,16,12,.6,false,true);
+        for(let k=-1;k<=1;k++)rail(c.i+k,x+10*k,y,z);
+        for(const d of [-1,1]){
+          cuboid(x-15,y+d*8,z+20,30,1,1.5,brick);
+          cuboid(x-15,y+d*8,z+27,30,1,1.5,brick);
+        }
+        for(const d of [-1,1]){
+          cuboid(x+d*12,y+7,z+29,2,2,30,brick);
+          cuboid(x+d*12,y+8,z+29,1,2,31,12);
+        }
+        cuboid(x-4,y+7,z+1,8,3,19,patina);
+        for(let p=0;p<4;p++)cuboid(x-4+p*2,y+10,z+1,1,1,19,12);
+      });
+      else if(c.jetty)structure(c,x,y,z,9,6,()=>{
+        cuboid(x-8,y-4,z+1,16,9,1,ashlar);
+        for(let k=-8;k<7;k+=2)cuboid(x+k,y+4,z+2,1,1,2,25);
+        beam(x-8,y+4,z+4,x+3,y+4,z+4,30);
+      });
+      else if(c.track&&Math.abs(c.i-16)>1)structure(c,x,y,z,4,36-z,()=>{
+        rail(c.i,x,Math.round(20*(line(c.i)-19))*.5,z);
+        if(c.site===2)beam(x+4,y+2,32,x+7,y+2,21,25);
+      });
+      else if(c.lot||c.site===3){
+        const floors=c.site===3?11:3+Math.floor(8*random(x,y,8));
+        structure(c,x,y,z,5,4*floors,()=>slab(x,y,z,8,8,floors,c.seed>.8?53:12,c.seed));
+      }else if(!c.station&&!c.road&&c.seed>.16)bush(c,x,y,z,3+Math.floor(random(x,y,5)*4));
+      else if(c.road&&c.seed>.88)canopy(x,y,z+1,2);
+    }
+  });
+  // 双岸桥台不占用溪床，桥面与踏石的高度分别独立于溪水。
+  function span(x,y,z,d,old){
+    const top=z+1;
+    for(let t=0;t<120;t++){
+      const v=y+t*d;
+      if(t>87&&t<95&&!old)continue;
+      const width=old?5:7;
+      cuboid(x-width,v,top,width*2,1,2,old?ashlar:slate);
+      for(const a of [-width,width-1]){
+        if(old){
+          const drop=Math.floor(12*(1-Math.sin(t%40*Math.PI/40))**2);
+          cuboid(x+a,v,top-drop,1,1,drop+2,t%4?12:9);
+        }else if(t%2===0)beam(x+a,v,top,x+a,v+2,top-2,25);
+        if(t%4===0)cuboid(x+a,v,top+2,1,1,2,old?12:30);
+        if(t<47||t>60)cuboid(x+a,v,top+4,1,1,.5,old?12:slate);
+      }
+      if(t%40===0)cuboid(x-width+1,v-1,1,width*2-2,3,top,9);
+    }
+  }
+  register('seoul',{
+    label:'首尔 · 清溪川',
+    points:[
+      anchor('石拱桥',6,10,'铜件','桥腹暗下去的石缝里爬满蕨类。几道拱洞仍在过水。'),
+      anchor('汀步',14,19,'石料','石块横渡浅滩，涨水时从中间开始消失。'),
+      anchor('断桥',25,22,'钢材','一跨桥板脱离桥台，断口下的河岸步道还能辨认。'),
+      anchor('玻璃街角',18,7,'铝材','斑驳的玻璃幕墙后只剩一层层空楼板。')
+    ],
+    terrain(c){
+      const {i,j,seed,site}=c;
+      const bend=i<0?Math.round(Math.sin(i*.22)*1.4):i>31?Math.round(1.6*Math.sin((i-31)*.24)):0;
+      const offset=j-16-bend,bankSide=Math.abs(offset),distance=10*(bankSide-1.5);
+      const bed=distance<0&&site<0;
+      const road=bankSide===7||bankSide>=8&&(i%6===0||j%7===0||i%13===3);
+      const elevation=bed?-2:bankSide===2?.19:bankSide===3?.42:bankSide===4?.78:bankSide===5?1.62:4.5;
+      const lot=!bed&&!road&&bankSide>7&&seed>.36;
+      return {bed,elevation,distance,lot,road,offset};
+    },
+    ground(c,u,v,r){
+      if(c.road)return (Math.abs(u)%120===0||Math.abs(v)%140===0)&&r>.3?39:asphalt;
+      const a=Math.abs(c.offset);
+      if(a===2)return r>.55?grass:r>.33?7:9;
+      if(a===3)return r>.8?39:50;
+      if(a===4||a===5)return r>.86?grass:lawn;
+      return r>.67?slate:30;
+    },
+    draw(c,x,y,z){
+      const a=Math.abs(c.offset),side=Math.sign(c.offset);
+      if(c.bed){
+        if(a===1)for(let k=0;k<12;k++){
+          const u=x+Math.floor(random(x,k)*10)-5,v=y+side*(2+Math.floor(random(y,k)*3));
+          if(random(x+y,k,9)>.5)beam(u,v,3,u+1,v,5+k%3,k%2?57:16);
+          else cuboid(u,v,2,2,1,2,9);
+        }
+        return;
+      }
+      if(c.site===0||c.site===2){
+        structure(c,x,y,z,7,7,()=>span(x,y,z,-side,c.site===0));return;
+      }
+      if(c.site===1){
+        structure(c,x,y,z,3,2,()=>{
+          for(let k=0;k<19;k++)cuboid(x+(k%2),y-3*k-3,1,3,2,k<4||k>14?5:4,9);
+        });return;
+      }
+      if(c.lot||c.site===3){
+        const high=c.site===3||c.offset<0&&c.seed>.62;
+        const h=c.site===3?17:high?6+Math.floor(random(x,y,4)*9):2+Math.floor(random(x,y,3)*4);
+        structure(c,x,y,z,5,4*h,()=>slab(x,y,z,8,8,h,high?alloy:c.seed>.55?30:39,c.seed,true));
+      }else if(a===2){
+        if(c.i===14)return;
+        if(c.seed>.64)bush(c,x,y,z,2);
+        else for(let k=0;k<7;k++){
+          const u=x+Math.floor(random(x,k)*8)-4;
+          beam(u,y-3+k,z,u+1,y-3+k,z+2+k%2,k%2?57:16);
+        }
+      }else if(a===6){
+        for(let u=-5;u<5;u++){
+          cuboid(x+u,y-side*5,4,1,1,8,u%4?slate:30);
+          if(c.i!==6&&c.i!==25&&c.seed<.75)cuboid(x+u,y-side*5,z+2,1,1,.5,alloy);
+        }
+      }else if(a===4||a===5){
+        if(c.i%9===0){
+          for(let k=0;k<10;k++)cuboid(x-2,y+side*(k-5),z,5,1,1+k*.5,39);
+        }else if(c.seed>.42)bush(c,x,y,z,a===5?4:2);
+      }else if(!c.road&&a>=8)bush(c,x,y,z,4);
+    }
+  });
+  // 横向分段建模，墙头逐跨断落，侧墙与柱洞使用同一模数。
+  function ruin(x,y,z,storeys,seed){
+    const tone=seed>.58?52:seed>.27?46:brick;
+    cuboid(x-5,y+3,z-4,10,2,6,tone);
+    for(let f=0;f<storeys;f++){
+      const h=z+5*f;
+      for(let k=-5;k<5;k++){
+        const u=x+k,r=random(u,y,f+11);
+        if(f===storeys-1&&r<.12)continue;
+        const pier=(k+5)%3===0;
+        cuboid(u,y+4,h+.5,1,1,pier?5:1,tone);
+        if(pier)cuboid(u,y+3,h+.5,1,1,5,13);
+        if(r>.24)cuboid(u,y+4,h+4.5,1,1,1,seed>.48?11:46);
+        if(f===0)cuboid(u,y-4,h+.5,1,8,1,13);
+        if(k%5===0)cuboid(u,y-4,h+.5,1,8,4+Math.floor(r*2),r>.4?tone:9);
+        if(r>.77)beam(u,y+4,h+5,u-1,y+5,h+1,19);
+      }
+      if(seed>.48)beam(x-5,y+1,h+4,x+4,y+1,h+5,25);
+    }
+    if(seed>.69)canopy(x-2,y+2,z+3,2);
+  }
+  register('jinguashi',{
+    label:'新北 · 金瓜石',
+    points:[
+      anchor('十三层遗址',15,15,'铜材','一排排选矿车间的外墙顺坡后退，梁柱间冒出小树。'),
+      anchor('山脊烟道',8,9,'耐火砖','砖砌烟道从旧炉房一直爬到山脊，塌口积着厚厚的腐叶。'),
+      anchor('沉淀池',19,25,'铁件','池壁内侧有一圈褐色矿泥，沟里的水顺坡流向海湾。'),
+      anchor('矿砂栈桥',27,30,'钢材','海岸公路外的锈桥伸向黄褐色浅海，桥头停着翻倒的料斗。')
+    ],
+    terrain(c){
+      const {i,j,seed,site}=c;
+      const distance=(58-i-j+1.8*Math.sin(i*.4))*7;
+      const bed=distance<0&&site<0;
+      const tier=21-j,delta=i-15,flank=Math.abs(delta);
+      const plant=tier>=0&&tier<13&&flank<=9-Math.floor(tier*.36);
+      const gutter=i===13||i===20&&j>=14;
+      const flue=(i===8||i===6)&&j<=14&&j>=-2;
+      const road=!bed&&distance<27&&distance>10;
+      const plot=i>=18&&i<=20&&j>=24&&j<=26;
+      const lot=!bed&&!road&&(plant&&!gutter&&!flue&&seed>.14||flue);
+      const ridge=Math.min(7,Math.max(0,flank-5)*(.37+.14*Math.sin(j*.4)))+1.3*Math.cos(i*.65)+.8*Math.sin(j*.33);
+      const slope=plant?4+1.69*tier:Math.max(.55,3.6+1.52*tier+ridge+seed);
+      const elevation=bed?-2:road?.9:plot?1.3:Math.min(26,Math.max(.22,Math.min(Math.max(.9,(distance-23)*.19),slope-(gutter?1.6:0))));
+      return {bed,elevation,distance,road,lot,plant,gutter,flue,plot,tier};
+    },
+    ground(c,u,v,r){
+      if(c.road)return r>.9?30:10;
+      if(c.distance<11)return r>.72?52:7;
+      if(c.gutter)return r>.56?46:22;
+      if(c.plot)return r>.58?52:13;
+      if(c.plant||c.flue)return r>.78?15:r>.38?13:52;
+      return r>.76?17:r>.43?16:15;
+    },
+    draw(c,x,y,z){
+      if(c.bed)return;
+      if(c.flue){
+        structure(c,x,y,z,4,5,()=>{
+          for(let t=-5;t<5;t++){
+            const h=z-Math.round(t*.44)*.5;
+            cuboid(x-2,y+t,h-3,4,1,6,34);
+            if(c.seed>.14)cuboid(x-1,y+t,h+3,2,1,1,45);
+            if(t%5===0)cuboid(x-2,y+t,h+3,4,1,.5,25);
+          }
+        });
+      }else if(c.site===2){
+        structure(c,x,y,z,12,4,()=>{
+          for(let n=-10;n<=10;n+=10)cuboid(x+n,y-10,z+.5,1,20,3,13);
+          for(let n=-10;n<=10;n+=10)cuboid(x-10,y+n,z+.5,20,1,3,52);
+        });
+      }else if(c.site===3){
+        structure(c,x,y,z,6,12,()=>{
+          for(let k=0;k<41;k+=6)for(const d of [-2,2])cuboid(x+d,y+k,0,1,1,10,25);
+          cuboid(x-2,y,9,5,38,1,13);
+          for(const d of [-2,2])beam(x+d,y,11,x+d,y+34,11,25);
+          cuboid(x-2,y+8,10,4,6,3,22);
+        });
+      }else if(c.lot||c.site===0){
+        const h=c.site===0?3:c.seed>.78?2:1;
+        structure(c,x,y,z,6,5*h,()=>ruin(x,y,z,h,c.seed));
+      }else if(!c.road&&!c.plot){
+        if(c.gutter){
+          for(let n=0;n<7;n++)cuboid(x+n%3-1,y+n-3,z+.5,1,1,1,n%2?22:46);
+        }else if(c.seed>.07)bush(c,x,y,z,c.plant?2:2+Math.floor(random(x,y,63)*4));
+      }
+    }
+  });
+})();
+;
+// 旧城以宫墙和院落为骨架，矿岛以护岸和残存楼板为骨架。
+// 格坐标 a、b 沿模型的两条轴，均以镜头中心为原点。
+(()=>{
+  const alive=c=>!c.burnt&&!c.fire&&!c.rock&&!c.hot&&c.depth<1;
+  function wild(c,x,y,z,density){
+    if(!alive(c)||c.seed>density)return;
+    const r=random(c.i,c.j,221);
+    if(r>.32)tree(x,y,z,2+Math.floor(r*4));
+    else canopy(x,y,z+2,2);
+    if(r>.65)canopy(x-3,y+2,z+2,3);
+  }
+  // 黄瓦分层向脊线收分，角部挑起；缺瓦后留出檩条和裸露的木梁。
+  function hip(x,y,z,w,d,gold,ruin){
+    const h=Math.max(2,Math.ceil(d*.68));
+    for(let row=0;row<h;row++){
+      const a=w-Math.round(d*.82*row/h),b=d-Math.round(d*row/h);
+      for(let i=-a;i<=a;i++)for(let j=-b;j<=b;j++){
+        const edge=Math.min(a-Math.abs(i),b-Math.abs(j));
+        if(edge>1&&row<h-1)continue;
+        const r=random(x+i,y+j,row),corner=Math.max(0,3-a+Math.abs(i)-b+Math.abs(j));
+        if(ruin&&i+j>w*.51+3*r&&row<h-1&&i%4)continue;
+        const tone=gold?(r>.91?37:r<.21?23:24):(r>.72?9:35);
+        cuboid(x+i,y+j,z+row+Math.max(0,Math.round(corner*.65-row*.3)),1,1,1.5,tone);
+      }
+    }
+    const len=w-Math.round(d*.82);
+    cuboid(x-len-1,y,z+h,len*2+3,1,1,gold?32:9);
+    for(const k of [-1,1])cuboid(x+k*(len+1),y,z+h,1,1,2,gold?32:9);
+  }
+  function hall(x,y,z,w,d,tiers,ruin,gold=true){
+    cuboid(x-w,y-d,z-1,2*w+1,2*d+1,4,gold?12:13);
+    for(const k of [-1,1]){
+      for(let j=0;j<3;j++)cuboid(x-3,y+k*(d+j+1),z,7,1,3-j,12);
+    }
+    for(let t=0;t<tiers;t++){
+      const f=z+3+t*(5+Math.floor(d*.55)),a=w-t*2,b=d-t;
+      cuboid(x-a+2,y-b+2,f-1,2*a-3,2*b-3,7,gold?48:14);
+      for(const k of [-1,1]){
+        cuboid(x-a+1,y+k*(b-1),f,2*a-1,1,5,21);
+        for(let j=-a+1;j<a;j+=3){
+          cuboid(x+j,y+k*(b-1),f,1,1,6,gold?33:13);
+          if(!ruin||j<1)cuboid(x+j,y+k*(b-1),f+4,2,1,1,patina);
+        }
+        cuboid(x+k*(a-1),y-b+1,f,1,2*b-1,5,gold?25:9);
+      }
+      cuboid(x-a,y-b,f+5,2*a+1,2*b+1,1,44);
+      hip(x,y,f+6,a+2,b+2,gold,ruin);
+    }
+  }
+  register('beijing',{
+    label:'北京 · 景山与故宫',
+    points:[
+      ['万春亭',820,250,'铜件','山脊上只余一座相对完整的亭子，旧石阶在柏林中时断时续。',.69],
+      ['神武门',660,330,'木料','城台下的门洞被草埋住，重檐一角露出了木梁。',.72],
+      ['西北角楼',380,190,'瓦件','护城河在这里转弯，两道残墙汇向角楼的石基。',.62],
+      ['乾清宫',400,460,'石料','中轴御道两侧长出灌木，褪色的屋脊仍能越过宫墙。',.78]
+    ],
+    terrain(c){
+      const a=c.i-19,b=c.j-19,u=Math.abs(a),d=Math.max(u-14,-5-b);
+      const moat=d>=1&&d<=3&&b<23;
+      const hill=Math.max(0,1-((b+13)/5.6)**2-(a/16)**2);
+      const top=hill*(7+5*Math.cos(a*.65)**2+5*Math.exp(-a*a/12));
+      const wall=d===0&&b<23;
+      const court=d<0&&b<23,center=u<4;
+      const gallery=court&&((u===4&&b>=1)||(b===1&&u>4)||(u===10&&b>1));
+      const palace=court&&(center?a===0&&[0,4,8,14,19].includes(b):
+        [7,12].includes(u)&&b>=3&&(b-3)%5===0);
+      const park=b<=-9&&u<=17;
+      const lane=(!park&&!court&&!wall&&!moat)&&(u%6===0||b%5===0);
+      const row=!park&&!court&&!wall&&!moat&&!lane&&b%2===0&&u%2===1&&c.seed>.28;
+      const road=lane||(!moat&&!wall&&(b===-9||a===0||court&&b%5===0));
+      const elevation=moat?-2:wall?3.5:park?1.1+top:1.2+(palace?.38:0)+c.seed*.18;
+      return {bed:moat,distance:moat?-18:10+Math.abs(d-2)*16,elevation,road,wall,park,court,gallery,palace,row,
+        lot:wall||gallery||palace||row||park&&u===8&&b===-13};
+    },
+    ground(c,u,v,r){
+      if(c.road||c.court&&Math.abs(c.i-19)<4){
+        if(Math.abs(u)<3)return r>.8?12:31;
+        if(r<.12&&Math.sin(u*.08+v*.11)>.35)return 15;
+        return v%5===0||u%7===0?13:r>.72?11:ashlar;
+      }
+      if(c.wall||c.gallery)return r>.6?9:13;
+      if(c.park)return Math.sin(u*.035)+Math.cos(v*.06)+r>.6?15:19;
+      return r>.86?11:Math.sin(u*.18+v*.05)>0?8:15;
+    },
+    draw(c,x,y,z){
+      const a=c.i-19,b=c.j-19,u=Math.abs(a);
+      if(c.bed)return;
+      if(c.structure){
+        const main=c.site>=0;
+        structure(c,x,y,z,main?16:7,main?33:13,()=>{
+          if(c.wall){
+            const xWall=u===14;
+            const h=main?7:c.seed<.12?2:5;
+            cuboid(x-5,y-5,z-5,10,10,h+5,48);
+            cuboid(x-5,y-5,z+h,10,10,1,13);
+            for(let k=-5;k<5;k+=2)cuboid(x+(xWall?Math.sign(a)*4:k),y+(xWall?k:-5),z+h+1,1,1,1,9);
+            if(c.site===1){
+              for(let j=0;j<6;j++){
+                const h=z+1-Math.floor(j/2),v=y-11-j*5;
+                cuboid(x-4,v,h,9,5,1,12);
+                for(const s of [-1,1]){
+                  cuboid(x+s*3,v,1,1,1,h,9);
+                  if(j!==2||s===1)cuboid(x+s*4,v,h+1,1,1,2,31);
+                }
+              }
+              cuboid(x-17,y-6,z-4,35,13,12,25);
+              for(let j=-9;j<=9;j+=9)for(const sign of [-1,1]){
+                cuboid(x+j-2,y+sign*7,z-3,5,1,7,41);
+                cuboid(x+j-1,y+sign*7,z+4,3,1,1,41);
+              }
+              hall(x,y,z+8,15,6,2,true);
+            }else if(u===14&&b===-5)hall(x,y,z+h+1,8,7,2,true);
+          }else if(c.park)hall(x,y,z,main?9:6,main?8:5,main?3:1,!main);
+          else if(c.gallery){
+            const side=u===4||u===10;
+            cuboid(x-(side?1:5),y-(side?5:1),z,side?3:10,side?10:3,5,25);
+            for(let n=0;n<3;n++){
+              const e=2-n;
+              cuboid(x-(side?e:5),y-(side?5:e),z+5+n,side?2*e+1:10,side?10:2*e+1,1,n===2?24:23);
+            }
+          }else if(c.palace)hall(x,y,z,a===0?18:11,a===0?7:5,a===0?2:1,c.seed>.29);
+          else hall(x,y,z,7,3,1,c.seed>.31,false);
+        });
+      }else if(c.park&&b===-13&&u<9){
+        cuboid(x-5,y-2,z-2,10,5,3,11);
+      }else if(!c.road&&!(c.court&&u<3))wild(c,x,y,z,c.park?.88:c.court?.31:.46);
+      else if(c.seed<.075&&alive(c))canopy(x+2,y,z+1,2);
+    }
+  });
+
+  // 逐跨破坏的钢筋混凝土楼，剥掉外壁仍可数清楼层。
+  function tenement(x,y,z,w,d,floors,seed){
+    const facing=seed>.46?1:-1,stone=seed>.6?9:seed>.26?50:13;
+    cuboid(x-w,y-d,z-3,2*w+1,2*d+1,4,45);
+    for(let i=-w;i<=w;i+=3){
+      const erode=Math.max(0,i*facing/w+.21);
+      const count=Math.max(1,floors-Math.floor(erode*random(x+i,y,5)*floors*.9));
+      for(let f=0;f<count;f++){
+        const base=z+f*4;
+        const r=random(x+i,y,f);
+        cuboid(x+i,y-d,base+1,3,2*d+1,1,r<.2?13:stone);
+        if(f===count-1){
+          if(r>.36)beam(x+i,y+d,base+2,x+i+1,y+d-1,base+2+Math.floor(r*5),25);
+          if(seed>.5&&r<.28)canopy(x+i,y-d+1,base+2,2);
+          if(r>.85)cuboid(x+i,y-1,base+2,3,3,2,13);
+          continue;
+        }
+        cuboid(x+i,y-1,base+2,3,2,3,14);
+        for(const k of [-1,1]){
+          cuboid(x+i,y+k*(d-1),base+2,1,1,3,stone);
+          if(r>.16)cuboid(x+i,y+k*d,base+2,3,1,1,k===1?9:13);
+          if(r>.87)cuboid(x+i,y+k*d,base+3,1,1,2,19);
+        }
+        if(Math.abs(i)>=w-2||i===0)cuboid(x+i,y-d+1,base+2,1,2*d-1,3,stone);
+      }
+    }
+  }
+  function headframe(x,y,z){
+    cuboid(x-6,y-6,z-1,13,13,4,13);
+    for(const sign of [-1,1]){
+      for(const k of [-1,1]){
+        for(let off=0;off<2;off++)beam(x+sign*6+off,y+6*k,z+3,x+sign*3+off,y+3*k,z+36,25);
+        for(let j=0;j<4;j++){
+          const h=z+3+j*8;
+          beam(x+sign*(6-j),y+k*(6-j),h,x-sign*(5-j),y+k*(5-j),h+8,21);
+          beam(x+sign*(6-j),y+k*(6-j),h,x+sign*(5-j),y-k*(5-j),h+8,21);
+        }
+      }
+    }
+    cuboid(x-5,y-5,z+35,11,11,2,45);
+    for(const side of [-2,2])for(let n=0;n<24;n++){
+      const t=n*Math.PI/12;
+      put(x+Math.round(3*Math.cos(t)),y+side,z+39+Math.round(3*Math.sin(t)),25);
+    }
+    beam(x-2,y-2,z+40,x-23,y-2,z+9,21);
+    beam(x-2,y+2,z+40,x-23,y+2,z+9,21);
+  }
+  register('hashima',{
+    label:'端岛 · 矿城',
+    points:[
+      ['旧校舍',280,280,'钢筋','北端的楼板暴露在海风里，操场已被碎石覆盖。',.63],
+      ['矿工宿舍',420,390,'钢材','外廊一层层剥落，天井朝向一线窄巷。',.73],
+      ['矿井架遗址',780,390,'铁件','残架下是封住的竖井，废弃的索轮偏向海面。',.62],
+      ['南侧登陆栈桥',820,510,'混凝土','桩列从缺口伸入海中，只剩靠岸的几节桥板。',.52]
+    ],
+    terrain(c){
+      const a=c.i-19,b=c.j-19,t=b+.35*a;
+      const d=Math.min(18.6-Math.abs(a),8.6-Math.abs(t),15.4-Math.abs(a)*.55-Math.abs(t),20.2-Math.abs(a)-.65*Math.abs(t));
+      const bed=d<0, gap=a>=11&&a<=14&&t>3;
+      const wall=!bed&&d<1.21&&!gap;
+      const knoll=Math.max(0,1-((a+2)/12)**2-((t+.3)/3.3)**2);
+      const road=gap||Math.abs(t-2)<.54||a===-9;
+      const hill=knoll>0&&c.site<0;
+      const elevation=bed?-2:wall?3.8:gap?.32:.74+(hill?7*knoll:0)+.18*c.seed;
+      const near=Math.abs(a+12)<3&&Math.abs(b-2)<2||Math.abs(a+3)<3&&Math.abs(b-4)<2||
+        Math.abs(a-6)<3&&Math.abs(b+5)<2||Math.abs(a-13)<2&&Math.abs(b)<2;
+      const housing=t>0||a<-6;
+      const lot=!bed&&!wall&&!near&&!road&&d>1.5&&
+        (housing?a%2===0&&b%2===0&&c.seed>.06:!hill&&a%2===0&&c.seed>.53);
+      return {bed,wall,gap,hill,housing,distance:d*18,elevation,road,lot};
+    },
+    ground(c,u,v,r){
+      if(c.wall)return r>.65?13:9;
+      if(c.road)return r>.82?13:30;
+      if(c.hill)return Math.sin(u*.08)+Math.cos(v*.09)+r>.7?15:10;
+      if(!c.housing)return r>.77?13:r<.12?45:14;
+      return r>.76?9:r<.12?15:10;
+    },
+    draw(c,x,y,z){
+      if(c.bed){
+        if(c.distance>-25&&c.seed>.44){
+          for(let k=0;k<5;k++){
+            const u=x+Math.floor(random(x,k)*9)-4,v=y+Math.floor(random(y,k)*10)-5;
+            cuboid(u,v,1,2,2,3+Math.floor(random(x,y,k)*3),k%2?45:13);
+          }
+        }
+        return;
+      }
+      if(c.wall){
+        cuboid(x-5,y-5,z,10,10,1,30);
+        for(let j=-4;j<5;j+=3)if(random(x,y,j)>.53)cuboid(x+j,y+2,z+1,2,2,1,13);
+        return;
+      }
+      if(c.structure){
+        const k=c.site;
+        structure(c,x,y,z,k>=0?16:8,k===2?43:k===3?9:33,()=>{
+          if(k===0)tenement(x,y,z,16,6,8,.2);
+          else if(k===1){
+            for(const sign of [-1,1])tenement(x,y+sign*7,z,13,3,sign===1?6:9,sign===1?.82:.4);
+            tenement(x-11,y,z,3,3,8,.52);
+          }else if(k===2)headframe(x,y,z);
+          else if(k===3){
+            for(let j=0;j<=36;j+=6){
+              for(const s of [-1,1])cuboid(x+s*3,y+j,1,2,2,9,13);
+              if(j!==24)cuboid(x-4,y+j,10,9,6,1,9);
+            }
+          }else if(c.housing)tenement(x,y,z,8,5,3+Math.floor(c.seed*6),c.seed);
+          else{
+            for(let i=-7;i<=7;i+=4){
+              const h=3+Math.floor(random(x+i,y)*8);
+              for(const j of [-3,3])cuboid(x+i,y+j,z,1,1,h,13);
+              if(h>5)beam(x+i,y-3,z+h,x+i,y+3,z+h,25);
+            }
+            cuboid(x-7,y-4,z,14,8,2,9);
+            if(c.seed>.82)cuboid(x-2,y-2,z,3,3,15,45);
+          }
+        });
+      }else if(!c.road){
+        if(c.hill||c.housing)wild(c,x,y,z,c.hill?.8:.19);
+        for(let j=0;j<6;j++)if(random(x,y,j)>.38){
+          const u=Math.floor(random(x,y,j+9)*8)-4,v=Math.floor(random(x,y,j+17)*8)-4;
+          cuboid(x+u,y+v,z,2,1,2+Math.floor(random(y,x,j)*3),j===0?25:13);
+        }
+      }
+    }
+  });
+})();
+;
+// 三种无海岸地貌。地形使用环境格坐标，镜阵、岩脊和围院按体素世界坐标铺设。
+;(()=>{
+  const {PI,sin,cos,hypot,atan2,round,abs,floor,max,min}=Math;
+  const tau=PI*2;
+  const local=(n)=>(n-19)*10;
+  const dry={bed:false,distance:600,road:false,lot:false,fuel:0};
+  // 圆台、围箍和圆形地基。体素直写保持圆周边缘的半格精度。
+  function band(x,y,z,r,h,tone,inside=0){
+    const radius=2*r;
+    for(let u=-radius;u<=radius;u++)for(let v=-radius;v<=radius;v++){
+      const d=u*u+v*v;
+      if(d>radius*radius||d<4*inside*inside)continue;
+      for(let k=0;k<h*2;k++)voxel(2*x+u,2*y+v,2*z+k,tone);
+    }
+  }
+  function rubble(c,x,y,z,count,tone){
+    for(let k=0;k<count;k++){
+      const dx=floor(random(x,y,k+81)*10)-5,dy=floor(random(x,y,k+22)*10)-5;
+      const h=.5+floor(random(x,y,k+11)*4)*.5;
+      cuboid(x+dx,y+dy,z-1,h,.5+h,h+2,k%4?tone:13);
+    }
+  }
+  // 火山口用内陡外缓的连续剖面，东南鞍部衔接外坡冲沟。
+  function cone(x,y){
+    const a=atan2(y,x),r=hypot(x,y);
+    const lip=195+10*sin(5*a)+6*sin(9*a+.7)+8*cos(3*a);
+    const gap=max(0,cos(a-.785))**28;
+    const ridge=28+2.6*cos(3*a)+1.9*sin(7*a)+1.2*cos(12*a)-9*gap;
+    const d=r-lip,wrinkle=sin(a*22+sin(r*.017))+.6*sin(a*41+r*.013)+.46*cos(a*67);
+    const h=d<0?5+(ridge-5)*min(1,max(0,(r-63)/(lip-63))**1.26):
+      ridge*max(0,1-d/435)**1.64;
+    return max(.45,min(33,h+min(1,r/150)*(wrinkle*1.45+.55*cos(r*.13+a*4))+.6*cos(y*.041)*sin(x*.05)));
+  }
+  register('fuji',{
+    label:'富士山 · 山顶火口',
+    points:[
+      ['剑峰观测站',400,320,'铜件','残存的白色观测室卡在西侧高脊，旧天线已折向火口。',.68],
+      ['东南低鞍',700,450,'岩样','外坡的深色冲沟在缺口汇合，坡上横着多层凝固岩。',.62],
+      ['山顶鸟居',720,320,'木材','红褐横梁挂着半截绳索，斜坡下只剩石阶。',.61],
+      ['旧山屋',360,480,'钢材','铁皮屋顶压着火山石，堆砌的矮墙只挡住了半边屋舍。',.71]
+    ],
+    terrain(c){
+      const x=c.x-560,y=2*(c.y-380),a=atan2(y,x),r=hypot(x,y);
+      const elevation=cone(x,y);
+      return {...dry,elevation,natural:c.site===1,radius:r,
+        // 沿两个体素轴的局部坡度供近景渲染，物理高度仍以环境格中心为准。
+        du:(cone(x+10,y+10)-cone(x-10,y-10))*.16,
+        dv:(cone(x-10,y+10)-cone(x+10,y-10))*.16,
+        frost:sin(a*16+sin(r*.014))+.5*sin(a*31-r*.012)+.4*cos(a*48)-.82*sin(a)+.35*cos(r*.04)
+      };
+    },
+    relief(c,u,v,r){
+      if(c.depth>.12||c.hot||c.rock||c.moving)return 0;
+      const a=u-local(c.i)*2,b=v-local(c.j)*2;
+      return a*c.du+b*c.dv+(r-.5)*2+sin(u*.3+v*.12)*.8;
+    },
+    ground(c,u,v,r){
+      const x=u-v,y=u+v,d=hypot(x,y);
+      const a=atan2(y,x);
+      const ridge=sin(a*43+3*sin(a*9+d*.013)+.5*sin(y*.09))+r*.65;
+      if(d<72)return ridge>.95?13:r>.72?10:45;
+      const snow=c.frost+.48*sin(x*.1+y*.081)+.4*sin(v*.15)+.8*r;
+      if(d>158&&d<458&&snow>(d-165)*.006+.20)return snow>1.2?38:77;
+      if(d>170&&d<245&&abs(d-210+11*sin(a*6))<3)return 12;
+      if(d<190)return ridge>.88?46:ridge>.43?44:r>.71?13:45;
+      return ridge>1.17?13:ridge>.06?45:r>.5?10:41;
+    },
+    draw(c,x,y,z){
+      if(c.hot||c.depth>.5)return;
+      if(c.site<0||c.natural){
+        if(c.seed>.42 || c.radius<215)rubble(c,x,y,z,3+floor(c.seed*8),c.frost>1.25?38:45);
+        if(c.radius>195&&c.radius<222&&c.seed>.52)beam(x,y,z-1,x+.5,y,z+3,21);
+        return;
+      }
+      structure(c,x,y,z,9,c.site===0?15:9,()=>{
+        if(c.site===2){
+          for(const q of [-5,5]){
+            cuboid(x+q-1,y-1,z-7,2,2,9,13);
+            cuboid(x+q-.5,y-.5,z+1,1.5,1.5,8,25);
+          }
+          cuboid(x-7,y-.5,z+7,15,1,1,25);
+          cuboid(x-8,y-1,z+9,17,2,1,44);
+          beam(x-5,y,z+6,x,y,z+5,37);
+          return;
+        }
+        const station=c.site===0;
+        cuboid(x-7,y-4,z-8,14,9,9,13);
+        cuboid(x-6,y-3,z+1,12,7,station?6:3,station?77:21);
+        for(let a=-5;a<5;a+=2)cuboid(x+a,y+3.5,z+2,1.5,1,station?3:1,28);
+        if(station){
+          cuboid(x-7,y-4,z+7,14,9,1,75);
+          for(let a=0;a<5;a++)band(x-2,y,z+8+a,3.5-floor(a*a/7),1,a<2?78:38);
+          beam(x+5,y,z+7,x+5,y,z+16,14);
+          beam(x+5,y,z+15,x+10,y+3,z+12,14);
+        }else for(let a=0;a<5;a++)cuboid(x-7,y-4+a,z+4+a*.5,14-a%2,9-2*a,1,a%2?45:75);
+      });
+    }
+  });
+  // 定日镜按极坐标分环。每面镜只归属一个地块，断带是维护通道与缺失扇区。
+  const field=new Map();
+  for(let ring=0;ring<21;ring++){
+    const r=29+ring*7+(ring>=7?5:0)+(ring>=14?5:0);
+    const count=12*round(tau*r/84);
+    for(let k=0;k<count;k++){
+      const theta=(k+(ring%2)*.42)*tau/count;
+      if(abs(sin(theta*6))<14/r)continue;
+      const x=round(r*cos(theta)*2)/2,y=round(r*sin(theta)*2)/2;
+      const key=round(x/10)*1000+round(y/10);
+      if(!field.has(key))field.set(key,[]);
+      field.get(key).push([x,y,cos(theta),sin(theta),ring]);
+    }
+  }
+  function heliostat(x,y,z,a,b,ring,buried){
+    const seed=random(x*2,y*2,91);
+    if(seed<.07+buried*.36)return;
+    const broken=seed<.16+buried*.8 || (a>0&&b>.48&&b<.75&&ring>8);
+    const top=z+(broken?1.5:3);
+    beam(x,y,z,x,y,top,14);
+    const mirror=broken?13:seed>.86?77:seed>.54?70:seed>.26?75:78;
+    const tilt=broken?-.17:.76-ring*.014;
+    for(let i=-5;i<=5;i++)for(let j=-4;j<=4;j++){
+      if(broken&&i+j>3)continue;
+      const u=round(2*x-i*b+j*a*.83),v=round(2*y+i*a+j*b*.83);
+      const h=round(top*2+j*tilt);
+      voxel(u,v,h-1,35);
+      voxel(u,v,h,i===0||j===0?35:mirror);
+    }
+  }
+  register('dunhuang',{
+    label:'敦煌 · 戈壁镜场',
+    points:[
+      ['熔盐吸热塔',560,380,'合金','塔顶吸热器早已熄灭，裸露的环形检修台悬在高处。',.68],
+      ['储热盐罐',640,380,'钢板','两台保温罐立在砾石围堰内，低处的阀组被沙掩埋。',.74],
+      ['东侧检修棚',1080,380,'钢材','检修棚里只剩起吊架，卷起的屋面断在半途。',.66],
+      ['西侧升压站',40,380,'铜线','风沙磨掉了绝缘子的釉面，出线在塔架下断开。',.59]
+    ],
+    terrain(c){
+      const x=local(c.i),y=local(c.j),r=hypot(x,y);
+      const mirror=field.has((c.i-19)*1000+c.j-19);
+      return {...dry,elevation:1.6+max(0,r-194)*(.036+.026*cos(x*.065+y*.042))+.18*c.seed,
+        lot:mirror,road:!mirror&&r<188,mirror};
+    },
+    relief(c,u,v,r){
+      if(c.depth>.12||c.mirror)return 0;
+      return min(1,max(0,(hypot(u,v)-365)/110))*(1.2*sin(.18*u+.1*v)+r*2);
+    },
+    ground(c,u,v,r){
+      const d=hypot(u,v)/2;
+      if(d<18)return r>.72?74:9;
+      if(d<189){
+        if(abs(sin(atan2(v,u)*6))*d<12||abs(d-77)<2||abs(d-131)<2||d>183)return r>.82?13:74;
+        return r>.84?68:r>.6?53:11;
+      }
+      const dune=sin(.096*u+.063*v+1.2*sin(v*.03))+cos(.019*u-.024*v)+r*.85;
+      return dune>1.36?73:dune>.14?53:dune>-.45?40:r>.8?46:52;
+    },
+    draw(c,x,y,z){
+      if(c.site<0){
+        if(c.mirror)structure(c,x,y,z,5,5,()=>{
+          for(const [u,v,a,b,ring] of field.get((c.i-19)*1000+c.j-19))
+            heliostat(u,v,z,a,b,ring,c.sand||0);
+        });
+        else if(c.seed>.9&&!c.road)rubble(c,x,y,z,3,52);
+        return;
+      }
+      structure(c,x,y,z,c.site===0?10:9,[81,10,11,16][c.site],()=>{
+        if(c.site===0){
+          band(x,y,z,9,2,13);
+          for(let h=1;h<64;h++)band(x,y,z+h,h<12?6:h<32?5:4,1,h%11===0?78:39,3);
+          for(let i=0;i<3;i++)cuboid(x-1+i,y+4,z,1,1,65,i===1?25:35);
+          for(const h of [61,64,77]){
+            band(x,y,z+h,7,1,75);
+            band(x,y,z+h+1,7,1,14,6.5);
+          }
+          band(x,y,z+65,5.5,12,28);
+          for(let i=0;i<16;i++)beam(x+6*cos(i*PI/8),y+6*sin(i*PI/8),z+65,x+6*cos(i*PI/8),y+6*sin(i*PI/8),z+76,35);
+          beam(x,y,z+77,x,y,z+84,14);
+        }else if(c.site===1){
+          for(const j of [-5,5]){
+            band(x+j,y,z,4.5,8,78);
+            band(x+j,y,z+7,4.5,1,35);
+            band(x+j,y,z+8,4,1,77);
+          }
+          cuboid(x-19,y+1,z+2,20,1,1,25);
+        }else if(c.site===2){
+          for(let a=-9;a<10;a+=3){
+            for(const b of [-5,5])cuboid(x+a,y+b,z,1,1,8,25);
+            beam(x+a,y-5,z+8,x+a,y+5,z+8,25);
+            if(a<3)cuboid(x+a,y-5,z+8,3,11,1,75);
+          }
+        }else{
+          for(const a of [-6,0,6]){
+            cuboid(x+a-2,y-2,z,4,4,5,35);
+            for(const b of [-3,3])beam(x+a,y+b,z,x+a,y+b,z+14,25);
+            beam(x+a,y-4,z+14,x+a,y+4,z+14,14);
+          }
+          for(const b of [-3,3])beam(x-6,y+b,z+13,x+6,y+b,z+12,14);
+        }
+      });
+    }
+  });
+  function ger(x,y,z,ruin){
+    band(x,y,z,4,1,13);
+    band(x,y,z+1,3.5,ruin?1:3,ruin?21:31,3);
+    if(ruin){
+      for(let i=0;i<7;i++)beam(x,y,z+2,x+3*cos(i),y+3*sin(i),z+1,21);
+      return;
+    }
+    band(x,y,z+2,3.5,.5,75,3);
+    for(let i=0;i<5;i++)band(x,y,z+4+i*.5,3.5-i*.5,.5,i===4?13:77);
+    band(x,y,z+6,1,.5,21);
+    cuboid(x+1,y,z+5,.5,.5,3,14);
+    cuboid(x-1,y+3,z+1,2,1,3,24);
+  }
+  function yard(c,x,y,z){
+    const tint=c.burnt?41:c.seed>.72?37:c.seed>.44?21:46;
+    for(let i=-5;i<5;i++){
+      if(random(x+i,y,63)>.12)cuboid(x+i,y-5,z-1,1,.5,3.5,tint);
+      if(i<0 || i>2)cuboid(x-5,y+i,z-1,.5,1,3,tint);
+    }
+    if(c.burnt||c.seed<.14){rubble(c,x,y,z,4,tint);return}
+    if(c.seed>.53){ger(x,y,z,c.seed>.84);return}
+    const roof=[25,75,72,80,44,35,69][floor(random(x,y)*7)];
+    cuboid(x-3,y-3,z,6,5,4,c.seed>.33?53:46);
+    for(const dx of [-2,1])cuboid(x+dx,y+2,z+2,1.5,.5,1.5,28);
+    for(let h=0;h<4;h++)cuboid(x-3.5,y-3.5+h,z+4+h*.5,7,7-2*h,1,roof);
+    cuboid(x+2,y,z+5,.5,.5,2.5,41);
+  }
+  register('ulaanbaatar',{
+    label:'乌兰巴托 · 坡地围院',
+    points:[
+      ['毡房旧址',440,380,'木材','风撕掉了毡顶，只剩放射状的屋架和几圈围栏。',.82],
+      ['坡顶中继塔',620,190,'线缆','天线朝向谷底，拉索从断裂的横杆垂到地面。',.63],
+      ['旧锅炉房',780,450,'钢材','烟囱下散落着铁皮，供热管道伸进封死的院门。',.69],
+      ['谷底住宅',400,600,'合金','公寓的山墙已经脱落，成排的空窗朝向北坡。',.66]
+    ],
+    terrain(c){
+      const {x,y,i,j,seed}=c;
+      const valley=y+34*sin(x*.009)+15*sin(x*.019);
+      const stream=abs(x-570-60*sin(y*.018)-.28*(y-360));
+      const elevation=1+max(0,610-valley)*.047*(.86+.14*sin(x*.017))+.25*seed;
+      const city=valley>547;
+      const road=stream<29||abs(valley-500)<13||abs(valley-557)<12||
+        (i+floor(j/9))%8===0||(j+floor(i/6))%7===0;
+      const lot=!road&&(city?seed>.68&&i%2===0:
+        valley>123+47*sin(x*.01)&&seed>.055&&stream>45);
+      return {...dry,elevation:min(34,elevation),lot,city,road,fuel:road?0:city?.23:lot||c.site===0?1:.17};
+    },
+    relief(c,u,v,r){
+      if(c.city||c.lot||c.site>=0)return 0;
+      return .065*(2*c.y-760-u-v)+r-.5;
+    },
+    ground(c,u,v,r){
+      if(c.road)return r>.88?13:74;
+      if(c.city){
+        if(c.road||abs(u%80)<4||abs(v%100)<5)return 10;
+        return sin(.045*u)+cos(.06*v)+r>.6?7:6;
+      }
+      if(c.lot||c.site>=0)return r>.68?52:11;
+      const tuft=cos(.061*u+.042*v)+sin(u*.028-v*.04)+r;
+      return tuft>1.55?58:tuft>.28?7:r>.85?11:6;
+    },
+    draw(c,x,y,z){
+      if(!c.structure){
+        if(!c.road&&!c.burnt&&c.seed>(c.city?.68:.92))tree(x,y,z,2);
+        else if(c.seed<.09)rubble(c,x,y,z,3,13);
+        return;
+      }
+      const tower=c.site===3||c.site<0&&c.city;
+      const floors=c.site===3?9:4+floor(random(y,x)*5);
+      structure(c,x,y,z,c.site>=0?8:5,tower?floors*3:c.site===1?28:c.site===2?20:7,()=>{
+        if(c.site===0){
+          ger(x,y,z,true);
+          for(let i=-4;i<=4;i++)cuboid(x+i,y-5,z-1,1,.5,i<2?3:2,21);
+        }else if(c.site===1){
+          for(const q of [-1,1]){
+            beam(x+q*3,y,z,x,y,z+28,14);
+            beam(x,y+q*3,z,x,y,z+28,14);
+            beam(x,y,z+21,x+q*9,y+6,z,35);
+          }
+          for(let h=5;h<=23;h+=4)cuboid(x-2,y-1,z+h,5,2,1,h%8===5?25:78);
+        }else if(c.site===2){
+          cuboid(x-6,y-4,z-2,11,9,8,66);
+          cuboid(x-6,y-4,z+6,11,9,1,75);
+          for(let h=0;h<20;h+=4)band(x+5,y-3,z+h,1.5,4,h%8?39:25);
+          for(const a of [0,2])cuboid(x-15,y+a,z+2,10,1,1,25);
+        }else if(tower){
+          for(let h=0;h<floors;h++){
+            const height=z+h*3;
+            cuboid(x-5,y-3,height,10,6,3,h%4===0?68:39);
+            for(let i=-4;i<=3;i+=2){
+              cuboid(x+i,y+3,height+1,1,1,1.5,28);
+              cuboid(x+i,y-3,height+1,1,1,1.5,28);
+            }
+          }
+          cuboid(x-5,y-3,z+floors*3,10,6,1,45);
+        }else yard(c,x,y,z);
+      });
+    }
+  });
+})();
+// END EAST ART
+// BEGIN EAST REGIONS
+// 仅配置试验边界及观察位置，不储存各地的逐时事件。
+const presets={
+  chongqing:{demo:'storm',river:true,inlet:[900,530],fault:[580,310,.22,120],slide:[540,270,90]},
+  seoul:{demo:'surge',river:true,inlet:[240,160],fault:[560,320,.48,95]},
+  jinguashi:{demo:'chain',inlet:[560,680],slide:[680,180,95],fault:[540,330,.1,120]},
+  hashima:{demo:'wave',inlet:[1200,620],yaw:54,pitch:39},
+  beijing:{demo:'snow',yaw:23,pitch:40},
+  dunhuang:{demo:'dust',pitch:44},
+  ulaanbaatar:{demo:'fire',ignition:[440,380,65]},
+  fuji:{demo:'eruption',vent:[700,450,68],slide:[370,460,90],pitch:43}
+};
+function eventRegion(config){
+  return {aspect:1.7,observer:[560,380],speed:23,track:[1220,530,-110,-29,180],
+    fault:[560,360,.15,110],vent:[560,380,65],ignition:[460,360,85],wind:[1,-.28],
+    slide:[530,320,92],dust:[-140,190,210],uplift:[.25,650],coastal:c=>c.distance<110,
+    shore:[560,550],ash:[-160,195],...config};
 }
-const points=tokyo?[
+function adaptEvents(list,cfg){
+  if(!cfg)return;
+  if(cfg===presets.fuji||cfg===presets.dunhuang)delete list.fire;
+  if(!cfg.inlet || cfg.river){
+    delete list.wave;delete list.shore;
+    if(cfg.river)list.surge=['河道涨水',10,'模拟上游来水，观察河道、步道与街面的淹没次序。'];
+    else delete list.surge;
+  }
+  list.dust[2]='沙尘扫过地表，在裸露地面留下沙带。';
+  list.chain[2]='强降雨后发生主震和余震，碎屑向低处堆积。';
+  if(cfg.inlet&&!cfg.river){
+    list.surge[2]='海面升高后越过低岸，退水留下泥线。';
+    list.wave[2]='先退水，随后两道浪头沿海岸推进。';
+    list.shore[2]='海岸逐步下沉，海水进入相连的低地。';
+  }
+  if(!cfg.inlet||cfg.river)list.typhoon[0]='台风过境 · 假设';
+}
+// END EAST REGIONS
+const requested=history.state?.city;
+if(location.search || location.hash || location.protocol!=='file:' && location.pathname.endsWith('/index.html')){
+  history.replaceState({city:requested},'',location.protocol==='file:'?location.pathname:location.pathname.replace(/index[.]html$/,''));
+}
+const areaId=requested==='tokyo'||catalog.has(requested)?requested:'shanghai';
+const tokyo=areaId==='tokyo',scene=catalog.get(areaId),preset=presets[areaId];
+const points=scene?scene.points:tokyo?[
   ['彩虹大桥',200,160,'钢索','悬索还挂在两座塔柱上，断裂的桥面垂向海湾。',.68],
   ['球形展望室',380,530,'合金','旧电视台的球壳嵌在连廊间，海风剥去了部分外板。',.72],
   ['青海码头',940,510,'钢材','轨道伸入盐沼，成排的货箱已经锈穿。',.76],
@@ -1177,6 +2946,10 @@ for(let sum=-8;sum<=84;sum++){
     const bed=distance<0 && site<0;
     const elevation=bed?-2:tokyo?.34+Math.min(3.7,distance*.013)+seed*.37:site===2?.45:.25+Math.max(0,distance)*.012+seed*.55;
     const cell={i,j,x,y,seed,site,road,bed,elevation,distance,bank,initial:elevation};
+    if(scene){
+      Object.assign(cell,scene.terrain(cell));
+      cell.initial=cell.elevation;
+    }
     cells.push(cell);
     byKey.set(key(i,j),cell);
   }
@@ -1211,9 +2984,11 @@ const scenarios={
   ash:['火山降灰 · 假设',9,'灰云飘过，林冠和地面保留沉降的灰层。']
 };
 let scenario='',age=0;
+adaptEvents(scenarios,preset);
 const effects=$('scenario');
 const city=$('city');
-city.value=tokyo?'tokyo':'shanghai';
+for(const [id,item] of catalog)city.add(new Option(item.label,id));
+city.value=areaId;
 city.onchange=()=>{
   history.replaceState({city:city.value},'');
   location.reload();
@@ -1226,14 +3001,27 @@ if(tokyo){
   $('level').parentElement.firstChild.textContent='海湾相对水位 ';
   for(const entry of Object.values(scenarios))entry[2]=entry[2].replace('江口','湾口').replace('江面','海面').replace('江岸','海岸');
 }
+if(scene){
+  const [name,place]=scene.label.split(/\s*·\s*/);
+  document.title='0P · '+scene.label;
+  document.querySelector('.title small').textContent=areaId.toUpperCase()+'　/　'+place;
+  document.querySelector('h1').textContent=name;
+  canvas.setAttribute('aria-label',scene.label+'，右键旋转与俯仰，左键平移，滚轮缩放');
+  $('level').parentElement.hidden=!preset.inlet;
+  $('level').parentElement.firstChild.textContent=preset.river?'河道相对水位 ':'海面相对水位 ';
+  const highWater=$('weather').lastElementChild;
+  if(!preset.inlet){highWater.remove();$('level').parentElement.style.display='none';$('weather').style.gridTemplateColumns='1fr 1fr'}
+  else if(preset.river)highWater.textContent='涨水';
+}
 for(const [key,[name]] of Object.entries(scenarios))effects.add(new Option(name,key));
+if(preset)effects.value=preset.demo;
 function distanceTo(cell,x,y){
   return Math.hypot(cell.x-x,(cell.y-y)*1.7);
 }
 function covered(c){
   return c.bed || c.depth>.12;
 }
-const region=tokyo?{aspect:1.7,observer:[560,380],inlet:[1460,222],speed:23,track:[1200,580,-112,-40,187],
+const region=preset?eventRegion(preset):tokyo?{aspect:1.7,observer:[560,380],inlet:[1460,222],speed:23,track:[1200,580,-112,-40,187],
   fault:[412,520,-.08,112],vent:[495,582,66],ignition:[430,538,76],wind:[-.8,.4],slide:[306,575,100],
   dust:[-140,190,210],uplift:[.25,807],coastal:c=>c.y>300,shore:[440,490],ash:[-150,196]}:{aspect:1.7,observer:[560,380],inlet:[1480,178],speed:25,track:[1270,274,-124,18,178],
   fault:[360,490,.24,120],vent:[530,595,77],ignition:[438,520,76],wind:[1,-.28],slide:[390,570,105],
@@ -1241,6 +3029,13 @@ const region=tokyo?{aspect:1.7,observer:[560,380],inlet:[1460,222],speed:23,trac
 const towers=tokyo?[]:[[19,-28,0],[36,-55,1],[55,-76,2]];
 for(const c of cells){
   const x=(c.i-19)*10,y=(c.j-19)*10;
+  if(scene){
+    c.structure=c.natural?'':c.site>=0?'landmark':c.lot?'block':'';
+    c.name=points[c.site]?.[0];
+    c.exposure=random(c.i,c.j,947);
+    c.fragility??=c.site>=0?1.15:.85+random(c.i,c.j,43)*1.3;
+    continue;
+  }
   const onBund=!tokyo && c.bank>0 && Math.abs(c.x-280)<190 && Math.abs(c.y-525)<22;
   const near=sites.some(p=>Math.abs(c.x-p.x)+2*Math.abs(c.y-p.y)<(tokyo?94:52));
   const tower=towers.findIndex(([a,b])=>c.i===sites[1].i+Math.round(a/10)&&c.j===sites[1].j+Math.round(b/10));
@@ -1308,17 +3103,19 @@ function startScene(){
     refresh();
     return;
   }
-  log(tokyo?'海湾平静，四处遗址可供观察。':'江面平静，四处遗址可供观察。');
+  log(scene?scene.label+' · 四处观测点已就绪。':tokyo?'海湾平静，四处遗址可供观察。':'江面平静，四处遗址可供观察。');
   refresh();
 }
 const radians=Math.PI/180;
 const maxZoom=1.5;
 let yaw,pitch,zoom,focusX,focusY,grid=false,pins=true;
 function frame(){
-  yaw=45*radians;
-  pitch=(tokyo?36:32)*radians;
+  yaw=(preset?.yaw??45)*radians;
+  pitch=(preset?.pitch??(tokyo?36:32))*radians;
   zoom=1;
-  focusX=focusY=tokyo?-75:-126;
+  focusX=focusY=preset?-45:tokyo?-75:-126;
+  if(areaId==='hashima'){focusX=0;focusY=-18}
+  if(areaId==='beijing')focusY=-65;
   draw();
 }
 function camera(){
@@ -1369,7 +3166,7 @@ function dispatch(){
     rebuild=false;
     const snapshot=cells.map(({adjacent,...cell})=>cell);
     remaining=count;
-    workers[0].postMessage({cells:snapshot,tide,bay:tokyo});
+    workers[0].postMessage({cells:snapshot,tide,areaId,bay:tokyo||areaId==='seoul'||Boolean(preset?.inlet&&!preset.river)});
     return;
   }
   if(!ready || !dirty)return;
@@ -1664,7 +3461,7 @@ function overlay(cam,ratio){
   }
   labels.forEach((button,k)=>{
     const [x,y]=project(sites[k]);
-    button.textContent=points[k][0]+(!sites[k].integrity?' · 坍塌':'');
+    button.textContent=points[k][0]+(sites[k].structure&&!sites[k].integrity?' · 坍塌':'');
     button.hidden=!pins || x<35 || x>w-35 || y<40 || y>h-45;
     button.style.left=x+'px';button.style.top=(y-7)+'px';
     button.classList.toggle('chosen',selected===k);
@@ -1681,11 +3478,11 @@ function update(){
   $('stamp').textContent='D'+String(1+Math.floor(hour/24)).padStart(2,'0')+'　'+String(hour%24).padStart(2,'0')+':00';
   $('place').value=selected;
   const buildings=cells.filter(c=>c.structure);
-  $('ruins').textContent=buildings.filter(c=>!c.integrity).length+' / '+buildings.length+' 座';
-  $('notes').textContent=c.integrity?'结构完整度 '+Number(c.integrity.toFixed(2))+'% · '+point[4]:'已坍塌 · 仅余瓦砾。';
+  $('ruins').textContent=buildings.filter(c=>!c.integrity).length+' / '+buildings.length+' 格';
+  $('notes').textContent=c.natural?point[4]:c.integrity?'结构完整度 '+Number(c.integrity.toFixed(2))+'% · '+point[4]:'已坍塌 · 仅余瓦砾。';
   $('effect').textContent=scenario?scenarios[scenario][0]+' · '+age+' h　'+describe():'';
   $('play').textContent=scenario===effects.value?'重演':'试演';
-  $('status').textContent=!c.integrity?'已坍塌':c.depth>.35?'遗址被淹':c.damaged?'遗址受损':'';
+  $('status').textContent=c.structure&&!c.integrity?'已坍塌':c.depth>.35?'遗址被淹':c.damaged?'遗址受损':'';
   $('level').textContent=(scenario==='wave'?Math.max(...cells.filter(c=>c.bed).map(c=>tide+c.runup)):tide).toFixed(2)+' m';
   $('wet').textContent=wetCount+' 格';
   $('auto').textContent=interval?'暂停推演':'连续推演';
