@@ -92,7 +92,7 @@ function random(i,j,k=0){
   n=Math.imul(n^(n>>>15),2246822519);
   return ((n^(n>>>13))>>>0)/4294967296;
 }
-let cells,sites,tide,bay=false;
+let cells,sites,tide,bay=false,hideModels=false;
 // 一个环境格细分成 20×20 根体素柱。地基连续，地面以上允许空洞与悬挑。
 const size=1920,center=size/2,area=size*size;
 let ground,tint;
@@ -106,11 +106,22 @@ function blockId(x,y,z){
   return (((y>>3)*blocksPerRow+(x>>3))<<4)+(z>>4);
 }
 const index=(x,y)=>(x+center)+(y+center)*size;
-const palette=['000000','48736e','527e79','638882','84bbb0','aacbbb',
+const palette=['000000','76745b','877f60','638882','84bbb0','aacbbb',
   '777151','8b885c','69654e','797972','575c53','a79871','bdb496','716957',
   '3e4b47','536044','567843','849848','a09f57','37573c','1f473b','5c462d',
   '965635','bb7940','cf994e','8e4830','a45132','d47a3b','334c50','4b6561',
   '82918a','d6c6a0','d9a353','b45541','704036','485956','b8b282','af936e','dae6e6','aea9a3','c49d65','3a3331','fc6a23','ffcc58','693c2d','555153','957252','d3eee6','733d32','688376','98a59a','45605e','967c59','b99c71','2b4941','446750','577959','809357','afac6d','6c877c','98aaa0'];
+// 两城材质共用编号，分区线程只需接收压好的柱。128 起为阴影位。
+const material=hex=>palette.push(hex)-1;
+const riverGlint=material('ada276'),sea=material('345976'),swell=material('416784'),seaGlint=material('7399ae');
+const path=material('c4ae87'),brick=material('9d684c'),mud=material('77604b'),ashlar=material('b19b80');
+const glass=material('548589'),silver=material('89aca9'),core=material('31494b'),patina=material('53746a');
+const sand=material('d4bd91'),wetSand=material('a69578'),slate=material('596b78'),asphalt=material('414e5a');
+const enamel=material('c8d4dc'),alloy=material('8a9daa'),windowBand=material('334864'),oxide=material('b75936');
+// 两档基色各有两档叶尖高光，按 canopy 中的偏移连续排列。
+const pine=material('203e40'),needle=material('325850');
+material('52776a');material('779781');
+const lawn=material('536c5c'),grass=material('768961'),stripe=material('c89c52');
 const colors=palette.map(hex=>parseInt(hex,16));
 let fracture=null;
 function voxel(x,y,z,color){
@@ -147,8 +158,8 @@ function beam(x,y,z,a,b,h,color){
 }
 function canopy(x,y,z,r,autumn=false){
   const seed=random(x,y,81),rx=2*r,ry=Math.round(rx*(.7+.44*seed));
-  const rz=Math.max(2,Math.round(rx*(.54+random(x,y,26)*.55)));
-  const tone=autumn?22:seed<.45?54:seed<.78?55:56;
+  const rz=Math.max(2,Math.round(rx*(bay?.33+seed*.17:.54+random(x,y,26)*.55)));
+  const tone=bay?(seed<.6?pine:needle):autumn?22:seed<.45?54:seed<.78?55:56;
   for(let a=-rx;a<=rx;a++)for(let b=-ry;b<=ry;b++){
     const d=(a/rx)**2+(b/ry)**2;
     const edge=1-d+random(x*2+a,y*2+b,12)*.3;
@@ -161,6 +172,15 @@ function canopy(x,y,z,r,autumn=false){
   }
 }
 function tree(x,y,z,r){
+  if(bay){
+    // 背风一侧伸出两层偏冠，树干之间能透出岸线。
+    const h=r+1+Math.floor(random(x,y,91)*r);
+    beam(x,y,z,x-2,y+1,z+h,21);
+    beam(x-1,y,z+h-2,x+2,y-2,z+h-1,21);
+    canopy(x+2,y-2,z+h-1,Math.max(2,r-1));
+    canopy(x-3,y+1,z+h+1,r);
+    return;
+  }
   const h=r+2+Math.floor(random(x,y,91)*r*2),lean=random(y,x,19)>.5?1:-1;
   const autumn=random(x,y,84)>.972;
   cuboid(x,y,z,1,1,h,21);
@@ -171,31 +191,95 @@ function tree(x,y,z,r){
   }
   canopy(x+lean,y,z+h+2,r,autumn);
 }
-function ruin(x,y,z,floors,span,seed){
-  const width=span*4;
-  const stone=seed>.48?12:30;
-  for(let i=0;i<=width;i++)for(let j=0;j<=width;j++){
-    const u=x+i,v=y+j;
-    const r=random(u,v);
-    const edge=i===0 || j===0 || i===width || j===width;
-    const pillar=i%4===0 && j%4===0;
-    const max=Math.floor(floors*5*(.36+.65*i/width+.23*Math.sin(j*.6+seed*9)))+Math.floor(r*4);
-    for(let h=1;h<=max;h++){
-      const noise=random(u,v,h);
-      if(pillar){
-        if(h+3>max)cuboid(u,v,z+h,.5,.5,1,25);
-        else put(u,v,z+h,13);
+// 普通楼只占原锚点。在同一个结构裁切内生成楼板、屋顶设备和攀藤。
+function riverside(x,y,z,floors,east,seed){
+  const cut=seed<.5?1:-1;
+  const stone=seed<.35?ashlar:seed<.7?12:53;
+  const facade=seed<.35?patina:seed<.75?glass:30;
+  for(let f=0;f<floors;f++){
+    const high=east && f>=2;
+    const radius=high?(seed>.78 || f>5 && seed<.35?2:3):4,ox=high?cut:0;
+    const base=z+5*f,last=f===floors-1;
+    for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++){
+      const u=x+i+ox,v=y+j;
+      const edge=Math.abs(i)===radius || Math.abs(j)===radius;
+      const rib=(i+radius)%3===0 && (j+radius)%3===0;
+      const r=random(u,v),breakage=cut*i+j+f-floors+Math.floor(seed*3);
+      if(breakage>radius+1 || last && r<.08)continue;
+      const scar=breakage>1 || r<.12 && f>0;
+      const cap=last || east && f===1;
+      cuboid(u,v,base+.5,1,1,.5,13);
+      if(high && Math.abs(i)<=1 && Math.abs(j)<=1){
+        cuboid(u,v,base+1,1,1,last?5+Math.floor(r*3):4.5,core);
+      }else if(edge && !scar){
+        if(east){
+          const mullion=(Math.abs(i)===radius?j:i)%3===0;
+          cuboid(u,v,base+1,1,1,4,mullion?silver:r>.18?facade:core);
+        }else{
+          const pier=(Math.abs(i)===radius?j:i)%2===0 || f===0 && seed>.42;
+          cuboid(u,v,base+1,1,1,pier?4:1,stone);
+          if(!pier)cuboid(u,v,base+2,1,1,3,14);
+        }
+      }else if(rib || edge && r>.78){
+        cuboid(u,v,base+1,1,1,4,scar?25:13);
       }
-      else if(h%5===1 && h<max-1 && noise>.08)cuboid(u,v,z+h,1,1,.5,noise>.25?stone:13);
-      else if(edge && noise>.25 && (h%5===2 || i%4+j%4===2))put(u,v,z+h,stone);
+      if(scar && r<.5)continue;
+      cuboid(u,v,base+5,1,1,.5,edge?(east?silver:path):cap?(r>.68?15:13):35);
+      if(cap && edge && r>.79){
+        cuboid(u,v,base+5.5,1,1,1,16);
+        beam(u,v,base+6,u+Math.sign(i),v+Math.sign(j),base+5-Math.floor(r*5),19);
+      }
     }
-    if(r>.75 && edge){
-      const top=Math.max(1,Math.floor((max-2)/5)*5+1);
-      cuboid(u,v,z+top,1,1,2,16);
-      for(let k=1;k<Math.min(top,r*11);k++)put(u+(i===width?1:0),v+(j===width?1:0),z+top-k,k>5?19:17);
-    }
-    if(r<.05)canopy(u,v,z+Math.floor(max/5)*5+1,2);
   }
+  if(seed<.35)canopy(x-2*cut,y-2,z+floors*5+1,2);
+}
+// 台场板楼保留成排檐板，整跨掉板后露出楼梯间和锈柱。
+function bayBlock(x,y,z,floors,seed){
+  const flip=seed<.5?-1:1;
+  const trim=seed<.24?alloy:seed>.75?60:enamel;
+  const roofMat=seed<.25?slate:seed<.45?59:seed<.72?alloy:30;
+  const wing=seed>.6?1:0;
+  for(let f=0;f<floors;f++){
+    const base=z+4*f,last=f===floors-1;
+    const end=4-(last?Math.floor(seed*4):0)-(f>3 && seed<.3?2:0);
+    for(let i=-5;i<=end;i++){
+      const u=x+(flip===1?i:-1-i);
+      const gap=(i>0 && f>=floors-2 && random(u,y,25)>.55) || (last && i>-3 && seed>.82);
+      if(gap)continue;
+      const bare=i>1 && f>=floors-3 || random(u,y,f)<.1;
+      cuboid(u,y-3-wing,base+.5,1,6+wing,.5,slate);
+      if(i===-4 || i===-3){
+        cuboid(u,y-2,base+1,1,4,4,slate);
+      }else if(!bare){
+        cuboid(u,y-2-wing,base+1,1,4+wing,3,i%4?(seed>.4?windowBand:slate):alloy);
+      }else if(i%2===0){
+        for(const j of [-2,1])cuboid(u,y+j,base+1,1,1,3,oxide);
+      }
+      cuboid(u,y-3-wing,base+4,1,6+wing,.5,bare?slate:last?roofMat:trim);
+      if(last && i===-4 && seed<.55)cuboid(u,y-2,base+4.5,2,3,2,seed>.3?alloy:slate);
+      if(last && i===-3 && seed>.65)canopy(u,y+1,base+5,2);
+    }
+    if(f===0){
+      for(const i of [-4,3])cuboid(x+i,y+3,z,1,1,4,slate);
+      cuboid(x-5,y+3,z+4,9,2,1,alloy);
+      cuboid(x-5,y+4,z+5,6,1,.5,trim);
+    }
+  }
+}
+function warehouse(x,y,z,seed){
+  for(let i=-5;i<5;i++){
+    const u=x+i,h=5+Math.floor(seed*3);
+    const open=i>0 && random(u,y,5)>.24;
+    for(const j of [-3,3]){
+      if(i%3===0 || i===-5)cuboid(u,y+j,z,1,1,h,oxide);
+      else if(!open && j<0)cuboid(u,y+j,z,1,1,h,slate);
+    }
+    if(open && i%3)continue;
+    const sheet=open?oxide:seed>.62?alloy:enamel;
+    cuboid(u,y-3,z+h,1,7,.5,sheet);
+    if(!open)cuboid(u,y-1,z+h+.5,1,3,1,seed>.8?oxide:alloy);
+  }
+  cuboid(x-4,y+2,z+1,4,2,2,seed>.6?oxide:windowBand);
 }
 // 陆家嘴的退台、梯形洞口和扭转玻璃外皮。破口露出内筒与楼板。
 function skyline(x,y,z,type,broken){
@@ -439,23 +523,65 @@ function structure(c,x,y,z,r,h,model){
     }
   }
 }
+const onBeach=c=>bay && c.y>410 && c.x>70 && c.x<700;
+const inPort=c=>bay && ((c.y>410 && c.x>800) || (c.y>230 && c.x>966));
+// 只在现有陆格内铺装。沿岸距离插值用于收窄步道和沙滩，不移动水陆边界。
+function waterfront(c,shore,along,u,v,r,beach,port){
+  if(!bay){
+    if(shore<2)return r<.55?mud:13;
+    if(shore<9 || shore>16 && shore<21)return r>.82?ashlar:path;
+    if(shore<16)return c.bank<0?brick:13;
+    if(c.bank>0 && shore<35)return r>.8?9:10;
+    if(c.road)return r>.8?13:10;
+    return r>.77?16:15;
+  }
+  if(beach && shore<12+21*Math.sin((along-70)*.005)){
+    return shore<4+r*3?wetSand:r>.88?11:sand;
+  }
+  if(shore<5)return r>.8?alloy:slate;
+  if(shore<10)return r>.76?enamel:alloy;
+  if(port){
+    const lane=(u-v+2048)%48;
+    if(lane<3 && r>.24 && (u+v+2048)%84<67)return stripe;
+    if(lane>40 && (u+v+2048)%28<4)return alloy;
+    return r>.91?slate:asphalt;
+  }
+  if(c.road)return r>.88?slate:asphalt;
+  if(shore<15)return alloy;
+  return r>.85?grass:lawn;
+}
 function build(){
   ground??=new Uint8Array(area);tint??=new Uint8Array(area);tops??=new Uint8Array(area);
   used=0;blocks.fill(null);
   tops.fill(0);ground.fill(0);tint.fill(0);
+  const coast=new Map(cells.map(c=>[c.i*1000+c.j,c.distance]));
   for(const c of cells){
     const x=(c.i-19)*10,y=(c.j-19)*10;
     const submerged=c.bed || c.depth>.12;
     const z=6+Math.round((submerged?(c.elevation+c.depth):c.elevation)*3.2);
+    const key=c.i*1000+c.j;
+    const slope=step=>((coast.get(key+step)??c.distance)-(coast.get(key-step)??c.distance))/40;
+    const di=slope(1000),dj=slope(1);
+    const beach=onBeach(c),port=inPort(c);
     for(let a=-10;a<10;a++)for(let b=-10;b<10;b++){
       const u=x*2+a,v=y*2+b,n=index(u,v),r=random(u,v);
-      let color=c.road?10:c.silt?6:c.distance<13?11:15;
-      if(submerged)color=r>.999?5:c.bed?1+(Math.sin((u+v)*.38+1.7*Math.sin((v-u)*.025)+Math.sin(v*.16))+r>1.31?1:0):3;
-      else if(r>.75)color=c.road?9:16;
+      let color;
+      if(submerged){
+        if(!c.bed)color=3;
+        else if(bay){
+          const chop=Math.sin((u+v)*.52+Math.sin((u-v)*.13)*2)+r;
+          color=chop>1.97?seaGlint:chop>1.12?swell:sea;
+        }else{
+          const ripple=Math.sin((u+v)*.34+2*Math.sin((u-v)*.031)+Math.sin(v*.08))+r+
+            .45*Math.sin(u*.12+v*.16);
+          color=ripple>2.25?riverGlint:ripple>1.43?2:1;
+        }
+        if(r>.999)color=5;
+      }else color=c.silt?6:waterfront(c,c.distance+a*di+b*dj,c.x+a-b,u,v,r,beach,port);
       if(c.bed && c.runup<-.45 && c.distance>c.runup*26)color=r>.7?7:6;
       if(submerged && c.wave>.2){
         const lip=c.wave+.09*Math.sin((u+v)*.21);
-        color=lip>.78 && r<.18?47:lip>.62?4:2;
+        color=lip>.78 && r<.18?47:lip>.62?4:bay?swell:2;
       }
       if(submerged && c.wind>.35 && r<c.wind*.14)color=4;
       if(!submerged){
@@ -476,7 +602,7 @@ function build(){
   }
   for(const c of cells){
     if(c.bed){
-      if(c.distance>-14){
+      if(c.distance>-14 && !bay && c.seed>.68){
         const u=(c.i-19)*10,v=(c.j-19)*10;
         for(let k=0;k<24;k++){
           const a=u+Math.floor(random(k,u)*10)-5,b=v+Math.floor(random(k,v)*10)-5;
@@ -492,7 +618,7 @@ function build(){
     }
     if(c.site>=0 || c.structure==="tower")continue;
     // 低岸的混凝土护壁、残桩和石块随潮位被覆盖。
-    if(c.distance<13 && c.bank>0 && c.x<680 && c.seed>.14){
+    if(!bay && c.distance<13 && c.bank>0 && c.x<680 && c.seed>.14){
       const u=(c.i-19)*10,v=(c.j-19)*10;
       for(let a=-5;a<5;a++){
         const h=random(u+a,v)>.22?5:3;
@@ -504,41 +630,55 @@ function build(){
     const {seed}=c,x=(c.i-19)*10,y=(c.j-19)*10;
     if(sites.some(p=>Math.abs(c.x-p.x)+2*Math.abs(c.y-p.y)<(bay?94:52)))continue;
     const base=3+Math.round(c.elevation*3.2)/2;
-    const woodland=.37+.28*Math.sin(x*.037)*Math.cos(y*.034)+.09*Math.sin((x+y)*.1);
+    const port=inPort(c),beach=onBeach(c);
+    const low=beach?34:bay?14:c.bank>0?33:22;
+    const belt=c.distance>=low && c.distance<low+24;
+    const woodland=port || c.distance<low?1:belt?.14:(bay?.65:.46)+.24*Math.sin(x*.037)*Math.cos(y*.034);
     if(!bay && c.bank>0 && Math.abs(c.x-280)<190 && Math.abs(c.y-525)<22)continue;
     if(!c.structure && c.damaged && !c.road && seed>woodland && !c.burnt && !c.fire && c.depth<.6){
       const a=x+(seed>.65?6:-5),b=y+Math.round(seed*6);
       beam(x,y,base+3,a,b,base+1,21);
       beam(a,b,base+1,a-2,b+2,base+3,13);
     }
-    if(seed>woodland && !c.road && !c.damaged && (!c.structure || seed>.955)){
+    if(seed>woodland && !c.road && !c.damaged && !c.structure && !c.burnt && !c.fire){
       tree(x,y,base,3+Math.floor(random(y,x)*3));
-      if(seed>.81)tree(x-4,y+3,base,3);
+      if(seed>.81 || belt)tree(x-4,y+3,base,3);
     }
     if(c.structure==="block"){
-      const tall=c.bank<0 && c.distance>56 && random(x,y)>.72;
-      const floors=bay && c.y<170?4+Math.floor(random(x,y)*6):tall?6:2+Math.floor(seed*17)%3;
-      structure(c,x,y,base,6,floors*5,()=>ruin(x-4,y-4,base,floors,2,random(x,y)));
-    }else if(seed>.32 && c.depth<.8){
+      const pick=random(x,y);
+      if(port){
+        structure(c,x,y,base,6,8,()=>warehouse(x,y,base,pick));
+      }else if(bay){
+        const floors=c.y<170?4+Math.floor(pick*5):2+Math.floor(pick*3);
+        structure(c,x,y,base,6,floors*4,()=>bayBlock(x,y,base,floors,pick));
+      }else{
+        const east=c.bank<0;
+        const tall=east && c.distance>48 && pick>.42;
+        const floors=tall?6+Math.floor(random(y,x,9)*4):east?2+Number(pick>.55):3+Number(pick>.76);
+        structure(c,x,y,base,6,floors*5,()=>riverside(x,y,base,floors,east,pick));
+      }
+    }else if(seed>.32 && c.depth<.8 && c.distance>=low && !c.road && !port){
       for(let k=0;k<10;k++){
         const a=x+Math.floor(random(x,k)*9)-4,b=y+Math.floor(random(y,k+37)*9)-4;
         cuboid(a,b,base+1,2,1,1+k%3,k%3===0?13:15);
       }
     }
   }
-  if(!bay)ship();
-  if(!bay)for(const [dx,dy,type] of [[19,-28,0],[36,-55,1],[55,-76,2]]){
-    const p=sites[1],i=p.i+Math.round(dx/10),j=p.j+Math.round(dy/10);
-    const c=cells.find(q=>q.i===i && q.j===j);
-    const x=(p.i-19)*10+dx,y=(p.j-19)*10+dy,z=3+Math.round(c.elevation*3.2)/2;
-    structure(c,x,y,z,13,[56,69,78][type],()=>skyline(x,y,z,type,false));
+  if(!hideModels){
+    if(!bay)ship();
+    if(!bay)for(const [dx,dy,type] of [[19,-28,0],[36,-55,1],[55,-76,2]]){
+      const p=sites[1],i=p.i+Math.round(dx/10),j=p.j+Math.round(dy/10);
+      const c=cells.find(q=>q.i===i && q.j===j);
+      const x=(p.i-19)*10+dx,y=(p.j-19)*10+dy,z=3+Math.round(c.elevation*3.2)/2;
+      structure(c,x,y,z,13,[56,69,78][type],()=>skyline(x,y,z,type,false));
+    }
+    sites.forEach((c,k)=>{
+      const x=(c.i-19)*10,y=(c.j-19)*10,z=3+Math.round(c.elevation*3.2)/2;
+      if(bay)structure(c,x,y,z,[14,23,16,12][k],[66,45,26,11][k],()=>[rainbow,mediaHall,wharf,battery][k](x,y,z));
+      else structure(c,x,y,z,[20,13,12,20][k],[45,86,26,14][k],()=>[clock,pearl,crane,bridge][k](x,y,z));
+      for(let i=0;i<c.stock;i++)cuboid(x+i*3-4,y+7,Math.max(c.z,z)+1,2,2,3,23);
+    });
   }
-  sites.forEach((c,k)=>{
-    const x=(c.i-19)*10,y=(c.j-19)*10,z=3+Math.round(c.elevation*3.2)/2;
-    if(bay)structure(c,x,y,z,[14,23,16,12][k],[66,45,26,11][k],()=>[rainbow,mediaHall,wharf,battery][k](x,y,z));
-    else structure(c,x,y,z,[20,13,12,20][k],[45,86,26,14][k],()=>[clock,pearl,crane,bridge][k](x,y,z));
-    for(let i=0;i<c.stock;i++)cuboid(x+i*3-4,y+7,Math.max(c.z,z)+1,2,2,3,23);
-  });
   // 积雪和灰层覆盖体素柱最上方的树冠与楼板。
   for(const cell of cells){
     const cover=cell.hot||cell.rock?0:cell.snow || cell.ash;
@@ -615,7 +755,8 @@ function table(light){
   const map=new Uint32Array(1280);
   for(let i=0;i<map.length;i++){
     const id=i&127,shadow=i&128;
-    const factor=light===0 || id<6 ? (shadow?(id<6?35:30):id<6?41:45) : light-(shadow?9:0);
+    const water=id<6 || id>=riverGlint && id<=seaGlint;
+    const factor=light===0 || water ? (shadow?(water?35:30):water?41:45) : light-(shadow?9:0);
     map[i]=packed(colors[id],(factor+(i>>8)-2)/40);
   }
   return map;
@@ -685,7 +826,7 @@ onmessage=({data})=>{
   }else if(data.port){
     peers.push(data.port);
   }else if(data.cells){
-    bay=data.bay;prepare(data.cells,data.tide);
+    hideModels=data.hideModels;bay=data.bay;prepare(data.cells,data.tide);
     for(const peer of peers)peer.postMessage({columns,ranges});
     postMessage({ready:true});
   }else if(data.columns){
@@ -705,13 +846,19 @@ const canvas=$('map'), ctx=canvas.getContext('2d');
 function siteEvents(cells, cfg, random){
   const distance=(c,[x,y])=>Math.hypot(c.x-x,(c.y-y)*cfg.aspect);
   const wet=c=>c.bed || c.depth>.12;
+  // 静态水体拓扑由地形给出。只让与外海入口相连的常水格驱动潮位。
+  const water=cells.filter(c=>c.bed);
+  const sea=new Set();
+  if(cfg.inlet && water.length){
+    sea.add(water.reduce((a,b)=>distance(a,cfg.inlet)<distance(b,cfg.inlet)?a:b));
+    for(const c of sea)for(const n of c.adjacent)if(n.bed)sea.add(n);
+  }
   const arrival=new Map();
   function route(){
     // 只从指定水口出发。先沿水路，再按坡度向两岸爬升，隔绝水体不产生浪头。
     arrival.clear();
-    const water=cells.filter(c=>c.bed);
-    if(!water.length)return;
-    const inlet=water.reduce((a,b)=>distance(a,cfg.inlet)<distance(b,cfg.inlet)?a:b);
+    if(!sea.size)return;
+    const inlet=sea.values().next().value;
     const queue=[inlet];arrival.set(inlet,0);
     for(const c of queue)for(const n of c.adjacent){
       if(!n.bed || arrival.has(n))continue;
@@ -753,9 +900,18 @@ function siteEvents(cells, cfg, random){
       if(random(c.i,c.j,time)<c.shaking)c.damaged=true;
     }
   }
+  // 按地区观察点与风眼中心的相对位置判定，允许路径完全掠过。
+  function stormPhase(t){
+    if(t>10)return '风势消退';
+    if(!cfg.track || !cfg.observer)return '风雨影响';
+    const [x,y,vx,vy,r]=cfg.track,[ox,oy]=cfg.observer;
+    const dx=x+t*vx-ox,dy=(y+t*vy-oy)*cfg.aspect;
+    if(Math.hypot(dx,dy)<=r*.52)return '风眼过境';
+    return dx*vx+dy*vy*cfg.aspect<0?'风暴接近':'风暴远离';
+  }
   function force(kind,t,time){
     let shock=0,surge=0;
-    if(kind==='wave' && (t===1 || !arrival.size))route();
+    if(kind==='wave' && sea.size && (t===1 || !arrival.size))route();
     if(kind==='quake'||kind==='chain'){
       const lag=t-(kind==='chain'?3:1);
       shock=lag===0?1:lag===2?.55:lag===4?.29:0;
@@ -871,7 +1027,7 @@ function siteEvents(cells, cfg, random){
       if(shock)log(shock===1?'主震沿断层扩展，地表开裂。':'余震再次扰动破损遗迹。');
       if(scenario==='typhoon' && t<=10){
         weather=2;
-        if(t===6)log('风眼过境，随后风向逆转。');
+        if(stormPhase(t)==='风眼过境' && (t===1 || stormPhase(t-1)!=='风眼过境'))log('风眼经过观察点。');
       }
       if(scenario==='surge' && t<=5){weather=2;surge=2.65}
 
@@ -905,11 +1061,11 @@ function siteEvents(cells, cfg, random){
     }
     const target=forcing()+.18*Math.sin(hour*Math.PI/6);
     if(cells.some(c=>c.moving>0))transport();
-    tide+=(target-tide)*.45;
+    tide=sea.size?tide+(target-tide)*.45:0;
     const queue=[];
     for(const c of cells){
       c.connected=c.bed;
-      if(c.bed) queue.push(c);
+      if(c.bed && sea.has(c)) queue.push(c);
       c.delta=0;
       c.pool=Math.max(0,c.pool+(scenario==='dry'?-.21:scenario==='storm' && weather===2?.22:[-.08,.075,.08][weather]));
     }
@@ -935,7 +1091,7 @@ function siteEvents(cells, cfg, random){
       const level=c.elevation+c.pool;
       const rate=1/Math.max(4,c.adjacent.length);
       for(const n of c.adjacent){
-        const other=n.connected?tide+n.runup:n.elevation+n.pool;
+        const other=n.connected?(n.bed&&!sea.has(n)?0:tide+n.runup):n.elevation+n.pool;
         if(other>=level)continue;
         const out=rate*Math.min(c.pool,level-other);
         c.delta-=out;
@@ -946,7 +1102,8 @@ function siteEvents(cells, cfg, random){
     for(const c of cells){
       c.pool=c.connected?0:Math.max(0,c.pool+c.delta);
       const before=c.depth;
-      c.depth=c.connected?Math.max(0,tide+c.runup-c.elevation):c.pool;
+      const surface=c.bed&&!sea.has(c)?0:tide+c.runup;
+      c.depth=c.connected?Math.max(0,surface-c.elevation):c.pool;
       if(c.bed) continue;
       if(c.depth>.12) wetCount++;
       if(c.name && (before>.35)!==(c.depth>.35))
@@ -978,7 +1135,7 @@ function siteEvents(cells, cfg, random){
     }
     return {scenario,hour,weather,age,tide,shock,wetCount,collapsed};
   }
-  return {force,spread,reset,step,monthlyWear};
+  return {force,spread,reset,step,monthlyWear,stormPhase};
 }
 // END SITE EVENTS
 const W=1120;
@@ -1036,7 +1193,7 @@ function log(message){
 }
 // 地区本地试演。按小时展示压缩后的事件过程，不推算真实发生概率。
 const scenarios={
-  typhoon:['台风过境',12,'风眼横穿两岸，登陆后风势减弱，低地仍有积水。'],
+  typhoon:['台风过境',12,'风雨带随路径移动，低地在风势减弱后仍有积水。'],
   fire:['山火',14,'火线顺风蔓延，水面阻断传播，火熄后留下焦土。'],
   eruption:['岩浆喷发 · 假设',32,'熔岩流向低处，遇水提前冷却，灰带沿风向扩散。'],
   quake:['地震与余震',8,'主震撕开地表，随后两次余震逐渐减弱，碎屑沿坡堆积。'],
@@ -1057,6 +1214,12 @@ const scenarios={
 };
 let scenario='',age=0;
 const effects=$('scenario');
+const blind=new URLSearchParams(location.search).has('blind');
+if(blind){
+  const style=document.createElement('style');
+  style.textContent='header,aside,footer,.title,.pin{display:none!important}main{display:block;height:100dvh}#view{height:100%}';
+  document.head.append(style);
+}
 const city=$('city');
 city.value=tokyo?'tokyo':'shanghai';
 city.onchange=()=>{
@@ -1079,9 +1242,9 @@ function distanceTo(cell,x,y){
 function covered(c){
   return c.bed || c.depth>.12;
 }
-const region=tokyo?{aspect:1.7,inlet:[1460,222],speed:23,track:[1200,580,-112,-40,187],
+const region=tokyo?{aspect:1.7,observer:[560,380],inlet:[1460,222],speed:23,track:[1200,580,-112,-40,187],
   fault:[412,520,-.08,112],vent:[495,582,66],ignition:[430,538,76],wind:[-.8,.4],slide:[306,575,100],
-  dust:[-140,190,210],uplift:[.25,807],coastal:c=>c.y>300,shore:[440,490],ash:[-150,196]}:{aspect:1.7,inlet:[1480,178],speed:25,track:[1270,274,-124,18,178],
+  dust:[-140,190,210],uplift:[.25,807],coastal:c=>c.y>300,shore:[440,490],ash:[-150,196]}:{aspect:1.7,observer:[560,380],inlet:[1480,178],speed:25,track:[1270,274,-124,18,178],
   fault:[360,490,.24,120],vent:[530,595,77],ignition:[438,520,76],wind:[1,-.28],slide:[390,570,105],
   dust:[0,170,250],uplift:[.6,745],coastal:c=>c.bank>0,shore:[540,580],ash:[0,210]};
 const towers=tokyo?[]:[[19,-28,0],[36,-55,1],[55,-76,2]];
@@ -1103,7 +1266,7 @@ function describe(){
   if(!scenario)return '';
   const count=key=>cells.filter(c=>c[key]>0).length;
   switch(scenario){
-    case 'typhoon':return (age>10?'风势消退':age===6?'风眼过境':age<6?'前部风墙':'后部风墙')+' · 风损 '+count('damaged')+' 格';
+    case 'typhoon':return hazards.stormPhase(age)+' · 风损 '+count('damaged')+' 格';
     case 'wave':return (age===1?'退水':age<=4?'首波':age<=5?'回落':age<=8?'次波':'退潮')+' · 越岸 '+wetCount+' 格';
     case 'fire':return '燃烧 '+count('fire')+' 格 · 焦土 '+count('burnt')+' 格';
     case 'eruption':return '熔岩 '+count('hot')+' 格 · 凝岩 '+count('rock')+' 格';
@@ -1180,9 +1343,9 @@ const maxZoom=1.5;
 let yaw,pitch,zoom,focusX,focusY,grid=false,pins=true;
 function frame(){
   yaw=45*radians;
-  pitch=(tokyo?36:32)*radians;
+  pitch=(blind||tokyo?36:32)*radians;
   zoom=1;
-  focusX=focusY=tokyo?-75:-126;
+  focusX=focusY=blind?-65:tokyo?-75:-126;
   draw();
 }
 function camera(){
@@ -1233,7 +1396,7 @@ function dispatch(){
     rebuild=false;
     const snapshot=cells.map(({adjacent,...cell})=>cell);
     remaining=count;
-    workers[0].postMessage({cells:snapshot,tide,bay:tokyo});
+    workers[0].postMessage({cells:snapshot,tide,bay:tokyo,hideModels:blind});
     return;
   }
   if(!ready || !dirty)return;
@@ -1365,6 +1528,7 @@ function atmosphere(cam,project,ratio){
   cancelAnimationFrame(animation);
   const {w,h,scale:s,c,s:sn,rise}=cam;
   const kind=scenario,key=[kind,age,hour].join('/');
+  const eye=kind==='typhoon' && hazards.stormPhase(age)==='风眼过境';
   const wind=kind==='typhoon' && age<=10,sea=kind==='wave' && age<=9;
   const volcano=kind==='eruption' && age<25,fire=kind==='fire' && age<=14;
   const moving=wind||sea||volcano||fire||shock;
@@ -1428,7 +1592,7 @@ function atmosphere(cam,project,ratio){
       for(const {a,x,y,u,v} of items){
         if(random(a.i,a.j,64)>.07)continue;
         const phase=t*.95+a.seed*6.28;
-        const k=Math.max(0,a.wind-.16)*(age===6?.28:1);
+        const k=Math.max(0,a.wind-.16)*(eye?.28:1);
         const radius=115*s*(1.15+.24*Math.cos(phase));
         puff(x+u*45*Math.sin(phase),y+v*28*Math.sin(phase),radius,
           a.seed<.5?'#354b52':'#758889',k*.72);
@@ -1655,6 +1819,6 @@ canvas.onlostpointercapture=e=>{
 window.onresize=draw;
 frame();
 reset();
-if(canvas.clientWidth<600)choose(selected);
+if(!blind && canvas.clientWidth<600)choose(selected);
 </script>
 </body></html>
