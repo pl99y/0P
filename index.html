@@ -889,13 +889,25 @@ function frame(){
   yaw=45*radians;
   pitch=32*radians;
   zoom=1;
-  focusX=-100;focusY=-100;
+  focusX=-126;focusY=-126;
   draw();
 }
 function camera(){
   const w=canvas.clientWidth,h=canvas.clientHeight;
   const s=Math.sin(yaw),c=Math.cos(yaw),rise=Math.sin(pitch),lift=Math.cos(pitch);
-  const scale=Math.min(h/(525*rise+212*lift),Math.max(w/870,h/(1080*rise)))*zoom;
+  // 有效地面在 x+y 和 x-y 两轴上各延伸 920。用视口对角线
+  // 确定整圈旋转共用的最小倍率，再按实际四角投影限制平移。
+  const safe=898, near=16*lift/rise;
+  const scale=Math.max(w/870,h/(1080*rise),Math.hypot(w,h/rise)/Math.SQRT2/(safe-70))*zoom;
+  const half=w/(2*scale),depth=h/(2*scale*rise)+near/2;
+  const bound=(a,b,value)=>{
+    const room=Math.max(0,safe-Math.abs(a)*half-Math.abs(b)*depth);
+    const offset=b*near/2;
+    return clamp(value+offset,-room,room)-offset;
+  };
+  const sum=bound(c-s,s+c,focusX+focusY);
+  const diff=bound(c+s,s-c,focusX-focusY);
+  focusX=(sum+diff)/2;focusY=(sum-diff)/2;
   return {w,h,s,c,rise,lift,scale,focusX,focusY};
 }
 // 相机只保留最近一次输入，所有分区画完后再整帧提交。
@@ -1120,7 +1132,7 @@ function choose(k){
   selected=k;
   focusX=(sites[k].i-19)*20;
   focusY=(sites[k].j-19)*20;
-  update();
+  draw();update();
 }
 function update(){
   const c=sites[selected],point=points[selected],{chance,cost}=quote();
@@ -1179,9 +1191,8 @@ function pan(dx,dy){
   const {s,c,scale,rise}=camera();
   const x=focusX-(dx*c+dy*s/rise)/scale;
   const y=focusY-(-dx*s+dy*c/rise)/scale;
-  const limit=clamp(910-420/zoom,450,810);
-  const sum=clamp(x+y,-limit,limit),diff=clamp(x-y,-limit,limit);
-  focusX=(sum+diff)/2;focusY=(sum-diff)/2;
+  focusX=x;focusY=y;
+  camera();
 }
 function magnify(factor,x=0,y=0){
   const old=zoom;
