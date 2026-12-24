@@ -12,7 +12,7 @@ small,.en{font:12px monospace;letter-spacing:1px;color:#98b7af}
 header strong{border-left:1px solid #47605c;padding-left:16px;font-weight:500;letter-spacing:2px}
 main{display:grid;grid-template-columns:minmax(0,1fr) 314px;height:calc(100dvh - 64px)}
 #view{position:relative;overflow:hidden;background:#395e59;isolation:isolate}
-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;image-rendering:pixelated}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;image-rendering:auto;filter:saturate(.86) contrast(.96)}
 canvas:active{cursor:grabbing}
 #view:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0d22295c,transparent 16%,transparent 80%,#071719aa)}
 h1{font:600 34px/1.25 serif;letter-spacing:4px;margin:5px 0}
@@ -52,9 +52,14 @@ footer button,.pin{background:#102425e8;box-shadow:0 2px 8px #14282144}
 header{height:50px;padding:0 12px}.logo{margin-right:8px}header strong{padding-left:8px;font-size:12px}
 header .en{display:none}main{display:block;height:auto}#view{height:54dvh;min-height:325px}
 .title{left:14px;top:9px}h1{font-size:24px}.title small{font-size:10px}
-aside{display:flex;flex-direction:column}section{padding:15px 18px}#action{order:-1}
+aside{display:flex;flex-direction:column}section{padding:15px 18px}#action{order:0}
 footer{bottom:8px;left:10px;right:10px}.pin{font-size:11px;padding:3px 5px}
 }
+#scenario{min-width:0;flex:1}
+#play{background:#e9bf82;color:#172425;font-weight:600}
+#effect{font-size:12px;color:#b1cabe}
+#demo{margin-top:12px}
+#forecast{margin-bottom:0}
 </style>
 <header><div><span class="logo">0P</span><strong>后人类地球</strong></div><span class="en">POSTHUMAN EARTH</span><div><span id="stamp"></span>　<button id="reset">重置</button></div></header>
 <main>
@@ -65,6 +70,8 @@ footer{bottom:8px;left:10px;right:10px}.pin{font-size:11px;padding:3px 5px}
 </div>
 <aside>
 <section><div class="row"><h2>环境推演</h2><small>本地样板</small></div>
+<div class="row" id="demo"><select id="scenario" aria-label="自然事件"></select><button id="play">试演</button></div>
+<p id="forecast"></p><div id="effect" aria-live="polite"></div>
 <div class="controls" id="weather"><button>晴朗</button><button>降雨</button><button>风暴潮</button></div>
 <p class="row">江面相对水位 <b id="level"></b></p><p class="row">陆地积水 <b id="wet"></b></p>
 <div class="controls"><button id="step">推进 1 小时</button><button id="auto">连续推演</button></div></section>
@@ -103,7 +110,7 @@ const palette=['000000','3b8580','438f88','589e94','84bbb0','aacbbb',
   '777151','8b885c','69654e','797972','575c53','a79871','bdb496','716957',
   '3e4b47','536044','69833f','85a448','b4bb53','39593c','1f473b','5c462d',
   'bd6d32','e89632','ffcb59','8e4830','a45132','d47a3b','334c50','4b6561',
-  '82918a','d6c6a0','d9a353','b45541','704036','485956','b8b282','af936e'];
+  '82918a','d6c6a0','d9a353','b45541','704036','485956','b8b282','af936e','dae6e6','aea9a3','c49d65','3a3331','fc6a23','ffcc58','693c2d','555153','957252','d3eee6','733d32'];
 const colors=palette.map(hex=>parseInt(hex,16));
 function voxel(x,y,z,color){
   x+=center;y+=center;
@@ -276,6 +283,18 @@ function build(){
       let color=c.road?10:c.silt?6:c.distance<13?11:15;
       if(submerged)color=r>.996?5:c.bed?1+(Math.sin(u*.17+v*.21)+r>.96?1:0):3;
       else if(r>.75)color=c.road?9:16;
+      if(submerged && c.wave>.45 && r<c.wave*.76)color=47;
+      if(!submerged){
+        if(c.lifted && c.distance<55)color=13;
+        if(c.dry && r<c.dry*.7)color=7;
+        if(c.sand && r<c.sand)color=40;
+        if(c.ash && r<c.ash)color=39;
+        if(c.snow && r<c.snow)color=38;
+        if(c.debris || c.moving)color=r>.45?46:13;
+        if(c.crack || c.burnt || c.fire)color=41;
+        if(c.rock)color=45;
+        if(c.hot)color=c.hot>12?(r>.8?43:42):c.hot>5?48:44;
+      }
       ground[n]=tops[n]=clamp(z+(!submerged && !c.road && r>.91?1:0),1,250);
       tint[n]=color;
     }
@@ -291,6 +310,10 @@ function build(){
         }
       }
       continue;
+    }
+    if(c.debris || c.moving){
+      const base=3+Math.round(c.elevation*3.2)/2;
+      for(let j=0;j<14;j++)cuboid((c.i-19)*10+j%5*2-5,(c.j-19)*10+Math.floor(j/5)*3-4,base+1,2,2,1+Math.floor(random(c.i,j)*4),j%2?13:46);
     }
     if(c.site>=0)continue;
     const {seed}=c,x=(c.i-19)*10,y=(c.j-19)*10;
@@ -317,6 +340,16 @@ function build(){
     [clock,pearl,crane,bridge][k](x,y,z);
     for(let i=0;i<c.stock;i++)cuboid(x+i*3-4,y+7,Math.max(c.z,z)+1,2,2,3,23);
   });
+  // 积雪和灰层覆盖体素柱最上方的树冠与楼板。
+  for(const cell of cells){
+    const cover=cell.snow || cell.ash;
+    if(!cover || cell.bed)continue;
+    for(let a=-10;a<10;a++)for(let b=-10;b<10;b++){
+      const x=(cell.i-19)*20+a,y=(cell.j-19)*20+b,n=index(x,y);
+      if(tops[n]>ground[n] && random(x,y,41)<cover)
+        voxel(x,y,tops[n]+1,cell.snow?38:39);
+    }
+  }
 }
 // 场景按垂直区间存储。材质的最高位记录阴影，列索引同时存放最高点。
 // 每组 2×2 柱保留最高的一根，优先保存塔架和树梢的轮廓。
@@ -363,7 +396,7 @@ function prepare(cellsToDraw, state){
         }
         last=color;
       }
-      const variation=((x*31^y*17)%5);
+      const variation=1+((x*31^y*17)%3);
       for(let k=first;k<count;k++){
         const z=(ranges[k]>>>8)&255;
         ranges[k]|=(shade>z?128:0)|(variation<<24);
@@ -383,7 +416,7 @@ function table(light){
   const map=new Uint32Array(1280);
   for(let i=0;i<map.length;i++){
     const id=i&127,shadow=i&128;
-    const factor=light===0 || id<6 ? (shadow?(id<6?34:27):id<6?42:49) : light-(shadow?9:0);
+    const factor=light===0 || id<6 ? (shadow?(id<6?35:30):id<6?41:45) : light-(shadow?9:0);
     map[i]=packed(colors[id],(factor+(i>>8)-2)/40);
   }
   return map;
@@ -496,7 +529,7 @@ for(let sum=-8;sum<=84;sum++){
     const road=i%6===0 || j%6===0;
     const bed=distance<0 && site<0;
     const elevation=bed?-2:site===2?.45:.25+Math.max(0,distance)*.012+seed*.55;
-    const cell={i,j,x,y,seed,site,road,bed,elevation,distance,bank};
+    const cell={i,j,x,y,seed,site,road,bed,elevation,distance,bank,initial:elevation};
     cells.push(cell);
     byKey.set(key(i,j),cell);
   }
@@ -509,17 +542,185 @@ function log(message){
   records.unshift([hour,message]);
   records.length=Math.min(6,records.length);
 }
+// 上海本地试演。按小时展示压缩后的事件过程，不推算真实发生概率。
+const scenarios={
+  chain:['暴雨与地震',10,'强降雨后发生主震、余震，碎屑向江岸堆积。'],
+  typhoon:['台风过境',12,'风眼横穿两岸，登陆后风势减弱，低地仍有积水。'],
+  fire:['山火',14,'火线顺风蔓延，水面阻断传播，火熄后留下焦土。'],
+  eruption:['岩浆喷发 · 假设',32,'熔岩流向低处，遇水提前冷却，灰带沿风向扩散。'],
+  rain:['降雨',8,'雨水沿地势汇集，放晴后水洼缩小。'],
+  storm:['强风暴与持续暴雨',10,'强风损伤林冠，持续暴雨形成地表径流。'],
+  surge:['风暴潮',10,'江面升高后越过低岸，退水留下泥线。'],
+  snow:['降雪',8,'积雪逐渐盖住道路、树冠和遗迹。'],
+  melt:['融雪',9,'从积雪地表开始，低处先融，融水流进洼地。'],
+  dry:['地表变干',9,'从雨后积水开始，水位降低，裸土逐渐显露。'],
+  day:['昼夜',24,'观察从午夜到日出、正午和黄昏的光照变化。'],
+  dust:['风沙',9,'沙尘越过两岸，在裸露地面留下沙带。'],
+  quake:['地震与余震',8,'断层震动使遗迹局部坍塌，随后发生两次余震。'],
+  slide:['滑坡与碎屑堆积',8,'坡体松动，碎屑沿相邻低地移动并沉积。'],
+  tectonic:['地壳抬升 · 加速',8,'断层一侧逐步抬高，露出岩壁，改变径流方向。'],
+  shore:['陆地沉降',10,'江岸逐步下沉，水体沿相连低地向内扩展。'],
+  wave:['海啸 · 假设',10,'外海来波沿江口推进，二次波后积水逐渐消退。'],
+  ash:['火山降灰 · 假设',9,'灰云飘过，林冠和地面保留沉降的灰层。']
+};
+let scenario='',age=0;
+const effects=$('scenario');
+for(const [key,[name]] of Object.entries(scenarios))effects.add(new Option(name,key));
+function distanceTo(cell,x,y){
+  return Math.hypot(cell.x-x,(cell.y-y)*1.7);
+}
+function covered(c){
+  return c.bed || c.depth>.12;
+}
+function quake(power){
+  for(const c of cells){
+    const fault=Math.abs(c.y-490+.24*(c.x-360)+13*Math.sin(c.x/55));
+    if(c.bed || fault>120)continue;
+    if(fault<13+c.seed*6 && !c.crack){
+      c.crack=true;
+      c.elevation-=.9;
+    }
+    if(random(c.i,c.j,hour)<power*(1-fault/120))c.damaged=true;
+  }
+  log(power===1?'主震沿江岸扩展，出现地裂。':'余震使部分残架进一步坍塌。');
+}
+function beginSlide(){
+  for(const c of cells){
+    if(!c.bed && distanceTo(c,390,570)<105){
+      c.moving=1.2+c.seed;
+      c.elevation-=.55;
+      c.damaged=true;
+    }
+  }
+  log('坡体脱落，碎屑开始下移。');
+}
+function transport(){
+  for(const c of cells)c.incoming=0;
+  for(const c of cells){
+    if(c.moving<=0)continue;
+    const low=c.adjacent.filter(n=>n.elevation<c.elevation);
+    const out=low.length && c.moving>.09?c.moving*.78:0;
+    for(const n of low)n.incoming+=out/low.length;
+    const deposit=c.moving-out;
+    c.debris+=deposit;
+    c.deposit=deposit;
+    c.damaged=true;
+  }
+  for(const c of cells){
+    c.moving=c.incoming;
+    c.elevation+=c.deposit*.48;
+    c.deposit=0;
+  }
+}
+function forcing(){
+  let surge=[0,.55,2.65][weather];
+  if(!scenario)return surge;
+  age++;
+  weather=0;surge=0;
+  const t=age;
+  if(scenario==='typhoon' && t<=10){
+    weather=2;
+    surge=3.2*Math.sin(Math.PI*t/11);
+    if(t===6)log('台风中心登陆，风力开始衰减。');
+  }
+  if(scenario==='surge' && t<=5){weather=2;surge=2.65}
+  if(scenario==='wave')surge=[0,0,4.8,5.5,1,.1,3.7,2.1,.4][t]||0;
+  if(scenario==='storm' && t<=6){weather=2;surge=.95}
+  if(scenario==='rain' && t<=4 || scenario==='chain' && t<=5){weather=1;surge=.55}
+  if(scenario==='quake' || scenario==='chain'){
+    const lag=t-(scenario==='chain'?3:1);
+    if(lag===0 || lag===2 || lag===4)quake(lag? .45:1);
+    if(lag===2)beginSlide();
+  }
+  if(scenario==='slide' && t===1)beginSlide();
+  if(scenario==='chain' || scenario==='slide' || scenario==='quake')transport();
+  for(const c of cells){
+    c.wave=0;c.wind=0;
+    if(scenario==='wave' && t<=8){
+      const front=1220-(t>5?t-5:t)*305;
+      const crest=front+64*Math.sin(c.y/108)+.24*(c.y-380)+34*(c.seed-.5);
+      c.wave=Math.max(0,1-Math.abs(c.x-crest)/82)*.52;
+    }
+    if(scenario==='typhoon' && t<=10){
+      const radius=distanceTo(c,1180-125*t,295+t*12);
+      c.wind=Math.max(0,1-Math.abs(radius-145)/225)*Math.min(1,(12-t)/6);
+    }
+    if(c.bed)continue;
+    if(scenario==='snow' && t<=7)c.snow=Math.min(1,c.snow+.14+c.seed*.04);
+    if(scenario==='melt'){
+      const thaw=Math.min(c.snow,.12+.15/(1+Math.max(0,c.elevation)));
+      c.snow-=thaw;c.pool+=thaw*1.3;
+    }
+    if(scenario==='dry')c.dry=Math.min(1,t/8);
+    if(scenario==='dust' && t<=7 && Math.abs(c.x-170*t)<250)c.sand=Math.min(.95,c.sand+.28);
+    if(scenario==='tectonic' && t<=6 && c.x+.6*c.y>745){
+      c.elevation+=.88;c.lifted=true;
+    }
+    if(scenario==='shore' && t<=8 && c.bank>0){
+      c.elevation-=.58*Math.max(0,1-Math.abs(c.x-540)/580);
+    }
+    if(scenario==='ash' && t<=7 && c.x<t*210)c.ash=Math.min(1,c.ash+.26);
+    const radius=distanceTo(c,438,520);
+    if(scenario==='fire' && t===1 && radius<88 && !covered(c))c.fire=4;
+    if(scenario==='eruption'){
+      if(t===1 && distanceTo(c,530,595)<74)c.hot=24;
+      if(t<8 && c.x>430 && Math.abs(c.y-590+.16*(c.x-530))<t*32)c.ash=Math.min(.9,c.ash+.17);
+    }
+  }
+  return surge;
+}
+function spread(){
+  const ignition=new Set(),lava=new Set();
+  for(const c of cells){
+    if(c.hot){
+      if(covered(c))c.hot=1;
+      if(c.hot>17 && age<9){
+        for(const n of c.adjacent)if(!n.bed && !n.hot && !n.rock && n.elevation<c.elevation)lava.add(n);
+      }
+      c.damaged=true;
+      if(--c.hot===0){c.rock=true;c.elevation+=.38}
+    }
+    if(!c.fire)continue;
+    c.damaged=true;
+    if(covered(c)){c.fire=0;continue}
+    if(age<=10){
+      for(const n of c.adjacent){
+        if(covered(n) || n.burnt || n.fire)continue;
+        if(random(n.i,n.j,hour)<(n.x>c.x?.85:.43))ignition.add(n);
+      }
+    }
+    if(--c.fire===0)c.burnt=true;
+  }
+  for(const n of ignition)n.fire=4;
+  for(const n of lava)n.hot=24;
+}
+function describe(){
+  if(!scenario)return '';
+  const count=key=>cells.filter(c=>c[key]>0).length;
+  switch(scenario){
+    case 'fire':return '燃烧 '+count('fire')+' 格 · 焦土 '+count('burnt')+' 格';
+    case 'eruption':return '熔岩 '+count('hot')+' 格 · 凝岩 '+count('rock')+' 格';
+    case 'snow':case 'melt':return '积雪覆盖 '+Math.round(100*cells.reduce((a,c)=>a+c.snow,0)/cells.filter(c=>!c.bed).length)+'%';
+    case 'chain':case 'quake':case 'slide':return '地裂 '+count('crack')+' 格 · 堆积 '+count('debris')+' 格';
+    case 'ash':return '落灰 '+count('ash')+' 格';
+    case 'dust':return '积沙 '+count('sand')+' 格';
+    case 'tectonic':return '抬升 '+count('lifted')+' 格';
+    case 'day':return ['午夜','黎明','上午','正午','午后','黄昏','夜晚'][Math.floor(age%24/4)];
+    default:return '受损 '+count('damaged')+' 格';
+  }
+}
+
 // 只允许洪水进入与江面连通的低地。径流向较低的相邻地块分配。
 function advance(){
   hour++;
-  const target=[0,.55,2.65][weather]+.18*Math.sin(hour*Math.PI/6);
+  const target=forcing()+.18*Math.sin(hour*Math.PI/6);
   tide+=(target-tide)*.45;
   const queue=[];
   for(const c of cells){
     c.connected=c.bed;
     if(c.bed) queue.push(c);
     c.delta=0;
-    c.pool=Math.max(0,c.pool+[ -.08,.035,.08 ][weather]);
+    c.pool=Math.max(0,c.pool+(scenario==='dry'?-.21:scenario==='storm' && weather===2?.22:[-.08,.075,.08][weather]));
   }
   for(const c of queue){
     for(const next of c.adjacent){
@@ -548,29 +749,52 @@ function advance(){
       log(points[c.site][0]+(c.depth>.35?'被淹，回收难度上升。':'积水回落。'));
     if(c.depth>.5) c.silt=1;
     else c.silt=Math.max(0,c.silt-.02);
-    if(weather===2 && random(c.i,c.j,hour)<.028) c.damaged=true;
+    const exposure=scenario==='typhoon'?c.wind*.21:weather===2?.028:0;
+    if(random(c.i,c.j,hour)<exposure)c.damaged=true;
+  }
+  spread();
+  if(scenario && age===scenarios[scenario][1]){
+    clearInterval(interval);interval=null;
+    log('试演结束，保留地表变化。');
   }
 }
-function reset(){
+function reset(eventName=''){
   clearInterval(interval);
   interval=null;
 
+  scenario=eventName;age=0;
   hour=weather=tide=bag=attempt=wetCount=0;
   selected=2;
   records=[];
-  for(const c of cells) Object.assign(c,{depth:c.bed?2:0,pool:0,silt:0,damaged:false,stock:4});
+  for(const c of cells){
+    const pool=scenario==='dry' && !c.bed?.8+c.seed*.5:0;
+    Object.assign(c,{depth:c.bed?2:pool,pool,silt:0,damaged:false,stock:4,
+      elevation:c.initial,connected:c.bed,crack:false,ash:0,sand:0,dry:0,
+      snow:scenario==='melt' && !c.bed?1:0,wind:0,wave:0,lifted:false,
+      fire:0,burnt:false,hot:0,rock:false,debris:0,moving:0,deposit:0});
+  }
+  if(scenario){
+    log('开始试演 · '+scenarios[scenario][0]);
+    advance();
+    interval=setInterval(tick,1400);
+    refresh();
+    return;
+  }
   log('江面平静，四处遗址可供回收。');
   refresh();
 }
 function quote(){
   const c=sites[selected];
-  const chance=Math.round(100*clamp(points[selected][5]-.09*weather-Math.min(.36,c.depth*.4)-(c.damaged?.08:0),.12,.95));
+  if(c.fire || c.hot)return {chance:0,cost:0};
+  const penalty=.18*c.snow+.15*c.ash+.16*c.sand+(c.crack?.15:0)+Math.min(.25,c.debris*.12);
+  const chance=Math.round(100*clamp(points[selected][5]-penalty-.09*weather-Math.min(.36,c.depth*.4)-(c.damaged?.08:0),.12,.95));
   return {chance,cost:Math.ceil(180/chance)};
 }
 function gather(){
   const c=sites[selected],p=points[selected];
   if(!c.stock) return;
   const {chance,cost}=quote();
+  if(!chance)return;
   const success=random(hour,selected,++attempt)*100<chance;
   for(let i=0;i<cost;i++) advance();
   if(success){ c.stock--;bag++; }
@@ -711,6 +935,72 @@ function drawRain(w,h){
   }
   ctx.drawImage(rain,0,0);
 }
+function drawEvent(project,w,h,scale){
+  if(!scenario)return;
+  ctx.save();
+  if(scenario==='day'){
+    const sun=-Math.cos(age*Math.PI/12);
+    ctx.fillStyle='rgba(10,25,54,'+(.34-.32*sun)+')';
+    ctx.fillRect(0,0,w,h);
+    if(Math.abs(sun)<.5){
+      const dusk=ctx.createLinearGradient(0,0,w,h);
+      dusk.addColorStop(0,'#ffad595e');dusk.addColorStop(1,'#a2526900');
+      ctx.fillStyle=dusk;ctx.fillRect(0,0,w,h);
+    }
+  }
+  if(scenario==='dust' || scenario==='ash' || scenario==='snow' || scenario==='eruption'){
+    const snow=scenario==='snow',dust=scenario==='dust';
+    if(age<=7){
+      ctx.fillStyle=snow?'#c5e3fc38':dust?'#c9954f62':'#69616c55';
+      ctx.fillRect(0,0,w,h);
+      ctx.fillStyle=snow?'#ffffffe8':dust?'#fbd39466':'#dfd6cb99';
+      for(let n=0;n<1300;n++){
+        const x=random(n,age,54)*w,y=random(n,age,38)*h;
+        ctx.fillRect(x,y,dust?6+random(n,1)*20:2,1+random(n,2));
+      }
+    }
+  }
+  for(const cell of cells){
+    if(!(cell.fire || cell.hot || cell.wind>.25 || cell.crack))continue;
+    const [x,y]=project(cell);
+    if(x<0 || x>w || y<0 || y>h+60)continue;
+    if(cell.crack){
+      ctx.beginPath();ctx.strokeStyle='#271c1bba';ctx.lineWidth=2;
+      ctx.moveTo(x-10*scale,y+3);ctx.lineTo(x,y-2);ctx.lineTo(x+8*scale,y+3);ctx.stroke();
+    }
+    if(cell.wind>.25 && cell.seed>.61){
+      const eye=project({i:19+(1180-125*age-560)/40+(295+age*12-380)/20,
+        j:19-(1180-125*age-560)/40+(295+age*12-380)/20,z:0});
+      ctx.save();
+      ctx.translate(x+random(cell.i,cell.j,62)*13,y+random(cell.i,cell.j,15)*11);
+      ctx.rotate(Math.atan2(y-eye[1],x-eye[0])+Math.PI/2);
+      ctx.strokeStyle='rgba(220,245,244,'+cell.wind*.75+')';
+      ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(12,0,cell.seed*40,6);ctx.stroke();
+      ctx.restore();
+    }
+    if(cell.hot || cell.fire){
+      const strength=cell.fire?1:cell.hot/24;
+      const radius=(13+cell.seed*12)*scale;
+      const glow=ctx.createRadialGradient(x,y,0,x,y,radius);
+      glow.addColorStop(0,'#ffb539dd');glow.addColorStop(1,'#fc431000');
+      ctx.globalAlpha=strength;ctx.fillStyle=glow;
+      ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
+      if(cell.fire){
+        for(let n=0;n<4;n++){
+          const u=x+(n-2)*4*scale+cell.seed*6;
+          ctx.fillStyle=n%2?'#ffdc69':'#ff742c';
+          ctx.beginPath();ctx.moveTo(u-4,y);ctx.lineTo(u+cell.seed*9,y-radius*(.25+random(cell.i,n,age)*.9));
+          ctx.lineTo(u+4,y);ctx.fill();
+        }
+      }
+      ctx.fillStyle='#37333855';ctx.beginPath();
+      ctx.arc(x+radius*.6,y-radius*1.5,radius*.78,0,Math.PI*2);ctx.fill();
+      ctx.globalAlpha=1;
+    }
+  }
+  ctx.restore();
+}
+
 function overlay(cam,ratio){
   const {w,h,s,c,rise,lift,scale,focusX,focusY}=cam;
   ctx.setTransform(ratio,0,0,ratio,0,0);
@@ -725,6 +1015,7 @@ function overlay(cam,ratio){
     const a=(cell.i-19)*20-focusX,b=(cell.j-19)*20-focusY;
     return [w/2+scale*(a*c-b*s),h/2+scale*((a*s+b*c)*rise-2*cell.z*lift)];
   }
+  drawEvent(project,w,h,scale);
   if(grid){
     ctx.strokeStyle='#f4f2cc55';ctx.fillStyle='#44e6ff77';
     for(const cell of cells){
@@ -760,7 +1051,10 @@ function update(){
   $('remaining').style.width=c.stock*25+'%';
   $('odds').textContent=c.stock?chance+'%':'已采尽';
   $('gather').textContent=c.stock?'回收'+point[3]+'　·　'+cost+' 小时':'现场已清空';
-  $('gather').disabled=!c.stock;
+  $('gather').disabled=!c.stock || !chance;
+  if(!chance)$('gather').textContent=c.hot?'熔岩尚未冷却':'火势尚未熄灭';
+  $('effect').textContent=scenario?scenarios[scenario][0]+' · '+age+' h　'+describe():'';
+  $('play').textContent=scenario===effects.value?'重演':'试演';
   $('bag').textContent=bag+' 份';
   $('status').textContent=c.depth>.35?'遗址被淹':c.damaged?'遗址受损':'';
   $('level').textContent=tide.toFixed(2)+' m';
@@ -770,7 +1064,7 @@ function update(){
     const li=document.createElement('li'),time=document.createElement('time');
     time.textContent='+'+t+'h';li.append(time,msg);return li;
   }));
-  [...$('weather').children].forEach((b,i)=>b.classList.toggle('active',i===weather));
+  [...$('weather').children].forEach((b,i)=>b.classList.toggle('active',!scenario && i===weather));
   draw();
 }
 function refresh(){deferred=false;paint();update()}
@@ -780,6 +1074,12 @@ function tick(){
   if(pointers.size)deferred=true;
   else refresh();
 }
+effects.onchange=()=>{
+  $('forecast').textContent=scenarios[effects.value][2]+' 试演将重置本地场景。';
+  $('play').textContent=scenario===effects.value?'重演':'试演';
+};
+effects.onchange();
+$('play').onclick=()=>{frame();reset(effects.value)};
 $('auto').onclick=()=>{
   if(interval){clearInterval(interval);interval=null}
   else interval=setInterval(tick,1400);
@@ -790,7 +1090,7 @@ $('reset').onclick=()=>{reset();frame()};
 $('place').onchange=e=>choose(Number(e.target.value));
 $('gather').onclick=gather;
 [...$('weather').children].forEach((button,i)=>button.onclick=()=>{
-  weather=i;log('天气切换为'+button.textContent+'，推进一小时。');tick();
+  scenario='';age=0;weather=i;log('天气切换为'+button.textContent+'，推进一小时。');tick();
 });
 $('grid').onclick=()=>{grid=!grid;$('grid').classList.toggle('active',grid);draw()};
 $('pins').onclick=()=>{pins=!pins;$('pins').textContent=pins?'隐藏标注':'显示标注';draw()};
