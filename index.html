@@ -20,7 +20,7 @@ footer{margin-top:30px;line-height:2;letter-spacing:1px}body:has(iframe) main{di
 <h2>其他地区　/　10</h2><nav id="east"></nav>
 <footer role="status">点选后下载场景 · 切换地点将重置试演</footer></main>
 <script>
-const manifest={"shanghai": ["上海 · 黄浦江", "sites/shanghai.json?v=e184637bfc93"], "tokyo": ["东京 · 台场", "sites/tokyo.json?v=f9840d99fb9b"], "chongqing": ["重庆 · 李子坝", "sites/chongqing.json?v=9bb648dc25c0"], "seoul": ["首尔 · 清溪川", "sites/seoul.json?v=e09d337312a2"], "jinguashi": ["新北 · 金瓜石", "sites/jinguashi.json?v=e64969a776da"], "beijing": ["北京 · 景山与故宫", "sites/beijing.json?v=fa0c6b977857"], "hashima": ["端岛 · 矿城", "sites/hashima.json?v=762bfed6fc1f"], "fuji": ["富士山 · 山顶火口", "sites/fuji.json?v=5d24d4482671"], "dunhuang": ["敦煌 · 戈壁镜场", "sites/dunhuang.json?v=d9b553da0b11"], "ulaanbaatar": ["乌兰巴托 · 坡地围院", "sites/ulaanbaatar.json?v=1686c0241d25"], "yueli": ["珠海 · 日月贝与香洲港", "sites/yueli.json?v=d45ea31b2854"], "xiangzhou": ["珠海 · 紫荆中学旧校园", "sites/xiangzhou.json?v=d46835313ec7"], "xianglu": ["珠海 · 香炉湾", "sites/xianglu.json?v=b9087d8b293e"], "huitong": ["珠海 · 会同村", "sites/huitong.json?v=4f82ecafd884"], "qiao": ["珠海 · 淇澳岛", "sites/qiao.json?v=2ac9b01e953f"]}, statusLine=document.querySelector('footer');
+const manifest={"shanghai": ["上海 · 黄浦江", "sites/shanghai.json?v=e184637bfc93"], "tokyo": ["东京 · 台场", "sites/tokyo.json?v=f9840d99fb9b"], "chongqing": ["重庆 · 李子坝", "sites/chongqing.json?v=9bb648dc25c0"], "seoul": ["首尔 · 清溪川", "sites/seoul.json?v=e09d337312a2"], "jinguashi": ["新北 · 金瓜石", "sites/jinguashi.json?v=e64969a776da"], "beijing": ["北京 · 景山与故宫", "sites/beijing.json?v=fa0c6b977857"], "hashima": ["端岛 · 矿城", "sites/hashima.json?v=762bfed6fc1f"], "fuji": ["富士山 · 山顶火口", "sites/fuji.json?v=fdd1a1c3ffc2"], "dunhuang": ["敦煌 · 戈壁镜场", "sites/dunhuang.json?v=d9b553da0b11"], "ulaanbaatar": ["乌兰巴托 · 坡地围院", "sites/ulaanbaatar.json?v=b81605824c54"], "yueli": ["珠海 · 日月贝与香洲港", "sites/yueli.json?v=d45ea31b2854"], "xiangzhou": ["珠海 · 紫荆中学旧校园", "sites/xiangzhou.json?v=d46835313ec7"], "xianglu": ["珠海 · 香炉湾", "sites/xianglu.json?v=b9087d8b293e"], "huitong": ["珠海 · 会同村", "sites/huitong.json?v=4f82ecafd884"], "qiao": ["珠海 · 淇澳岛", "sites/qiao.json?v=2ac9b01e953f"]}, statusLine=document.querySelector('footer');
 let runtime, current, token=0;
 async function read(name){
  const response=await fetch(name);
@@ -37,7 +37,7 @@ async function choose(id){
  const [label,url]=manifest[id], turn=++token;
  statusLine.textContent='正在下载 '+label+'…';
  try{
-  runtime??=read('runtime.txt?v=87f1d43ee3ed').catch(e=>{runtime=null;throw e});
+  runtime??=read('runtime.txt?v=46e9f4f09543').catch(e=>{runtime=null;throw e});
   const [template,pack]=await Promise.all([runtime,read(url).then(JSON.parse)]);
   if(turn!==token)return;
   const frame=document.createElement('iframe');

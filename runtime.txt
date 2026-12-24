@@ -843,7 +843,9 @@ function siteEvents(cells, cfg, random){
       const drying=scenario==='dry'?.21:weather?0:.002;
       // 有效雨量中一部分先在地表流动；积水可以继续下渗，不按雨强直接归零。
       const rain=rainMm/1000;
-      const loss=Math.min(c.pool+rain*.85,soak+drain+drying+c.pool*(cfg.percolation??0));
+      // 开放地区未指定入渗模型时，按透水地表和硬化地面分别估算深层渗漏。
+      const seep=cfg.percolation??(cfg.openBoundary && c.infiltration==null?((c.road||c.structure) ? .05 : .15):0);
+      const loss=Math.min(c.pool+rain*.85,soak+drain+drying+c.pool*seep);
       c.pool=Math.max(0,c.pool+rain-loss);
       if(c.pool>0)runoff=true;
     }
@@ -864,7 +866,7 @@ function siteEvents(cells, cfg, random){
         }
       }
     }
-    // 陡坡可在一小时内跨越多格。每轮同步结算，仅分配可用水量，雨和损耗只计一次。
+    // 每轮同步结算，按地表水面高差分配，坡面可跨多格，降水与入渗只计一次。
     if(runoff)for(let pass=0;pass<(cfg.flowSteps??1);pass++){
       for(const c of cells)c.delta=0;
       for(const c of cells){
@@ -872,13 +874,9 @@ function siteEvents(cells, cfg, random){
         if(c.pool<=0)continue;
         const level=c.elevation+c.pool;
         const rate=1/Math.max(4,c.adjacent.length);
-        // 只在开放裁切边缘顺下坡出流，闭合洼地仍会汇水。每个缺邻方向至多流出四分之一。
-        if(cfg.openBoundary && c.adjacent.length<4){
-          for(const n of c.adjacent){
-            if(n.elevation>c.elevation && !c.adjacent.some(a=>a.i+n.i===2*c.i && a.j+n.j===2*c.j))
-              c.delta-=rate*Math.min(c.pool,n.elevation-c.elevation);
-          }
-        }
+        // 裁切边缘为自由出流口。缺邻方向各占一份通量，平坦出口也能排空。
+        if(cfg.openBoundary && c.adjacent.length<4)
+          c.delta-=rate*(4-c.adjacent.length)*c.pool;
         for(const n of c.adjacent){
           const other=n.connected?(n.bed&&!sea.has(n)?0:tide+n.runup):n.elevation+n.pool;
           if(other>=level)continue;
@@ -956,7 +954,7 @@ const presets={
   beijing:{demo:'snow',yaw:12,pitch:36},
   dunhuang:{demo:'dust',yaw:26,pitch:37},
   ulaanbaatar:{yaw:30,pitch:32,demo:'fire',ignition:[440,380,65]},
-  fuji:{infiltrationMm:16,percolation:.23,flowSteps:4,demo:'eruption',vent:[700,450,68],slide:[370,460,90],yaw:32,pitch:37}
+  fuji:{basin:c=>c.radius<=90,infiltrationMm:16,percolation:.23,flowSteps:8,demo:'eruption',vent:[700,450,68],slide:[370,460,90],yaw:32,pitch:37}
 };
 function eventRegion(config){
   return {openBoundary:true,aspect:1.7,observer:[560,380],speed:23,track:[1220,530,-110,-29,180],
@@ -1007,6 +1005,47 @@ function buildingMaterial(id,c){
   const spec=buildingSets[id];
   return c.fabric??(c.site>=0?spec?.[0][c.site]:spec?.[1]?.(c))??'concrete';
 }
+
+// 只处理生成时的静态高程。以最低可达出口为先，反向为陆地保留微坡。
+// 水底、开放边界和有依据的封闭地貌固定，后续地震等造成的洼地不回填。
+function gradeTerrain(cells,basin){
+  const heap=[],seen=new Set();
+  function push(c){
+    seen.add(c);
+    let i=heap.length;
+    while(i>0){
+      const parent=(i-1)>>1;
+      if(heap[parent].initial<=c.initial)break;
+      heap[i]=heap[parent];i=parent;
+    }
+    heap[i]=c;
+  }
+  function pop(){
+    const first=heap[0],last=heap.pop();
+    if(heap.length){
+      let i=0;
+      while(2*i+1<heap.length){
+        let k=2*i+1;
+        if(k+1<heap.length && heap[k+1].initial<heap[k].initial)k++;
+        if(heap[k].initial>=last.initial)break;
+        heap[i]=heap[k];i=k;
+      }
+      heap[i]=last;
+    }
+    return first;
+  }
+  for(const c of cells)if(c.bed || c.adjacent.length<4 || basin?.(c))push(c);
+  while(heap.length){
+    const c=pop();
+    for(const n of c.adjacent){
+      if(seen.has(n))continue;
+      // 常水面的基准为零。只抬高阻水的低点，最小落差 3 毫米。
+      n.initial=n.elevation=Math.max(n.initial,(c.bed?0:c.initial)+.003);
+      push(n);
+    }
+  }
+  if(seen.size!==cells.length)throw Error('地形存在没有排水边界的孤立分区');
+}
 // END EAST REGIONS
 const requested='@@id@@';
 const areaId=requested==='tokyo'||catalog.has(requested)?requested:'shanghai';
@@ -1051,6 +1090,7 @@ for(let sum=-8;sum<=84;sum++){
 for(const c of cells){
   c.adjacent=[[1,0],[0,1],[-1,0],[0,-1]].map(([i,j])=>byKey.get(key(c.i+i,c.j+j))).filter(Boolean);
 }
+gradeTerrain(cells,preset?.basin);
 const sites=points.map((p,k)=>cells.find(c=>c.site===k));
 function log(message){
   records.unshift([hour,message]);
