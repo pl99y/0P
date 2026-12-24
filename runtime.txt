@@ -351,6 +351,10 @@ function build(){
       }
     }
     const {seed}=c,x=(c.i-19)*10,y=(c.j-19)*10;
+    if(bay && ((x>60 && x<121 && y>97 && y<137) ||
+      (x>-53 && x<127 && Math.abs(y-88-.004*(x-30)**2)<7) ||
+      (x>128 && x<230 && Math.abs(x-y-190)<42)))continue;
+    if(!bay && Math.hypot(x+102,y+122)<33)continue;
     if(sites.some(p=>Math.abs(c.x-p.x)+2*Math.abs(c.y-p.y)<(bay?94:52)))continue;
     const base=3+Math.round(c.elevation*3.2)/2;
     const port=inPort(c),beach=onBeach(c);
@@ -918,14 +922,14 @@ const presets={
   xianglu:{hidePins:true,demo:'surge',inlet:[300,500],yaw:-19,pitch:41,wind:[-.45,-.88],slide:[560,200,93],fault:[510,320,.34,95],shore:[540,320]},
   huitong:{demo:'storm',yaw:13,pitch:43,ignition:[720,320,62],slide:[970,140,82],fault:[580,360,.34,125]},
 
-  chongqing:{demo:'storm',river:true,inlet:[900,530],fault:[580,310,.22,120],slide:[540,270,90]},
-  seoul:{demo:'surge',river:true,inlet:[240,160],fault:[560,320,.48,95]},
-  jinguashi:{demo:'chain',inlet:[560,680],slide:[680,180,95],fault:[540,330,.1,120]},
-  hashima:{demo:'wave',inlet:[1200,620],yaw:54,pitch:39},
-  beijing:{demo:'snow',yaw:23,pitch:40},
-  dunhuang:{demo:'dust',pitch:44},
-  ulaanbaatar:{demo:'fire',ignition:[440,380,65]},
-  fuji:{demo:'eruption',vent:[700,450,68],slide:[370,460,90],pitch:43}
+  chongqing:{yaw:28,pitch:30,demo:'storm',river:true,inlet:[900,530],fault:[580,310,.22,120],slide:[540,270,90]},
+  seoul:{yaw:22,pitch:43,demo:'surge',river:true,inlet:[240,160],fault:[560,320,.48,95]},
+  jinguashi:{yaw:23,pitch:35,demo:'chain',inlet:[560,680],slide:[680,180,95],fault:[540,330,.1,120]},
+  hashima:{demo:'wave',inlet:[1200,620],yaw:54,pitch:38,narrow:[108,38,-54,12]},
+  beijing:{demo:'snow',yaw:12,pitch:36},
+  dunhuang:{demo:'dust',yaw:26,pitch:37},
+  ulaanbaatar:{yaw:30,pitch:32,demo:'fire',ignition:[440,380,65]},
+  fuji:{demo:'eruption',vent:[700,450,68],slide:[370,460,90],yaw:32,pitch:37}
 };
 function eventRegion(config){
   return {aspect:1.7,observer:[560,380],speed:23,track:[1220,530,-110,-29,180],
@@ -1182,15 +1186,20 @@ if(!pins)$('pins').textContent='显示标注';
 function frame(){
   yaw=(preset?.yaw??45)*radians;
   pitch=(preset?.pitch??(tokyo?36:32))*radians;
-  zoom=areaId==='shanghai'?1.12:1;
+  zoom=1;
   focusX=focusY=preset?-45:tokyo?-75:-180;
+  if(areaId==='tokyo'){pitch=33*radians;focusX=-40;focusY=-25}
+  if(areaId==='shanghai'){
+    if(canvas.clientWidth<600){yaw=45*radians;pitch=36*radians;focusX=focusY=-120}
+    else{yaw=118*radians;pitch=32*radians;focusX=-95;focusY=-75}
+  }
   if(areaId==='xiangzhou' && canvas.clientWidth>=600){focusX=-78;focusY=-12;zoom=1.04}
   if(canvas.clientWidth<600 && preset?.narrow){
     const [rotation,tilt,x,y]=preset.narrow;
     yaw=rotation*radians;pitch=tilt*radians;
     focusX=x;focusY=y;
   }
-  if(areaId==='hashima'){focusX=0;focusY=-18}
+  if(areaId==='hashima'){focusX=-54;focusY=12}
   if(areaId==='beijing')focusY=-65;
   draw();
 }
@@ -1667,6 +1676,6 @@ canvas.onlostpointercapture=e=>{
 window.onresize=draw;
 frame();
 reset();
-if(canvas.clientWidth<600)choose(selected);
+if(canvas.clientWidth<600 && !['shanghai','tokyo','hashima','fuji','dunhuang'].includes(areaId))choose(selected);
 </script>
 </body></html>
