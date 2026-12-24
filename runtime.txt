@@ -274,6 +274,7 @@ function build(){
       let color;
       if(submerged){
         if(!c.bed)color=3;
+        else if(scene?.water)color=scene.water(c,u,v,r,c.distance+a*di+b*dj);
         else if(bay){
           const chop=Math.sin((u+v)*.52+Math.sin((u-v)*.13)*2)+r;
           color=chop>1.97?seaGlint:chop>1.12?swell:sea;
@@ -354,7 +355,14 @@ function build(){
     const port=inPort(c),beach=onBeach(c);
     const low=beach?34:bay?14:c.bank>0?33:22;
     const belt=c.distance>=low && c.distance<low+24;
-    const woodland=port || c.distance<low?1:belt?.14:(bay?.65:.46)+.24*Math.sin(x*.037)*Math.cos(y*.034);
+    const woodland=port || c.distance<low?1:belt?.14:(bay?.67:.5)+.24*Math.sin(x*.037)*Math.cos(y*.034);
+    if(!c.structure && c.distance<14 && c.depth<.28 && !beach && seed>.16){
+      for(let i=-5;i<5;i++){
+        const v=y-i;
+        cuboid(x+i,v,base-1,1,2,2,bay?slate:ashlar);
+        if(i%4===0)cuboid(x+i,v,base+1,1,1,1,bay?alloy:12);
+      }
+    }
     if(!bay && c.bank>0 && Math.abs(c.x-280)<190 && Math.abs(c.y-525)<22)continue;
     if(!c.structure && c.damaged && !c.road && seed>woodland && !c.burnt && !c.fire && c.depth<.6){
       const a=x+(seed>.65?6:-5),b=y+Math.round(seed*6);
@@ -374,8 +382,8 @@ function build(){
         structure(c,x,y,base,6,floors*4,()=>bayBlock(x,y,base,floors,pick));
       }else{
         const east=c.bank<0;
-        const tall=east && c.distance>48 && pick>.42;
-        const floors=tall?6+Math.floor(random(y,x,9)*4):east?2+Number(pick>.55):3+Number(pick>.76);
+        const tall=east && c.distance>48 && pick>(c.x>340&&c.x<900?.31:.72);
+        const floors=tall?6+Math.floor(random(y,x,9)*5):east?2+Number(pick>.55):c.distance<90?4:2+Number(pick>.64);
         structure(c,x,y,base,6,floors*5,()=>riverside(x,y,base,floors,east,pick));
       }
     }else if(seed>.32 && c.depth<.8 && c.distance>=low && !c.road && !port){
@@ -391,7 +399,7 @@ function build(){
       const p=sites[1],i=p.i+Math.round(dx/10),j=p.j+Math.round(dy/10);
       const c=cells.find(q=>q.i===i && q.j===j);
       const x=(p.i-19)*10+dx,y=(p.j-19)*10+dy,z=3+Math.round(c.elevation*3.2)/2;
-      structure(c,x,y,z,13,[56,69,78][type],()=>skyline(x,y,z,type,false));
+      structure(c,x,y,z,13,[72,73,87][type],()=>skyline(x,y,z,type,false));
     }
     sites.forEach((c,k)=>{
       const x=(c.i-19)*10,y=(c.j-19)*10,z=3+Math.round(c.elevation*3.2)/2;
@@ -1163,8 +1171,8 @@ let yaw,pitch,zoom,focusX,focusY,grid=false,pins=true;
 function frame(){
   yaw=(preset?.yaw??45)*radians;
   pitch=(preset?.pitch??(tokyo?36:32))*radians;
-  zoom=1;
-  focusX=focusY=preset?-45:tokyo?-75:-126;
+  zoom=areaId==='shanghai'?1.12:1;
+  focusX=focusY=preset?-45:tokyo?-75:-180;
   if(areaId==='hashima'){focusX=0;focusY=-18}
   if(areaId==='beijing')focusY=-65;
   draw();
