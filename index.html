@@ -319,22 +319,30 @@ function build(){
   });
 }
 // 场景按垂直区间存储。材质的最高位记录阴影，列索引同时存放最高点。
+// 每组 2×2 柱保留最高的一根，优先保存塔架和树梢的轮廓。
+const stride=size/2;
 let ranges,columns;
 function prepare(cellsToDraw, state){
   cells=cellsToDraw;
   sites=cells.filter(c=>c.site>=0).sort((a,b)=>a.site-b.site);
   tide=state;
   build();
-  columns=new Uint32Array(area+1);
-  ranges=new Uint32Array(4194304);
+  columns=new Uint32Array(stride*stride+1);
+  ranges=new Uint32Array(1048576);
   let count=0;
-  for(let y=0;y<size;y++){
+  for(let row=0;row<stride;row++){
     let ridge=0;
-    for(let x=0;x<size;x++){
-      const n=y*size+x;
-      columns[n]=count|(tops[n]<<24);
+    for(let col=0;col<stride;col++){
+      const offset=row*stride+col;
+      const base=row*2*size+col*2;
+      let n=base;
+      if(tops[base+1]>tops[n])n=base+1;
+      if(tops[base+size]>tops[n])n=base+size;
+      if(tops[base+size+1]>tops[n])n=base+size+1;
+      const x=n%size,y=Math.floor(n/size);
+      columns[offset]=count|(tops[n]<<24);
       const shade=Math.floor(ridge);
-      ridge=Math.max(tops[n],ridge)-1.24;
+      ridge=Math.max(tops[n],ridge)-2.48;
       if(!ground[n])continue;
       if(count+256>ranges.length){
         const bigger=new Uint32Array(ranges.length*2);
@@ -362,7 +370,7 @@ function prepare(cellsToDraw, state){
       }
     }
   }
-  columns[area]=count;
+  columns[stride*stride]=count;
   ranges=ranges.slice(0,count);
 }
 function packed(rgb,factor){
@@ -380,7 +388,7 @@ function table(light){
   }
   return map;
 }
-const roof=table(0),walls=[table(22),table(36),table(34),table(23)];
+const roof=table(0);
 // 远景每条投影射线按像素间距采样。采样只取决于镜头尺度，和鼠标状态无关。
 function distant(cam,first,last,out){
   const {s,c,rise,lift,w,h,scale,focusX,focusY}=cam;
@@ -398,7 +406,7 @@ function distant(cam,first,last,out){
     for(let t=end;t>=start && bottom>0;t-=step){
       const x=Math.floor(ox+s*t),y=Math.floor(oy+c*t);
       if(x<0 || x>=size || y<0 || y>=size)continue;
-      const n=x+y*size,column=columns[n];
+      const n=(x>>1)+(y>>1)*stride,column=columns[n];
       const z=column>>>24;
       if(!z)continue;
       const back=h*.5+t*forward;
@@ -431,65 +439,11 @@ function distant(cam,first,last,out){
     }
   }
 }
-// 从近到远扫描，每个屏幕列的实心地基只填充一次。
-// 悬空楼板和断柱独立遮挡，空隙后面的景物仍然可见。
 function render(cam,first,last,buffer){
-  const {s,c,rise,lift,w,h,scale,focusX,focusY}=cam;
-  const width=last-first;
-  const out=buffer?.byteLength===width*h*4?new Uint32Array(buffer):new Uint32Array(width*h);
+  const length=(last-first)*cam.h;
+  const out=buffer?.byteLength===length*4?new Uint32Array(buffer):new Uint32Array(length);
   out.fill(0);
-  if(cam.zoom<2.4){
-    distant(cam,first,last,out);
-    return out.buffer;
-  }
-  const stepX=-Math.sign(s),stepY=-Math.sign(c);
-  const tx=1/Math.abs(s),ty=1/Math.abs(c);
-  const vertical=scale*lift,forward=scale*rise;
-  const left=walls[s>0?0:1],right=walls[c>0?2:3];
-  const end=h/(2*forward)+200*lift/rise+2;
-  const start=-h/(2*forward)-2;
-  const originX=focusX+center+s*end,originY=focusY+center+c*end;
-  for(let u=first;u<last;u++){
-    const side=(u+.5-w/2)/scale;
-    const x0=originX+side*c,y0=originY-side*s;
-    let x=Math.floor(x0),y=Math.floor(y0);
-    let nextX=s===0?-Infinity:end-(s>0?x0-x:x+1-x0)*tx;
-    let nextY=c===0?-Infinity:end-(c>0?y0-y:y+1-y0)*ty;
-    let near=h/2+end*forward+.5;
-    let bottom=h,nearWall=left;
-    while(bottom>0 && near>h/2+start*forward){
-      const crossX=nextX>nextY;
-      const far=h/2+(crossX?nextX:nextY)*forward+.5;
-      const n=x+y*size;
-      const column=columns[n];
-      if(x>=0 && x<size && y>=0 && y<size && column>>>24 && far-(column>>>24)*vertical<bottom){
-        const wall=nearWall;
-        const floor=column&0xffffff;
-        for(let k=(columns[n+1]&0xffffff)-1;k>=floor;k--){
-          const run=ranges[k];
-          const high=((run>>>8)&255)*vertical;
-          const top=Math.max(0,(far-high)|0);
-          if(top>=bottom)break;
-          const split=Math.min(bottom,(near-high)|0);
-          const stop=k===floor?bottom:Math.min(bottom,(near-((run>>>16)&255)*vertical)|0);
-          const color=(run&255)|((run>>>16)&0xff00);
-          let v=top;
-          for(;v<split;v++){
-            const p=v*width+u-first;
-            if(!out[p])out[p]=roof[color];
-          }
-          for(;v<stop;v++){
-            const p=v*width+u-first;
-            if(!out[p])out[p]=wall[color];
-          }
-          if(k===floor)bottom=top;
-        }
-      }
-      if(crossX){x+=stepX;nextX-=tx;nearWall=left}
-      else{y+=stepY;nextY-=ty;nearWall=right}
-      near=far;
-    }
-  }
+  distant(cam,first,last,out);
   return out.buffer;
 }
 const peers=[];
@@ -624,6 +578,7 @@ function gather(){
   refresh();
 }
 const radians=Math.PI/180;
+const maxZoom=1.5;
 let yaw,pitch,zoom,focusX,focusY,grid=false,pins=true;
 function frame(){
   yaw=45*radians;
@@ -654,6 +609,8 @@ function paint(){
   }
 }
 function draw(){
+  $('minus').disabled=zoom<=1;
+  $('plus').disabled=zoom>=maxZoom;
   dirty=true;
   if(busy || queued)return;
   queued=true;
@@ -679,7 +636,7 @@ function dispatch(){
   activeView={cam,ratio,w,h};
   if(layer.width!==w || layer.height!==h){layer.width=w;layer.height=h}
   remaining=count;
-  const view={...cam,w,h,zoom,scale:cam.scale*ratio,focusX,focusY};
+  const view={...cam,w,h,scale:cam.scale*ratio,focusX,focusY};
   workers.forEach((worker,i)=>{
     const first=Math.floor(w*i/count),last=Math.floor(w*(i+1)/count);
     const buffer=worker.buffer;
@@ -847,15 +804,16 @@ function pan(dx,dy){
 }
 function magnify(factor,x=0,y=0){
   const old=zoom;
-  zoom=clamp(old*factor,1,6);
+  zoom=clamp(old*factor,1,maxZoom);
+  if(old===zoom)return;
   pan(x*(1-zoom/old),y*(1-zoom/old));
 }
-$('minus').onclick=()=>{magnify(.8);finish()};
-$('plus').onclick=()=>{magnify(1.25);finish()};
+$('minus').onclick=()=>{magnify(1/1.1);draw()};
+$('plus').onclick=()=>{magnify(1.1);draw()};
 $('fit').onclick=frame;
 canvas.onwheel=e=>{
   e.preventDefault();
-  magnify(Math.exp(-e.deltaY*.002),e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2);
+  magnify(Math.exp(-e.deltaY*.00085),e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2);
   draw();
 };
 let deferred=false;
