@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>0P · 上海｜黄浦江遗址</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>0P · 上海与东京</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111d20;color:#e9e9d8;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
 header,footer,.row,.controls{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -27,8 +28,8 @@ button:hover,select:hover{border-color:#f1ca83;color:white}
 button:disabled{opacity:.5;cursor:default}
 .controls{gap:5px;margin-top:13px}
 .controls>*{flex:1;padding:7px 2px}
-.active,#gather{background:#efc584;color:#1c2826;border-color:#efc584;font-weight:bold}
-#place,#gather{width:100%;margin-top:12px}
+.active{background:#efc584;color:#1c2826;border-color:#efc584;font-weight:bold}
+#place{width:100%;margin-top:12px}
 #notes{min-height:42px}
 #feed{list-style:none;margin:12px 0 0;padding:0;font-size:13px;color:#c0cfca}
 #feed li{margin-bottom:10px;display:flex;gap:10px}
@@ -46,8 +47,6 @@ footer button,.pin{background:#102425e8;box-shadow:0 2px 8px #14282144}
 #zoom button{font:18px monospace;width:36px}
 #reset{border:0;background:none;color:#adc3b9;padding:4px}
 #stamp{font:15px monospace;color:#ffda9e}
-#stock{height:4px;background:#39504d;margin:12px 0}
-#remaining{height:100%;background:#8fbda8}
 @media(max-width:800px){
 header{height:50px;padding:0 12px}.logo{margin-right:8px}header strong{padding-left:8px;font-size:12px}
 header .en{display:none}main{display:block;height:auto}#view{height:54dvh;min-height:325px}
@@ -75,12 +74,8 @@ footer{bottom:8px;left:10px;right:10px}.pin{font-size:11px;padding:3px 5px}
 <div class="controls" id="weather"><button>晴朗</button><button>降雨</button><button>风暴潮</button></div>
 <p class="row">江面相对水位 <b id="level"></b></p><p class="row">陆地积水 <b id="wet"></b></p>
 <div class="controls"><button id="step">推进 1 小时</button><button id="auto">连续推演</button></div></section>
-<section id="action"><div class="row"><h2>回收指令</h2><small>机械体 0372</small></div>
-<select id="place" aria-label="采集地点"></select>
-<p id="notes"></p>
-<div class="row"><span id="material"></span><b id="amount"></b></div><div id="stock"><div id="remaining"></div></div>
-<div class="row">单次成功率 <b id="odds"></b></div>
-<button id="gather"></button><p class="row">已回收合计 <b id="bag"></b></p></section>
+<section id="action"><h2>遗址观察</h2>
+<select id="place" aria-label="观察地点"></select><p id="notes"></p></section>
 <section><div class="row"><h2>观测记录</h2><small id="status"></small></div><ul id="feed" aria-live="polite"></ul></section>
 </aside>
 </main>
@@ -92,7 +87,7 @@ function random(i,j,k=0){
   n=Math.imul(n^(n>>>15),2246822519);
   return ((n^(n>>>13))>>>0)/4294967296;
 }
-let cells,sites,tide,bay=false,hideModels=false;
+let cells,sites,tide,bay=false;
 // 一个环境格细分成 20×20 根体素柱。地基连续，地面以上允许空洞与悬挑。
 const size=1920,center=size/2,area=size*size;
 let ground,tint;
@@ -664,7 +659,7 @@ function build(){
       }
     }
   }
-  if(!hideModels){
+  {
     if(!bay)ship();
     if(!bay)for(const [dx,dy,type] of [[19,-28,0],[36,-55,1],[55,-76,2]]){
       const p=sites[1],i=p.i+Math.round(dx/10),j=p.j+Math.round(dy/10);
@@ -676,7 +671,7 @@ function build(){
       const x=(c.i-19)*10,y=(c.j-19)*10,z=3+Math.round(c.elevation*3.2)/2;
       if(bay)structure(c,x,y,z,[14,23,16,12][k],[66,45,26,11][k],()=>[rainbow,mediaHall,wharf,battery][k](x,y,z));
       else structure(c,x,y,z,[20,13,12,20][k],[45,86,26,14][k],()=>[clock,pearl,crane,bridge][k](x,y,z));
-      for(let i=0;i<c.stock;i++)cuboid(x+i*3-4,y+7,Math.max(c.z,z)+1,2,2,3,23);
+
     });
   }
   // 积雪和灰层覆盖体素柱最上方的树冠与楼板。
@@ -826,7 +821,7 @@ onmessage=({data})=>{
   }else if(data.port){
     peers.push(data.port);
   }else if(data.cells){
-    hideModels=data.hideModels;bay=data.bay;prepare(data.cells,data.tide);
+    bay=data.bay;prepare(data.cells,data.tide);
     for(const peer of peers)peer.postMessage({columns,ranges});
     postMessage({ready:true});
   }else if(data.columns){
@@ -1107,7 +1102,7 @@ function siteEvents(cells, cfg, random){
       if(c.bed) continue;
       if(c.depth>.12) wetCount++;
       if(c.name && (before>.35)!==(c.depth>.35))
-        log(c.name+(c.depth>.35?'被淹，回收难度上升。':'积水回落。'));
+        log(c.name+(c.depth>.35?'被淹。':'积水回落。'));
       if(c.depth>.5) c.silt=1;
       else c.silt=Math.max(0,c.silt-.02);
       const exposure=scenario==='typhoon'?c.wind*.21:weather===2?.028:0;
@@ -1139,7 +1134,10 @@ function siteEvents(cells, cfg, random){
 }
 // END SITE EVENTS
 const W=1120;
-const tokyo=typeof location!=='undefined' && new URLSearchParams(location.search).get('city')==='tokyo';
+const tokyo=history.state?.city==='tokyo';
+if(location.search || location.hash || location.pathname.endsWith('/index.html')){
+  history.replaceState({city:tokyo?'tokyo':'shanghai'},'',location.pathname.replace(/index[.]html$/,''));
+}
 const points=tokyo?[
   ['彩虹大桥',200,160,'钢索','悬索还挂在两座塔柱上，断裂的桥面垂向海湾。',.68],
   ['球形展望室',380,530,'合金','旧电视台的球壳嵌在连廊间，海风剥去了部分外板。',.72],
@@ -1157,7 +1155,7 @@ function random(i,j,k=0){
   n=Math.imul(n^(n>>>15),2246822519);
   return ((n^(n>>>13))>>>0)/4294967296;
 }
-let hour,weather,tide,bag,attempt,selected,records,wetCount,interval;
+let hour,weather,tide,selected,records,wetCount,interval;
 const cells=[],byKey=new Map();
 const key=(i,j)=>i*1000+j;
 for(let sum=-8;sum<=84;sum++){
@@ -1214,18 +1212,11 @@ const scenarios={
 };
 let scenario='',age=0;
 const effects=$('scenario');
-const blind=new URLSearchParams(location.search).has('blind');
-if(blind){
-  const style=document.createElement('style');
-  style.textContent='header,aside,footer,.title,.pin{display:none!important}main{display:block;height:100dvh}#view{height:100%}';
-  document.head.append(style);
-}
 const city=$('city');
 city.value=tokyo?'tokyo':'shanghai';
 city.onchange=()=>{
-  const url=new URL(location.href);
-  url.searchParams.set('city',city.value);
-  location.assign(url.href);
+  history.replaceState({city:city.value},'');
+  location.reload();
 };
 if(tokyo){
   document.title='0P · 东京｜台场遗址';
@@ -1294,11 +1285,11 @@ function reset(eventName=''){
   interval=null;
 
   scenario=eventName;age=0;shock=0;
-  hour=weather=tide=bag=attempt=wetCount=0;
+  hour=weather=tide=wetCount=0;
   selected=2;
   records=[];
   hazards.reset(scenario);
-  for(const c of cells)c.stock=4;
+
   // END SIM RESET
   startScene();
 }
@@ -1317,25 +1308,7 @@ function startScene(){
     refresh();
     return;
   }
-  log(tokyo?'海湾平静，四处遗址可供回收。':'江面平静，四处遗址可供回收。');
-  refresh();
-}
-function quote(){
-  const c=sites[selected];
-  if(c.fire || c.hot)return {chance:0,cost:0};
-  const penalty=.18*c.snow+.15*c.ash+.16*c.sand+(c.crack?.15:0)+Math.min(.25,c.debris*.12);
-  const chance=Math.round(100*clamp(points[selected][5]-penalty-.09*weather-Math.min(.36,c.depth*.4)-(c.damaged?.08:0),.12,.95));
-  return {chance,cost:Math.ceil(180/chance)};
-}
-function gather(){
-  const c=sites[selected],p=points[selected];
-  if(!c.stock) return;
-  const {chance,cost}=quote();
-  if(!chance)return;
-  const success=random(hour,selected,++attempt)*100<chance;
-  for(let i=0;i<cost;i++) advance();
-  if(success){ c.stock--;bag++; }
-  log(p[0]+' · '+(success?p[3]+' +1':'回收未成功')+'，耗时 '+cost+' 小时。');
+  log(tokyo?'海湾平静，四处遗址可供观察。':'江面平静，四处遗址可供观察。');
   refresh();
 }
 const radians=Math.PI/180;
@@ -1343,9 +1316,9 @@ const maxZoom=1.5;
 let yaw,pitch,zoom,focusX,focusY,grid=false,pins=true;
 function frame(){
   yaw=45*radians;
-  pitch=(blind||tokyo?36:32)*radians;
+  pitch=(tokyo?36:32)*radians;
   zoom=1;
-  focusX=focusY=blind?-65:tokyo?-75:-126;
+  focusX=focusY=tokyo?-75:-126;
   draw();
 }
 function camera(){
@@ -1396,7 +1369,7 @@ function dispatch(){
     rebuild=false;
     const snapshot=cells.map(({adjacent,...cell})=>cell);
     remaining=count;
-    workers[0].postMessage({cells:snapshot,tide,bay:tokyo,hideModels:blind});
+    workers[0].postMessage({cells:snapshot,tide,bay:tokyo});
     return;
   }
   if(!ready || !dirty)return;
@@ -1704,22 +1677,14 @@ function choose(k){
   draw();update();
 }
 function update(){
-  const c=sites[selected],point=points[selected],{chance,cost}=quote();
+  const c=sites[selected],point=points[selected];
   $('stamp').textContent='D'+String(1+Math.floor(hour/24)).padStart(2,'0')+'　'+String(hour%24).padStart(2,'0')+':00';
   $('place').value=selected;
   const buildings=cells.filter(c=>c.structure);
   $('ruins').textContent=buildings.filter(c=>!c.integrity).length+' / '+buildings.length+' 座';
-  $('notes').textContent=c.integrity?'结构完整度 '+Number(c.integrity.toFixed(2))+'% · '+point[4]:'已坍塌 · 可在瓦砾中回收剩余材料。';
-  $('material').textContent=point[3]+'存量';
-  $('amount').textContent=c.stock+' / 4';
-  $('remaining').style.width=c.stock*25+'%';
-  $('odds').textContent=c.stock?chance+'%':'已采尽';
-  $('gather').textContent=c.stock?'回收'+point[3]+'　·　'+cost+' 小时':'现场已清空';
-  $('gather').disabled=!c.stock || !chance;
-  if(!chance)$('gather').textContent=c.hot?'熔岩尚未冷却':'火势尚未熄灭';
+  $('notes').textContent=c.integrity?'结构完整度 '+Number(c.integrity.toFixed(2))+'% · '+point[4]:'已坍塌 · 仅余瓦砾。';
   $('effect').textContent=scenario?scenarios[scenario][0]+' · '+age+' h　'+describe():'';
   $('play').textContent=scenario===effects.value?'重演':'试演';
-  $('bag').textContent=bag+' 份';
   $('status').textContent=!c.integrity?'已坍塌':c.depth>.35?'遗址被淹':c.damaged?'遗址受损':'';
   $('level').textContent=(scenario==='wave'?Math.max(...cells.filter(c=>c.bed).map(c=>tide+c.runup)):tide).toFixed(2)+' m';
   $('wet').textContent=wetCount+' 格';
@@ -1739,7 +1704,7 @@ function tick(){
   else refresh();
 }
 effects.onchange=()=>{
-  $('forecast').textContent=scenarios[effects.value][2]+($('keep').checked?' 保留当前损伤和库存。':' 试演将重置本地场景。');
+  $('forecast').textContent=scenarios[effects.value][2]+($('keep').checked?' 保留当前地表与损伤。':' 试演将重置本地场景。');
   $('play').textContent=scenario===effects.value?'重演':'试演';
 };
 effects.onchange();
@@ -1759,7 +1724,7 @@ $('auto').onclick=()=>{
 $('step').onclick=tick;
 $('reset').onclick=()=>{reset();frame()};
 $('place').onchange=e=>choose(Number(e.target.value));
-$('gather').onclick=gather;
+
 [...$('weather').children].forEach((button,i)=>button.onclick=()=>{
   scenario='';age=0;weather=i;log('天气切换为'+button.textContent+'，推进一小时。');tick();
 });
@@ -1819,6 +1784,6 @@ canvas.onlostpointercapture=e=>{
 window.onresize=draw;
 frame();
 reset();
-if(!blind && canvas.clientWidth<600)choose(selected);
+if(canvas.clientWidth<600)choose(selected);
 </script>
 </body></html>
