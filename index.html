@@ -69,7 +69,7 @@ footer{bottom:8px;left:10px;right:10px}.pin{font-size:11px;padding:3px 5px}
 <footer><div id="zoom"><button id="minus" aria-label="缩小">−</button> <button id="fit" aria-label="复位视角" title="复位视角">◎</button> <button id="plus" aria-label="放大">+</button></div><span class="hint">右键旋转与俯仰 · 左键平移 · 滚轮缩放</span><div><button id="pins">隐藏标注</button> <button id="grid">地块</button></div></footer>
 </div>
 <aside>
-<section><div class="row"><h2>环境推演</h2><small>本地样板</small></div>
+<section><div class="row"><h2>环境推演</h2><select id="city" aria-label="切换地区，重置本地试演" title="切换地区将重置本地试演"><option value="shanghai">上海 · 黄浦江</option><option value="tokyo">东京 · 台场</option></select></div>
 <div class="row" id="demo"><select id="scenario" aria-label="自然事件"></select><button id="play">试演</button></div>
 <p id="forecast"></p><label><input id="keep" type="checkbox"> 接着当前地表试演</label><p class="row">建筑坍塌 <b id="ruins"></b></p><div id="effect" aria-live="polite"></div>
 <div class="controls" id="weather"><button>晴朗</button><button>降雨</button><button>风暴潮</button></div>
@@ -92,7 +92,7 @@ function random(i,j,k=0){
   n=Math.imul(n^(n>>>15),2246822519);
   return ((n^(n>>>13))>>>0)/4294967296;
 }
-let cells,sites,tide;
+let cells,sites,tide,bay=false;
 // 一个环境格细分成 20×20 根体素柱。地基连续，地面以上允许空洞与悬挑。
 const size=1920,center=size/2,area=size*size;
 let ground,tint;
@@ -336,6 +336,92 @@ function ship(){
   beam(-33,-14,19,-8,-12,13,14);
   for(let i=-6;i<1;i++)put(i,-8,10,14);
 }
+// 台场。桥的纵轴在体素网格上斜穿内湾，塔柱、拉索与断面均可环视。
+function rainbow(x,y,z){
+  const axis=u=>y-Math.round(u*.52);
+  const deck=u=>15+Math.round(6*Math.max(0,Math.min(1,(u+30)/94,(290-u)/110)));
+  for(let u=-42;u<301;u++){
+    const a=x+u,b=axis(u),level=deck(u);
+    if(u%26===0 && (u<45 || u>205)){
+      cuboid(a-1,b-3,1,3,7,level-2,30);
+      cuboid(a-2,b-5,level-3,5,11,2,12);
+    }
+    if(u>147 && u<170 || u>241 && u<250)continue;
+    const h=level-Math.max(0,u<150?u-135:181-u);
+    cuboid(a,b-4,h,1,9,1,10);
+    for(const v of [-4,4]){
+      put(a,b+v,h-2,30);put(a,b+v,h+1,12);
+      if(u%4===0)cuboid(a,b+v,h-2,1,1,3,51);
+    }
+    if(u%7<3)put(a,b,h+1,36);
+    if(random(u,x)>.94)canopy(a,b-2,h+1,2);
+  }
+  for(const u of [54,196]){
+    const a=x+u,b=axis(u);
+    cuboid(a-5,b-10,1,11,21,6,13);
+    for(const v of [-8,8]){
+      cuboid(a-2,b+v-2,6,5,5,60,50);
+      cuboid(a+2,b+v-2,8,1,5,56,12);
+      for(let k=0;k<4;k++)beam(a+k-2,b+v+3,40,a+k-2,b+v+3,29+k*2,19);
+      cuboid(a-2,b+v-2,61,4,4,2,25);
+    }
+    for(const h of [17,39,57,64])cuboid(a-2,b-8,h,5,17,3,12);
+    for(const side of [-1,1])beam(a,b+side*8,40,a,b,47,30);
+    canopy(a,b+6,41,3);
+  }
+  for(const side of [-1,1]){
+    const cable=u=>u<54?18+46*((u+30)/84)**2:u>196?18+46*((280-u)/84)**2:27+37*((u-125)/71)**2;
+    for(let u=-30;u<280;u++){
+      const a=x+u,b=axis(u)+side*7,h=cable(u);
+      beam(a,b,h,a+1,axis(u+1)+side*7,cable(u+1),12);
+      if(u%6===0)beam(a,b,h,a,axis(u)+side*4,u>147&&u<170?11:deck(u),30);
+    }
+  }
+}
+function mediaHall(x,y,z){
+  for(const side of [-1,1]){
+    const a=x+side*22;
+    for(let h=0;h<43;h++){
+      for(let i=-8;i<=8;i++)for(let j=-9;j<=9;j++){
+        if(Math.abs(i)<8 && Math.abs(j)<9 && h%5)continue;
+        if(side===1 && i+j>6 && h>21+i*.4 && i%4)continue;
+        put(a+i,y+j,z+h,h%5===0||i%4===0?50:h%5===1?30:51);
+      }
+    }
+    canopy(a-3,y+7,z+43,4);
+    for(let j=0;j<5;j++)beam(a+j,y+10,z+42,a+j,y+10,z+33-j,19);
+  }
+  for(const h of [10,22,39]){
+    cuboid(x-23,y-4,z+h,46,8,3,30);
+    cuboid(x-23,y+4,z+h,46,1,1,12);
+    for(let i=-20;i<=20;i+=4)beam(x+i,y+4,z+h,x+i+4,y+4,z+h+3,50);
+  }
+  for(let a=-12;a<=12;a++)for(let b=-12;b<=12;b++)for(let h=-12;h<=12;h++){
+    const r=Math.hypot(a,b,h);
+    if(r>12||r<10.6||a+b>9&&h>3&&a%3)continue;
+    put(x+a,y+6+b,z+32+h,Math.abs(h)<2?28:h%4===0?30:h>3?31:50);
+  }
+  for(let i=-26;i<25;i+=5)cuboid(x+i,y+10,z,2,2,12,30);
+  cuboid(x-26,y+10,z+12,53,4,2,50);
+}
+function wharf(x,y,z){
+  for(const d of [-9,9]){
+    crane(x+d,y-d,z);
+    for(let i=0;i<4;i++)cuboid(x+d-6,y-d+7+i*3,z,7,2,3,i%2?25:29);
+  }
+}
+function battery(x,y,z){
+  for(let i=-12;i<=12;i++)for(const j of [-11,11]){
+    cuboid(x+i,y+j,z,1,2,2+Math.floor(random(i,j)*3),13);
+    cuboid(x+j,y+i,z,2,1,3,13);
+  }
+  for(const d of [-5,5]){
+    cuboid(x+d-3,y-3,z,6,6,4,30);
+    beam(x+d,y,z+4,x+d-4,y-8,z+6,14);
+    tree(x+d,y+4,z,4);
+  }
+}
+
 function structure(c,x,y,z,r,h,model){
   const hp=c.integrity;
   if(hp>0){
@@ -416,10 +502,10 @@ function build(){
       }
     }
     const {seed}=c,x=(c.i-19)*10,y=(c.j-19)*10;
-    if(sites.some(p=>Math.abs(c.x-p.x)+2*Math.abs(c.y-p.y)<52))continue;
+    if(sites.some(p=>Math.abs(c.x-p.x)+2*Math.abs(c.y-p.y)<(bay?94:52)))continue;
     const base=3+Math.round(c.elevation*3.2)/2;
     const woodland=.37+.28*Math.sin(x*.037)*Math.cos(y*.034)+.09*Math.sin((x+y)*.1);
-    if(c.bank>0 && Math.abs(c.x-280)<190 && Math.abs(c.y-525)<22)continue;
+    if(!bay && c.bank>0 && Math.abs(c.x-280)<190 && Math.abs(c.y-525)<22)continue;
     if(!c.structure && c.damaged && !c.road && seed>woodland && !c.burnt && !c.fire && c.depth<.6){
       const a=x+(seed>.65?6:-5),b=y+Math.round(seed*6);
       beam(x,y,base+3,a,b,base+1,21);
@@ -431,7 +517,7 @@ function build(){
     }
     if(c.structure==="block"){
       const tall=c.bank<0 && c.distance>56 && random(x,y)>.72;
-      const floors=tall?6:2+Math.floor(seed*17)%3;
+      const floors=bay && c.y<170?4+Math.floor(random(x,y)*6):tall?6:2+Math.floor(seed*17)%3;
       structure(c,x,y,base,6,floors*5,()=>ruin(x-4,y-4,base,floors,2,random(x,y)));
     }else if(seed>.32 && c.depth<.8){
       for(let k=0;k<10;k++){
@@ -440,8 +526,8 @@ function build(){
       }
     }
   }
-  ship();
-  for(const [dx,dy,type] of [[19,-28,0],[36,-55,1],[55,-76,2]]){
+  if(!bay)ship();
+  if(!bay)for(const [dx,dy,type] of [[19,-28,0],[36,-55,1],[55,-76,2]]){
     const p=sites[1],i=p.i+Math.round(dx/10),j=p.j+Math.round(dy/10);
     const c=cells.find(q=>q.i===i && q.j===j);
     const x=(p.i-19)*10+dx,y=(p.j-19)*10+dy,z=3+Math.round(c.elevation*3.2)/2;
@@ -449,7 +535,8 @@ function build(){
   }
   sites.forEach((c,k)=>{
     const x=(c.i-19)*10,y=(c.j-19)*10,z=3+Math.round(c.elevation*3.2)/2;
-    structure(c,x,y,z,[20,13,12,20][k],[45,86,26,14][k],()=>[clock,pearl,crane,bridge][k](x,y,z));
+    if(bay)structure(c,x,y,z,[14,23,16,12][k],[66,45,26,11][k],()=>[rainbow,mediaHall,wharf,battery][k](x,y,z));
+    else structure(c,x,y,z,[20,13,12,20][k],[45,86,26,14][k],()=>[clock,pearl,crane,bridge][k](x,y,z));
     for(let i=0;i<c.stock;i++)cuboid(x+i*3-4,y+7,Math.max(c.z,z)+1,2,2,3,23);
   });
   // 积雪和灰层覆盖体素柱最上方的树冠与楼板。
@@ -598,7 +685,7 @@ onmessage=({data})=>{
   }else if(data.port){
     peers.push(data.port);
   }else if(data.cells){
-    prepare(data.cells,data.tide);
+    bay=data.bay;prepare(data.cells,data.tide);
     for(const peer of peers)peer.postMessage({columns,ranges});
     postMessage({ready:true});
   }else if(data.columns){
@@ -736,6 +823,9 @@ function siteEvents(cells, cfg, random){
         fire:0,burnt:false,hot:0,rock:false,debris:0,moving:0,deposit:0});
     }
   }
+  function monthlyWear(c){
+    return Math.round(16.1*(.84+.32*(c.exposure??.5)))/100;
+  }
   function step({scenario='',age=0,hour,weather=0,tide=0},log=()=>{}){
     let shock=0,wetCount=0;
     function beginSlide(){
@@ -871,12 +961,15 @@ function siteEvents(cells, cfg, random){
     let collapsed=0;
     for(const c of cells){
       if(!c.structure || !c.integrity)continue;
-      const stress=(shock && c.shaking?(c.crack?83*shock:36*c.shaking):0)
-        + Math.max(0,c.wind-.36)**2*60 + (c.hot?65:c.fire?16:0)
-        + (c.moving>0?24:0) + Math.max(0,c.depth-1.1)*(.95+14*c.wave);
-      const loss=Math.round(stress*(c.fragility??1));
+      // 每月结算风化，灾害按实际暴露逐时叠加。使用万分比避免小损伤被抹去。
+      const impact=(shock && c.shaking?(c.crack?12*shock:4*c.shaking):0)
+        + (c.hot?7:c.fire?1.2:0) + (c.moving>0?3:0)
+        + Math.max(0,c.depth-1.1)*(.004+1.8*c.wave)
+        + Math.max(0,c.wind-.36)**2*.24;
+      const wear=hour>0 && hour%720===0?monthlyWear(c):0;
+      const loss=Math.round((impact*(c.fragility??1)+wear)*100);
       if(!loss)continue;
-      c.integrity=Math.max(0,c.integrity-loss);
+      c.integrity=Math.max(0,Math.round(c.integrity*100)-loss)/100;
       if(c.integrity<75)c.damaged=true;
       if(!c.integrity){
         collapsed++;
@@ -885,11 +978,17 @@ function siteEvents(cells, cfg, random){
     }
     return {scenario,hour,weather,age,tide,shock,wetCount,collapsed};
   }
-  return {force,spread,reset,step};
+  return {force,spread,reset,step,monthlyWear};
 }
 // END SITE EVENTS
 const W=1120;
-const points=[
+const tokyo=typeof location!=='undefined' && new URLSearchParams(location.search).get('city')==='tokyo';
+const points=tokyo?[
+  ['彩虹大桥',200,160,'钢索','悬索还挂在两座塔柱上，断裂的桥面垂向海湾。',.68],
+  ['球形展望室',380,530,'合金','旧电视台的球壳嵌在连廊间，海风剥去了部分外板。',.72],
+  ['青海码头',940,510,'钢材','轨道伸入盐沼，成排的货箱已经锈穿。',.76],
+  ['海上炮台',660,350,'铜件','石垒围起一片孤林。潮水从炮位缺口漫入。',.52]
+]:[
   ['外滩钟楼',280,520,'铜件','钟面停在旧时刻。落在台阶上的铜板，仍能看见铆钉孔。',.85],
   ['浦东塔群',700,170,'合金','塔身的球形骨架已经露出，铝合金蒙皮散落在树丛里。',.64],
   ['旧货码头',880,420,'钢材','门机的吊钩悬在江面。潮水会淹没堆场最下层的钢梁。',.76],
@@ -908,13 +1007,20 @@ for(let sum=-8;sum<=84;sum++){
   for(let i=-30;i<=80;i++){
     const j=sum-i,x=560+(i-j)*20,y=sum*10;
     if(x < -360 || x>W+360) continue;
-    const bank=y-(340-.16*(x-560)+40*Math.sin(x/150));
-    const distance=Math.abs(bank)-82-9*Math.sin(x/72);
+    const bank=tokyo?y-300:y-(340-.16*(x-560)+40*Math.sin(x/150));
+    // 台场湾：远岸、填海陆块、港池、岛垒和防波堤。正值为陆地。
+    const box=(cx,cy,w,h)=>Math.min(w-Math.abs(x-cx),2*(h-Math.abs(y-cy)));
+    const distance=tokyo?Math.max(
+      (166+21*Math.sin(x*.012)-y)*1.65,
+      Math.min((y-456-24*Math.sin(x*.01))*1.6,Math.max(728-x,x-803,y-630)),
+      box(1110,395,136,150),box(932,529,94,92),box(660,350,94,45),
+      box(282,321,92,23),box(873,386,88,12),box(-38,344,106,65)
+    ):Math.abs(bank)-82-9*Math.sin(x/72);
     const site=points.findIndex(p=>Math.abs(p[1]-x)+Math.abs(p[2]-y)*2<19);
     const seed=random(i,j);
     const road=i%6===0 || j%6===0;
     const bed=distance<0 && site<0;
-    const elevation=bed?-2:site===2?.45:.25+Math.max(0,distance)*.012+seed*.55;
+    const elevation=bed?-2:tokyo?.34+Math.min(3.7,distance*.013)+seed*.37:site===2?.45:.25+Math.max(0,distance)*.012+seed*.55;
     const cell={i,j,x,y,seed,site,road,bed,elevation,distance,bank,initial:elevation};
     cells.push(cell);
     byKey.set(key(i,j),cell);
@@ -928,7 +1034,7 @@ function log(message){
   records.unshift([hour,message]);
   records.length=Math.min(6,records.length);
 }
-// 上海本地试演。按小时展示压缩后的事件过程，不推算真实发生概率。
+// 地区本地试演。按小时展示压缩后的事件过程，不推算真实发生概率。
 const scenarios={
   typhoon:['台风过境',12,'风眼横穿两岸，登陆后风势减弱，低地仍有积水。'],
   fire:['山火',14,'火线顺风蔓延，水面阻断传播，火熄后留下焦土。'],
@@ -951,6 +1057,21 @@ const scenarios={
 };
 let scenario='',age=0;
 const effects=$('scenario');
+const city=$('city');
+city.value=tokyo?'tokyo':'shanghai';
+city.onchange=()=>{
+  const url=new URL(location.href);
+  url.searchParams.set('city',city.value);
+  location.assign(url.href);
+};
+if(tokyo){
+  document.title='0P · 东京｜台场遗址';
+  document.querySelector('.title small').textContent='TOKYO　/　台场遗址';
+  document.querySelector('h1').textContent='东京';
+  canvas.setAttribute('aria-label','东京台场地块，右键拖动旋转和俯仰，左键平移，滚轮缩放');
+  $('level').parentElement.firstChild.textContent='海湾相对水位 ';
+  for(const entry of Object.values(scenarios))entry[2]=entry[2].replace('江口','湾口').replace('江面','海面').replace('江岸','海岸');
+}
 for(const [key,[name]] of Object.entries(scenarios))effects.add(new Option(name,key));
 function distanceTo(cell,x,y){
   return Math.hypot(cell.x-x,(cell.y-y)*1.7);
@@ -958,19 +1079,22 @@ function distanceTo(cell,x,y){
 function covered(c){
   return c.bed || c.depth>.12;
 }
-const region={aspect:1.7,inlet:[1480,178],speed:25,track:[1270,274,-124,18,178],
+const region=tokyo?{aspect:1.7,inlet:[1460,222],speed:23,track:[1200,580,-112,-40,187],
+  fault:[412,520,-.08,112],vent:[495,582,66],ignition:[430,538,76],wind:[-.8,.4],slide:[306,575,100],
+  dust:[-140,190,210],uplift:[.25,807],coastal:c=>c.y>300,shore:[440,490],ash:[-150,196]}:{aspect:1.7,inlet:[1480,178],speed:25,track:[1270,274,-124,18,178],
   fault:[360,490,.24,120],vent:[530,595,77],ignition:[438,520,76],wind:[1,-.28],slide:[390,570,105],
   dust:[0,170,250],uplift:[.6,745],coastal:c=>c.bank>0,shore:[540,580],ash:[0,210]};
-const towers=[[19,-28,0],[36,-55,1],[55,-76,2]];
+const towers=tokyo?[]:[[19,-28,0],[36,-55,1],[55,-76,2]];
 for(const c of cells){
   const x=(c.i-19)*10,y=(c.j-19)*10;
-  const onBund=c.bank>0 && Math.abs(c.x-280)<190 && Math.abs(c.y-525)<22;
-  const near=sites.some(p=>Math.abs(c.x-p.x)+2*Math.abs(c.y-p.y)<52);
+  const onBund=!tokyo && c.bank>0 && Math.abs(c.x-280)<190 && Math.abs(c.y-525)<22;
+  const near=sites.some(p=>Math.abs(c.x-p.x)+2*Math.abs(c.y-p.y)<(tokyo?94:52));
   const tower=towers.findIndex(([a,b])=>c.i===sites[1].i+Math.round(a/10)&&c.j===sites[1].j+Math.round(b/10));
-  const block=.75+.085*Math.sin(Math.floor(c.i/6)*8+Math.floor(c.j/6)*13);
+  const block=(tokyo?(c.y<210?.58:c.y<455?1.2:.70):.75)+.085*Math.sin(Math.floor(c.i/6)*8+Math.floor(c.j/6)*13);
   const lot=!c.bed && !near && !onBund && !c.road && c.distance>14 && c.seed>block;
   c.structure=c.site>=0?'landmark':tower>=0?'tower':lot?'block':'';
   c.name=c.site>=0?points[c.site][0]:['退台塔楼','门形高楼','旋塔'][tower];
+  c.exposure=random(c.i,c.j,947);
   c.fragility=c.site>=0?[1.12,1.32,2.1,1.75][c.site]:.85+random(c.i,c.j,43)*1.3;
 }
 const hazards=siteEvents(cells,region,random);
@@ -1030,7 +1154,7 @@ function startScene(){
     refresh();
     return;
   }
-  log('江面平静，四处遗址可供回收。');
+  log(tokyo?'海湾平静，四处遗址可供回收。':'江面平静，四处遗址可供回收。');
   refresh();
 }
 function quote(){
@@ -1056,9 +1180,9 @@ const maxZoom=1.5;
 let yaw,pitch,zoom,focusX,focusY,grid=false,pins=true;
 function frame(){
   yaw=45*radians;
-  pitch=32*radians;
+  pitch=(tokyo?36:32)*radians;
   zoom=1;
-  focusX=-126;focusY=-126;
+  focusX=focusY=tokyo?-75:-126;
   draw();
 }
 function camera(){
@@ -1109,7 +1233,7 @@ function dispatch(){
     rebuild=false;
     const snapshot=cells.map(({adjacent,...cell})=>cell);
     remaining=count;
-    workers[0].postMessage({cells:snapshot,tide});
+    workers[0].postMessage({cells:snapshot,tide,bay:tokyo});
     return;
   }
   if(!ready || !dirty)return;
@@ -1421,7 +1545,7 @@ function update(){
   $('place').value=selected;
   const buildings=cells.filter(c=>c.structure);
   $('ruins').textContent=buildings.filter(c=>!c.integrity).length+' / '+buildings.length+' 座';
-  $('notes').textContent=c.integrity?'结构完整度 '+c.integrity+'% · '+point[4]:'已坍塌 · 可在瓦砾中回收剩余材料。';
+  $('notes').textContent=c.integrity?'结构完整度 '+Number(c.integrity.toFixed(2))+'% · '+point[4]:'已坍塌 · 可在瓦砾中回收剩余材料。';
   $('material').textContent=point[3]+'存量';
   $('amount').textContent=c.stock+' / 4';
   $('remaining').style.width=c.stock*25+'%';
