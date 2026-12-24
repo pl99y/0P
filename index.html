@@ -36,6 +36,9 @@ time{font:12px/1.8 monospace;color:#8aa69f}
 #feed li:first-child{color:#f3d6a6}
 b{color:#f5d399;font-weight:500}
 footer{position:absolute;z-index:2;bottom:16px;left:18px;right:18px}
+.hint{font-size:12px;text-shadow:0 1px 4px #000;pointer-events:none}
+@media(max-width:960px){.hint{display:none}}
+footer{pointer-events:none}footer button{pointer-events:auto}
 footer button,.pin{background:#102425e8;box-shadow:0 2px 8px #14282144}
 .pin{position:absolute;transform:translate(-50%,-110%);white-space:nowrap;z-index:2;padding:3px 9px;font-size:12px;border-radius:3px;border-color:#e7edd577;letter-spacing:1px}
 .pin:after{content:'';position:absolute;left:50%;top:100%;height:12px;border-left:1px solid #fff}
@@ -56,9 +59,9 @@ footer{bottom:8px;left:10px;right:10px}.pin{font-size:11px;padding:3px 5px}
 <header><div><span class="logo">0P</span><strong>后人类地球</strong></div><span class="en">POSTHUMAN EARTH</span><div><span id="stamp"></span>　<button id="reset">重置</button></div></header>
 <main>
 <div id="view">
-<canvas id="map" aria-label="上海黄浦江地块，拖动平移，滚轮缩放"></canvas>
+<canvas id="map" aria-label="上海黄浦江地块，右键拖动旋转和俯仰，左键平移，滚轮缩放"></canvas>
 <div class="title"><small>SHANGHAI　/　黄浦江遗址</small><h1>上海</h1></div>
-<footer><div id="zoom"><button id="turn" aria-label="旋转视角" title="旋转视角">↻</button> <button id="minus" aria-label="缩小">−</button> <button id="fit" aria-label="全景">◎</button> <button id="plus" aria-label="放大">+</button></div><div><button id="pins">隐藏标注</button> <button id="grid">地块</button></div></footer>
+<footer><div id="zoom"><button id="minus" aria-label="缩小">−</button> <button id="fit" aria-label="复位视角" title="复位视角">◎</button> <button id="plus" aria-label="放大">+</button></div><span class="hint">右键旋转与俯仰 · 左键平移 · 滚轮缩放</span><div><button id="pins">隐藏标注</button> <button id="grid">地块</button></div></footer>
 </div>
 <aside>
 <section><div class="row"><h2>环境推演</h2><small>本地样板</small></div>
@@ -77,10 +80,7 @@ footer{bottom:8px;left:10px;right:10px}.pin{font-size:11px;padding:3px 5px}
 <script>
 const $=id=>document.getElementById(id);
 const canvas=$('map'), ctx=canvas.getContext('2d');
-const W=1120,H=760;
-const world=document.createElement('canvas');
-world.width=W; world.height=H;
-const g=world.getContext('2d');
+const W=1120;
 const points=[
   ['外滩钟楼',280,520,'铜件','钟面停在旧时刻。落在台阶上的铜板，仍能看见铆钉孔。',.85],
   ['浦东塔群',700,230,'合金','塔身的球形骨架已经露出，铝合金蒙皮散落在树丛里。',.64],
@@ -165,7 +165,7 @@ function advance(){
 function reset(){
   clearInterval(interval);
   interval=null;
-  turn=0;
+
   hour=weather=tide=bag=attempt=wetCount=0;
   selected=2;
   records=[];
@@ -188,11 +188,19 @@ function gather(){
   log(p[0]+' · '+(success?p[3]+' +1':'回收未成功')+'，耗时 '+cost+' 小时。');
   refresh();
 }
-// 一个环境格细分成 10×10 根体素柱。地基连续，地面以上允许空洞与悬挑。
-const size=960,center=size/2,area=size*size;
+// 一个环境格细分成 20×20 根体素柱。地基连续，地面以上允许空洞与悬挑。
+const size=1920,center=size/2,area=size*size;
 const ground=new Uint8Array(area), tint=new Uint8Array(area);
 const tops=new Uint8Array(area), shade=new Uint8Array(area);
-const chunks=new Map();
+const surface=new Uint8Array(area);
+// 每个 8×8×16 小块按需分配。空心结构只占用穿过它的块。
+const blocksPerRow=size/8;
+const blocks=new Array(blocksPerRow*blocksPerRow*16);
+const chunks=[];
+let used=0;
+function blockId(x,y,z){
+  return (((y>>3)*blocksPerRow+(x>>3))<<4)+(z>>4);
+}
 const index=(x,y)=>(x+center)+(y+center)*size;
 const palette=['000000','3b8580','438f88','589e94','84bbb0','aacbbb',
   '777151','8b885c','69654e','797972','575c53','a79871','bdb496','716957',
@@ -200,31 +208,44 @@ const palette=['000000','3b8580','438f88','589e94','84bbb0','aacbbb',
   'bd6d32','e89632','ffcb59','8e4830','a45132','d47a3b','334c50','4b6561',
   '82918a','d6c6a0','d9a353','b45541','704036','485956','b8b282','af936e'];
 const colors=palette.map(hex=>parseInt(hex,16));
-function put(x,y,z,color){
-  const n=index(x,y);
-  if(z<=ground[n] || z>=128)return;
-  const part=n>>8;
-  let a=chunks.get(part);
-  if(!a){a=new Uint8Array(32768);chunks.set(part,a)}
-  a[(n&255)*128+z]=color;
+function voxel(x,y,z,color){
+  x+=center;y+=center;
+  const n=x+y*size;
+  if(z<=ground[n] || z>=256 || x<0 || y<0 || x>=size || y>=size)return;
+  const id=blockId(x,y,z);
+  let block=blocks[id];
+  if(!block){
+    block=chunks[used]??=new Uint8Array(1024);
+    used++;
+    block.fill(0);
+    blocks[id]=block;
+  }
+  block[((y&7)*8+(x&7))*16+(z&15)]=color;
   tops[n]=Math.max(tops[n],z);
 }
+// 建模尺寸沿用旧单位，半格细节直接写入新网格。
 function cuboid(x,y,z,w,d,h,color){
-  for(let i=x;i<x+w;i++)for(let j=y;j<y+d;j++)
-    for(let k=z;k<z+h;k++)put(i,j,k,color);
+  for(let i=2*x;i<2*(x+w);i++)for(let j=2*y;j<2*(y+d);j++)
+    for(let k=2*z-1;k<2*(z+h)-1;k++)voxel(i,j,k,color);
 }
+function put(x,y,z,color){cuboid(x,y,z,1,1,1,color)}
 function beam(x,y,z,a,b,h,color){
-  const steps=Math.max(Math.abs(x-a),Math.abs(y-b),Math.abs(z-h),1);
+  const steps=Math.max(Math.abs(x-a),Math.abs(y-b),Math.abs(z-h),1)*2;
   for(let k=0;k<=steps;k++){
     const f=k/steps;
-    put(Math.round(x+(a-x)*f),Math.round(y+(b-y)*f),Math.round(z+(h-z)*f),color);
+    const ix=Math.round(2*(x+(a-x)*f)),iy=Math.round(2*(y+(b-y)*f));
+    const iz=Math.round(2*(z+(h-z)*f));
+    voxel(ix,iy,iz,color);
+    if(color!==14)voxel(ix,iy,iz-1,color);
   }
 }
 function canopy(x,y,z,r,autumn=false){
-  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++)for(let k=-r;k<=r;k++){
-    const s=random(x+i,y+j,z+k);
-    if(i*i+j*j+k*k>r*r*(.65+s*.6))continue;
-    put(x+i,y+j,z+k,autumn?22+Math.floor(clamp(k/r+1+s*.6,0,2)):k<0?19:16+(s>.65?1:0));
+  const radius=2*r;
+  for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++)for(let k=-radius;k<=radius;k++){
+    const s=random(2*x+i,2*y+j,2*z+k);
+    if(i*i+j*j+k*k>radius*radius*(.72+s*.49))continue;
+    const leaf=autumn?22+Math.floor(clamp(k/radius+1+s*.6,0,2)):k<0?19:16+(s>.65?1:0);
+    voxel(2*x+i,2*y+j,2*z+k,leaf);
   }
 }
 function tree(x,y,z,r){
@@ -243,8 +264,11 @@ function ruin(x,y,z,floors,span,seed){
     const max=Math.floor(floors*5*(.36+.65*i/width+.23*Math.sin(j*.6+seed*9)))+Math.floor(r*4);
     for(let h=1;h<=max;h++){
       const noise=random(u,v,h);
-      if(pillar)put(u,v,z+h,h+3>max?25:13);
-      else if(h%5===1 && h<max-1 && noise>.08)put(u,v,z+h,noise>.25?stone:13);
+      if(pillar){
+        if(h+3>max)cuboid(u,v,z+h,.5,.5,1,25);
+        else put(u,v,z+h,13);
+      }
+      else if(h%5===1 && h<max-1 && noise>.08)cuboid(u,v,z+h,1,1,.5,noise>.25?stone:13);
       else if(edge && noise>.25 && (h%5===2 || i%4+j%4===2))put(u,v,z+h,stone);
     }
     if(r>.75 && edge){
@@ -259,16 +283,17 @@ function pearl(x,y,z){
   for(const [a,b] of [[-9,0],[5,8],[4,-8]]){
     for(let h=1;h<=69;h++){
       const k=Math.max(.24,1-h/44);
-      cuboid(x+Math.round(a*k),y+Math.round(b*k),z+h,2,2,1,h%13===0?13:30);
+      cuboid(x+Math.round(2*a*k)/2,y+Math.round(2*b*k)/2,z+h,2,2,1,h%13===0?13:30);
     }
   }
   for(const [h,r] of [[32,10],[70,6]]){
-    for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++)for(let k=-r;k<=r;k++){
+    const radius=r*2;
+    for(let a=-radius;a<=radius;a++)for(let b=-radius;b<=radius;b++)for(let k=-radius;k<=radius;k++){
       const d=Math.hypot(a,b,k);
-      if(d>r || d<r-1.3)continue;
-      const rib=k%4===0 || Math.abs(a*b)%7===0;
-      if(!rib && (a+b>3 || random(a,b,k)<.62))continue;
-      put(x+a,y+b,z+h+k,Math.abs(k)<2?28:rib?34:33);
+      if(d>radius || d<radius-2)continue;
+      const rib=k%7===0 || Math.abs(a*b)%13===0;
+      if(!rib && (a+b>6 || random(a,b,k)<.62))continue;
+      voxel(x*2+a,y*2+b,(z+h)*2+k,Math.abs(k)<3?28:rib?34:33);
     }
     canopy(x-4,y+2,z+h+2,3);
   }
@@ -342,21 +367,21 @@ function ship(){
   for(let i=-6;i<1;i++)put(i,-8,10,14);
 }
 function build(){
-  for(const a of chunks.values())a.fill(0);
+  used=0;blocks.fill(null);
   tops.fill(0);ground.fill(0);tint.fill(0);
   for(const c of cells){
     const x=(c.i-19)*10,y=(c.j-19)*10;
     const submerged=c.bed || c.depth>.12;
-    const z=3+Math.round((submerged?(c.connected?tide:c.elevation+c.depth):c.elevation)*1.6);
-    for(let a=-5;a<5;a++)for(let b=-5;b<5;b++){
-      const u=x+a,v=y+b,n=index(u,v),r=random(u,v);
+    const z=6+Math.round((submerged?(c.connected?tide:c.elevation+c.depth):c.elevation)*3.2);
+    for(let a=-10;a<10;a++)for(let b=-10;b<10;b++){
+      const u=x*2+a,v=y*2+b,n=index(u,v),r=random(u,v);
       let color=c.road?10:c.silt?6:c.distance<13?11:15;
       if(submerged)color=r>.996?5:c.bed?1+(Math.sin(u*.17+v*.21)+r>.96?1:0):3;
       else if(r>.75)color=c.road?9:16;
-      ground[n]=tops[n]=z;
+      ground[n]=tops[n]=clamp(z+(!submerged && !c.road && r>.91?1:0),1,250);
       tint[n]=color;
     }
-    c.z=z;
+    c.z=z/2;
   }
   for(const c of cells){
     if(c.bed){
@@ -372,7 +397,7 @@ function build(){
     if(c.site>=0)continue;
     const {seed}=c,x=(c.i-19)*10,y=(c.j-19)*10;
     if(points.some(p=>Math.abs(c.x-p[1])+2*Math.abs(c.y-p[2])<52))continue;
-    const base=3+Math.round(c.elevation*1.6);
+    const base=3+Math.round(c.elevation*3.2)/2;
     const woodland=.47+.19*Math.sin(x*.048)*Math.cos(y*.062);
     if(seed>woodland && !c.road && !c.damaged){
       tree(x,y,base,3+Math.floor(random(y,x)*3));
@@ -390,82 +415,150 @@ function build(){
   }
   ship();
   sites.forEach((c,k)=>{
-    const x=(c.i-19)*10,y=(c.j-19)*10,z=3+Math.round(c.elevation*1.6);
+    const x=(c.i-19)*10,y=(c.j-19)*10,z=3+Math.round(c.elevation*3.2)/2;
     [clock,pearl,crane,bridge][k](x,y,z);
     for(let i=0;i<c.stock;i++)cuboid(x+i*3-4,y+7,Math.max(c.z,z)+1,2,2,3,23);
   });
 }
-let turn=0;
-function rotated(c){
-  const dx=c.x-W/2,dy=c.y-H/2;
-  return [[c.x,c.y],[560-dy*2,380+dx/2],[560-dx,380-dy],[560+dy*2,380-dx/2]][turn];
-}
-const frameData=g.createImageData(W,H);
-const pixels=new Uint32Array(frameData.data.buffer);
-function light(rgb,factor){
-  const r=Math.min(255,(rgb>>16)*factor);
-  const green=Math.min(255,((rgb>>8)&255)*factor);
-  const blue=Math.min(255,(rgb&255)*factor+7);
-  return (255<<24)|(blue<<16)|(green<<8)|r;
-}
+// 每根柱子只缓存同材质的连续区间，旋转时重复使用。
+const offsets=new Uint32Array(area+1);
+let runs=new Uint32Array(4*1024*1024);
 function paint(){
   build();
-  pixels.fill(0xff453122);
-  // 沿同一世界方向投下长阴影。旋转视角时光源固定。
-  for(let j=0;j<size;j++){
+  let count=0;
+  for(let y=0;y<size;y++){
     let ridge=0;
-    for(let i=0;i<size;i++){
-      const n=j*size+i;
+    for(let x=0;x<size;x++){
+      const n=y*size+x;
+      offsets[n]=count;
       shade[n]=Math.max(0,ridge);
       ridge=Math.max(tops[n],ridge)-1.24;
+      if(!ground[n])continue;
+      if(count+256>runs.length){
+        const next=new Uint32Array(runs.length*2);
+        next.set(runs);runs=next;
+      }
+      runs[count++]=(ground[n]<<8)|tint[n];
+      const address=((y&7)*8+(x&7))*16;
+      let last=0;
+      for(let z=ground[n]+1;z<=tops[n];z++){
+        const block=blocks[blockId(x,y,z)];
+        if(!block){last=0;z|=15;continue}
+        const color=block[address+(z&15)];
+        if(color){
+          if(last===color)runs[count-1]+=256;
+          else runs[count++]=((z-1)<<16)|(z<<8)|color;
+        }
+        last=color;
+      }
+      surface[n]=runs[count-1]&255;
     }
   }
-  const dx=[1,-size,-1,size][turn],dy=[size,1,-size,-1][turn];
-  const sunLeft=[.93,.64,.56,.71][turn],sunRight=[.56,.93,.71,.56][turn];
-  for(let sum=-380;sum<=466;sum++){
-    for(let diff=-280+(sum&1);diff<=280;diff+=2){
-      const n=index(0,0)+dx*((sum+diff)/2)+dy*((sum-diff)/2);
-      const floor=ground[n];
-      if(!floor)continue;
-      const a=chunks.get(n>>8);
-      const start=Math.max(1,Math.min(floor,ground[n+dx]+1,ground[n+dy]+1));
-      const variation=1+(random(n,17)-.5)*.09;
-      for(let z=start;z<=tops[n];z++){
-        const id=z<=floor?tint[n]:a[(n&255)*128+z];
-        if(!id)continue;
-        const x=560+diff*2,y=380+sum-z*2;
-        if(y<1 || y>=H-3 || x<2 || x>W-2)continue;
-        const p=y*W+x;
-        const rgb=colors[id];
-        const intensity=variation*(shade[n]>z ? (id<6?.78:.57) : 1);
-        const top=light(rgb,intensity*(id<6?1.04:1.21));
-        const left=id<6?top:light(rgb,intensity*sunLeft),right=id<6?top:light(rgb,intensity*sunRight);
-        pixels[p-W-1]=pixels[p-W]=top;
-        pixels[p-2]=pixels[p-1]=pixels[p]=pixels[p+1]=top;
-        pixels[p+W-2]=pixels[p+W-1]=pixels[p+W*2-1]=left;
-        pixels[p+W]=pixels[p+W+1]=pixels[p+W*2]=right;
+  offsets[area]=count;
+}
+const radians=Math.PI/180;
+let yaw,pitch,zoom,focusX,focusY,grid=false,pins=true;
+function frame(){
+  yaw=45*radians;
+  pitch=32*radians;
+  zoom=1;
+  focusX=-40;focusY=-40;
+  if(image)draw();
+}
+function camera(){
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  const s=Math.sin(yaw),c=Math.cos(yaw),rise=Math.sin(pitch),lift=Math.cos(pitch);
+  const scale=Math.max(w/870,h/(1080*rise))*zoom;
+  return {w,h,s,c,rise,lift,scale};
+}
+function illuminate(rgb,f){
+  const r=Math.min(255,(rgb>>>16)*f);
+  const green=Math.min(255,((rgb>>>8)&255)*f);
+  const b=Math.min(255,(rgb&255)*f+7);
+  return (255<<24)|(b<<16)|(green<<8)|r;
+}
+const shades=Array.from({length:64},(_,i)=>colors.map(rgb=>illuminate(rgb,i/40)));
+let image,pixels;
+// 正交相机按屏幕列穿过体素网格。按从远到近的顺序绘制每段的顶面和朝向相机的侧面。
+function render(cam,ratio,fast){
+  const {s,c,rise,lift}=cam;
+  const w=canvas.width,h=canvas.height;
+  if(!image || image.width!==w || image.height!==h){
+    image=ctx.createImageData(w,h);
+    pixels=new Uint32Array(image.data.buffer);
+  }
+  pixels.fill(0xff415744);
+  const scale=cam.scale*ratio;
+  const stepX=Math.sign(s),stepY=Math.sign(c);
+  const tx=s===0?Infinity:Math.abs(1/s),ty=c===0?Infinity:Math.abs(1/c);
+  const vertical=scale*lift,forward=scale*rise;
+  const left=stepX>0?22:36,right=stepY>0?34:23;
+  const start=-h/(2*forward)-2;
+  const end=-start+200*lift/rise;
+  if(fast && scale<1.5){
+    // 拖动时从前向后绘制高度轮廓，跳过已被近景遮挡的像素。
+    const stride=Math.min(2.5,1.15/scale);
+    for(let u=0;u<w;u++){
+      const side=(u+.5-w/2)/scale;
+      const x0=focusX+center+c*side,y0=focusY+center-s*side;
+      let bottom=h;
+      for(let t=end;t>=start-stride && bottom>0;t-=stride){
+        const x=Math.floor(x0+s*t),y=Math.floor(y0+c*t);
+        if(x<0 || y<0 || x>=size || y>=size)continue;
+        const n=x+y*size;
+        if(!ground[n])continue;
+        const top=Math.max(0,Math.round(h/2+t*forward-tops[n]*vertical));
+        if(top>=bottom)continue;
+        const id=surface[n],dark=shade[n]>tops[n];
+        const roof=shades[dark?28:id<6?42:47][id];
+        const wall=shades[dark?18:29][id];
+        const split=top+Math.ceil(stride*forward);
+        while(bottom>top){
+          bottom--;
+          pixels[bottom*w+u]=bottom<split || id<6?roof:wall;
+        }
       }
     }
+    ctx.putImageData(image,0,0);
+    return;
   }
-  g.putImageData(frameData,0,0);
-  const haze=g.createLinearGradient(0,0,0,460);
-  haze.addColorStop(0,'#ffdfab73');haze.addColorStop(.52,'#ffecbe24');haze.addColorStop(1,'#ffdfa000');
-  g.fillStyle=haze;g.fillRect(0,0,W,H);
-  if(weather){
-    g.fillStyle=weather===2?'#102d4b67':'#23445955';g.fillRect(0,0,W,H);
-    g.strokeStyle='#cef4ff55';g.lineWidth=1;g.beginPath();
-    for(let i=0;i<weather*1400;i++){
-      const x=random(i,1)*W,y=random(i,hour)*H;
-      g.moveTo(x,y);g.lineTo(x-weather*2,y+weather*4);
+  for(let u=0;u<w;u++){
+    const side=(u+.5-w/2)/scale;
+    const x0=focusX+center+c*side+s*start;
+    const y0=focusY+center-s*side+c*start;
+    let x=Math.floor(x0),y=Math.floor(y0);
+    let nextX=s===0?Infinity:start+tx*(s>0?x+1-x0:x0-x);
+    let nextY=c===0?Infinity:start+ty*(c>0?y+1-y0:y0-y);
+    let back=h/2+start*forward;
+    while(back<h/2+end*forward){
+      const acrossX=nextX<nextY;
+      const front=h/2+(acrossX?nextX:nextY)*forward;
+      const n=x+y*size;
+      if(x>=0 && y>=0 && x<size && y<size && ground[n]){
+        const edge=acrossX?left:right;
+        const variation=((x*31^y*17)%5)-2;
+        const limit=offsets[n+1];
+        for(let k=offsets[n];k<limit;k++){
+          const run=runs[k],base=run>>>16,z=(run>>>8)&255,id=run&255;
+          const first=Math.max(0,Math.round(back-z*vertical));
+          if(first>=h)continue;
+          const split=Math.min(h,Math.round(front-z*vertical));
+          const stop=Math.min(h,Math.round(front-base*vertical));
+          if(stop<=first)continue;
+          const shadow=shade[n]>z;
+          const roof=shades[(shadow?(id<6?34:27):id<6?42:49)+variation][id];
+          const wall=id<6?roof:shades[(shadow?edge-9:edge)+variation][id];
+          let v=first;
+          for(;v<split;v++)pixels[v*w+u]=roof;
+          for(;v<stop;v++)pixels[v*w+u]=wall;
+        }
+      }
+      if(acrossX){x+=stepX;nextX+=tx}
+      else{y+=stepY;nextY+=ty}
+      back=front;
     }
-    g.stroke();
   }
-}
-let zoom=1,panX=0,panY=0,grid=false,pins=true,drag;
-function frame(){
-  zoom=1;panX=0;
-  panY=Math.max(0,(canvas.clientWidth*H/W-canvas.clientHeight)*.5-30);
-  draw();
+  ctx.putImageData(image,0,0);
 }
 const labels=points.map(([name],k)=>{
   const button=document.createElement('button');
@@ -475,28 +568,46 @@ const labels=points.map(([name],k)=>{
   $('place').add(new Option(name,k));
   return button;
 });
-function draw(){
-  const w=canvas.clientWidth,h=canvas.clientHeight;
-  canvas.width=w;canvas.height=h;
-  const scale=Math.max(w/W,h/H)*zoom;
-  const ox=(w-W*scale)/2,oy=(h-H*scale)/2;
-  panX=clamp(panX,ox,-ox);panY=clamp(panY,oy,-oy);
-  const dx=ox+panX,dy=oy+panY;
-  ctx.imageSmoothingEnabled=false;
-  ctx.setTransform(scale,0,0,scale,dx,dy);
-  ctx.drawImage(world,0,0);
+function draw(preview=false){
+  const cam=camera();
+  const {w,h,s,c,rise,lift,scale}=cam;
+  const ratio=preview===true?Math.min(.62,700/w):Math.min(devicePixelRatio,2,2100/w,1550/h);
+  const width=Math.round(w*ratio),height=Math.round(h*ratio);
+  if(canvas.width!==width || canvas.height!==height){
+    canvas.width=width;canvas.height=height;
+  }
+  render(cam,ratio,preview===true);
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  const haze=ctx.createLinearGradient(0,0,0,h*.62);
+  haze.addColorStop(0,'#ffdfab73');haze.addColorStop(.52,'#ffecbe24');haze.addColorStop(1,'#ffdfa000');
+  ctx.fillStyle=haze;ctx.fillRect(0,0,w,h);
+  if(weather){
+    ctx.fillStyle=weather===2?'#102d4b67':'#23445955';ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#cef4ff55';ctx.lineWidth=1;ctx.beginPath();
+    for(let i=0;i<weather*1400;i++){
+      const x=random(i,1)*w,y=random(i,hour)*h;
+      ctx.moveTo(x,y);ctx.lineTo(x-weather*2,y+weather*4);
+    }
+    ctx.stroke();
+  }
+  function project(cell){
+    const a=(cell.i-19)*20-focusX,b=(cell.j-19)*20-focusY;
+    return [w/2+scale*(a*c-b*s),h/2+scale*((a*s+b*c)*rise-2*cell.z*lift)];
+  }
   if(grid){
-    for(const c of cells){
-      const [u,v]=rotated(c);
+    ctx.strokeStyle='#f4f2cc55';ctx.fillStyle='#44e6ff77';
+    for(const cell of cells){
+      const [x,y]=project(cell);
+      if(x<-20*scale||y<-20*scale||x>w+20*scale||y>h+20*scale)continue;
       ctx.beginPath();
-      ctx.moveTo(u-20,v);ctx.lineTo(u,v-10);ctx.lineTo(u+20,v);ctx.lineTo(u,v+10);
-      ctx.closePath();ctx.strokeStyle='#f4f2cc45';ctx.stroke();
-      if(!c.bed && c.depth>.12){ctx.fillStyle='#44e6ff77';ctx.fill()}
+      for(const [a,b] of [[-10,-10],[10,-10],[10,10],[-10,10]])
+        ctx.lineTo(x+scale*(a*c-b*s),y+scale*(a*s+b*c)*rise);
+      ctx.closePath();ctx.stroke();
+      if(!cell.bed && cell.depth>.12)ctx.fill();
     }
   }
   labels.forEach((button,k)=>{
-    const [u,v]=rotated(sites[k]);
-    const x=u*scale+dx,y=(v+12)*scale+dy;
+    const [x,y]=project(sites[k]);
     button.hidden=!pins || x<35 || x>w-35 || y<40 || y>h-45;
     button.style.left=x+'px';button.style.top=(y-7)+'px';
     button.classList.toggle('chosen',selected===k);
@@ -504,10 +615,8 @@ function draw(){
 }
 function choose(k){
   selected=k;
-  const scale=Math.max(canvas.clientWidth/W,canvas.clientHeight/H)*zoom;
-  const [u,v]=rotated(sites[k]);
-  panX=(W/2-u)*scale;
-  panY=(H/2-v+35)*scale;
+  focusX=(sites[k].i-19)*20;
+  focusY=(sites[k].j-19)*20;
   update();
 }
 function update(){
@@ -549,35 +658,68 @@ $('gather').onclick=gather;
 });
 $('grid').onclick=()=>{grid=!grid;$('grid').classList.toggle('active',grid);draw()};
 $('pins').onclick=()=>{pins=!pins;$('pins').textContent=pins?'隐藏标注':'显示标注';draw()};
-function magnify(factor,x=0,y=0){
-  const next=clamp(zoom*factor,1,3);
-  panX=x+(panX-x)*next/zoom;
-  panY=y+(panY-y)*next/zoom;
-  zoom=next;draw();
+function pan(dx,dy){
+  const {s,c,scale,rise}=camera();
+  const x=focusX-(dx*c+dy*s/rise)/scale;
+  const y=focusY-(-dx*s+dy*c/rise)/scale;
+  const limit=clamp(910-420/zoom,450,810);
+  const sum=clamp(x+y,-limit,limit),diff=clamp(x-y,-limit,limit);
+  focusX=(sum+diff)/2;focusY=(sum-diff)/2;
 }
-$('turn').onclick=()=>{
-  turn=(turn+1)%4;
-  paint();
-  choose(selected);
-};
-$('minus').onclick=()=>magnify(.8);
-$('plus').onclick=()=>magnify(1.25);
+let pending=0,settle;
+function preview(){
+  if(!pending)pending=requestAnimationFrame(()=>{pending=0;draw(true)});
+  clearTimeout(settle);
+  settle=setTimeout(finish,140);
+}
+function finish(){
+  cancelAnimationFrame(pending);pending=0;
+  clearTimeout(settle);draw();
+}
+function magnify(factor,x=0,y=0){
+  const old=zoom;
+  zoom=clamp(old*factor,1,6);
+  pan(x*(1-zoom/old),y*(1-zoom/old));
+}
+$('minus').onclick=()=>{magnify(.8);finish()};
+$('plus').onclick=()=>{magnify(1.25);finish()};
 $('fit').onclick=frame;
 canvas.onwheel=e=>{
   e.preventDefault();
-  magnify(Math.exp(-e.deltaY*.002),e.offsetX-canvas.width/2,e.offsetY-canvas.height/2);
+  magnify(Math.exp(-e.deltaY*.002),e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2);
+  preview();
 };
+const pointers=new Map();
+canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId);
-  drag=[e.clientX-panX,e.clientY-panY];
+  pointers.set(e.pointerId,e);
 };
 canvas.onpointermove=e=>{
-  if(drag){panX=e.clientX-drag[0];panY=e.clientY-drag[1];draw()}
+  const prev=pointers.get(e.pointerId);
+  if(!prev)return;
+  const dx=e.clientX-prev.clientX,dy=e.clientY-prev.clientY;
+  pointers.set(e.pointerId,e);
+  if(pointers.size===2){
+    const other=[...pointers.values()].find(p=>p.pointerId!==e.pointerId);
+    const before=Math.hypot(prev.clientX-other.clientX,prev.clientY-other.clientY);
+    const after=Math.hypot(e.clientX-other.clientX,e.clientY-other.clientY);
+    if(before>1)magnify(after/before);
+    yaw+=dx*.005;
+    pitch=clamp(pitch+dy*.004,16*radians,83*radians);
+  }else if(e.buttons&2 || e.shiftKey){
+    yaw+=dx*.008;
+    pitch=clamp(pitch+dy*.006,16*radians,83*radians);
+  }else pan(dx,dy);
+  preview();
 };
-canvas.onlostpointercapture=()=>drag=null;
+canvas.onlostpointercapture=e=>{
+  pointers.delete(e.pointerId);
+  finish();
+};
 window.onresize=draw;
-reset();
 frame();
+reset();
 if(canvas.clientWidth<600)choose(selected);
 </script>
 </body></html>
