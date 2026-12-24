@@ -73,7 +73,7 @@ footer{bottom:8px;left:10px;right:10px}.pin{font-size:11px;padding:3px 5px}
 <div class="row" id="demo"><select id="scenario" aria-label="自然事件"></select><button id="play">试演</button></div>
 <p id="forecast"></p><label><input id="keep" type="checkbox"> 接着当前地表试演</label><p class="row">受损未塌 <b id="worn"></b></p><p class="row">结构坍塌 <b id="ruins"></b></p><div id="effect" aria-live="polite"></div>
 <div class="controls" id="weather"><button>晴朗</button><button>降雨</button><button>风暴潮</button></div>
-<p class="row">江面相对水位 <b id="level"></b></p><p class="row">陆地积水 <b id="wet"></b></p>
+<p class="row">江面相对水位 <b id="level"></b></p><p class="row">积水超过 12 cm <b id="wet"></b></p>
 <div class="controls"><button id="step">推进 1 小时</button><button id="auto">连续推演</button></div></section>
 <section id="action"><h2>遗址观察</h2>
 <select id="place" aria-label="观察地点"></select><p id="notes"></p></section>
@@ -606,10 +606,12 @@ function siteEvents(cells, cfg, random){
   // 静态水体拓扑由地形给出。只让与外海入口相连的常水格驱动潮位。
   const water=cells.filter(c=>c.bed);
   const sea=new Set();
-  if(cfg.inlet && water.length){
+  if((cfg.ocean || cfg.river) && cfg.inlet && water.length){
     sea.add(water.reduce((a,b)=>distance(a,cfg.inlet)<distance(b,cfg.inlet)?a:b));
     for(const c of sea)for(const n of c.adjacent)if(n.bed)sea.add(n);
   }
+  // 河道也有水口，但不能充当海啸源。新地区必须主动声明外海相通。
+  const marine=!!(cfg.ocean && !cfg.river && sea.size);
   const arrival=new Map();
   function route(){
     // 只从指定水口出发。先沿水路，再按坡度向两岸爬升，隔绝水体不产生浪头。
@@ -668,17 +670,17 @@ function siteEvents(cells, cfg, random){
   }
   function force(kind,t,time){
     let shock=0,surge=0;
-    if(kind==='wave' && sea.size && (t===1 || !arrival.size))route();
+    if(kind==='wave' && marine && (t===1 || !arrival.size))route();
     if(kind==='quake'||kind==='chain'){
       const lag=t-(kind==='chain'?3:1);
       shock=lag===0?1:lag===2?.55:lag===4?.29:0;
       if(shock)quake(shock,time);
     }
     const [x,y,vx,vy,r]=cfg.track??[];
-    if(kind==='typhoon' && t<=10)surge=3.2*Math.sin(Math.PI*t/11);
+    if(marine && kind==='typhoon' && t<=10)surge=3.2*Math.sin(Math.PI*t/11);
     for(const c of cells){
       c.wind=c.wave=c.wx=c.wy=c.runup=0;
-      if(kind==='wave')c.runup=wave(c,t);
+      if(kind==='wave' && marine)c.runup=wave(c,t);
       if(kind==='typhoon' && t<=10){
         const dx=c.x-x-t*vx,dy=(c.y-y-t*vy)*cfg.aspect,d=Math.hypot(dx,dy)||1;
         c.wind=Math.min(1,(12-t)/6)*Math.min(1,d/r)*Math.exp(-Math.max(0,d-r)/(2*r));
@@ -744,6 +746,10 @@ function siteEvents(cells, cfg, random){
     return (wearUnits(c,month)-wearUnits(c,month-1))/100;
   }
   function step({scenario='',age=0,hour,weather=0,tide=0},log=()=>{}){
+    if((!marine && (scenario==='wave'||scenario==='shore')) ||
+       (scenario==='surge' && !marine && !(cfg.river && sea.size))){
+      scenario='';weather=age=0;
+    }
     let shock=0,wetCount=0;
     function beginSlide(){
       for(const c of cells){
@@ -774,7 +780,7 @@ function siteEvents(cells, cfg, random){
       }
     }
     function forcing(){
-      let surge=[0,.55,2.65][weather];
+      let surge=weather===2?(cfg.river?5.2:marine?2.65:0):0;
       shock=0;
       if(!scenario){
         for(const c of cells)c.wind=c.wave=c.wx=c.wy=c.runup=0;
@@ -792,8 +798,8 @@ function siteEvents(cells, cfg, random){
       }
       if(scenario==='surge' && t<=5){weather=2;surge=cfg.river?5.2:2.65}
 
-      if(scenario==='storm' && t<=6){weather=2;surge=.95}
-      if(scenario==='rain' && t<=4 || scenario==='chain' && t<=5){weather=1;surge=.55}
+      if(scenario==='storm' && t<=6){weather=2;surge=0}
+      if(scenario==='rain' && t<=4 || scenario==='chain' && t<=5){weather=1;surge=0}
       if(scenario==='quake' || scenario==='chain'){
         const lag=t-(scenario==='chain'?3:1);
 
@@ -820,17 +826,26 @@ function siteEvents(cells, cfg, random){
       }
       return surge;
     }
-    const target=forcing()+(cfg.river?0:.18*Math.sin(hour*Math.PI/6));
+    const target=forcing()+(marine?.18*Math.sin(hour*Math.PI/6):0);
     if(cells.some(c=>c.moving>0))transport();
     tide=sea.size?tide+(target-tide)*.45:0;
     const queue=[];
+    let runoff=false;
     for(const c of cells){
       c.connected=c.bed;
       if(c.bed && sea.has(c)) queue.push(c);
-      c.delta=0;
-      // 地区可指定每小时强降雨量。入渗只消耗格内可用水，潮位和相邻格通量另算。
-      const rainfall=scenario==='dry'?-.21:scenario==='storm' && weather===2?(cfg.stormRain??.22):[-.08,.075,.08][weather];
-      c.pool=Math.max(0,c.pool+rainfall-(c.infiltration??0));
+      if(c.bed)continue;
+      // 演示强度使用毫米/小时，格内水深和高程使用米。台风雨带随当地风场变化。
+      const rainMm=!weather?0:weather===1?4:scenario==='storm'?36:
+        scenario==='typhoon'?6+18*c.wind:18;
+      const soak=c.infiltration??(cfg.infiltrationMm??(c.road||c.structure?1:6))/1000;
+      const drain=(cfg.drainMm??(c.road||c.structure?4:0))/1000;
+      const drying=scenario==='dry'?.21:weather?0:.002;
+      // 有效雨量中一部分先在地表流动；积水可以继续下渗，不按雨强直接归零。
+      const rain=rainMm/1000;
+      const loss=Math.min(c.pool+rain*.85,soak+drain+drying+c.pool*(cfg.percolation??0));
+      c.pool=Math.max(0,c.pool+rain-loss);
+      if(c.pool>0)runoff=true;
     }
     for(const c of queue){
       for(const next of c.adjacent){
@@ -847,23 +862,35 @@ function siteEvents(cells, cfg, random){
           if(c.seed<c.wave*.8)c.damaged=true;
           c.debris=Math.max(c.debris,c.seed>.84?.22:0);
         }
-        continue;
       }
-      // 以自由水面计算通量。低洼格蓄满后允许越过低脊，河道作开边界。
-      if(c.pool<=0)continue;
-      const level=c.elevation+c.pool;
-      const rate=1/Math.max(4,c.adjacent.length);
-      for(const n of c.adjacent){
-        const other=n.connected?(n.bed&&!sea.has(n)?0:tide+n.runup):n.elevation+n.pool;
-        if(other>=level)continue;
-        const out=rate*Math.min(c.pool,level-other);
-        c.delta-=out;
-        if(!n.connected)n.delta+=out;
+    }
+    // 陡坡可在一小时内跨越多格。每轮同步结算，仅分配可用水量，雨和损耗只计一次。
+    if(runoff)for(let pass=0;pass<(cfg.flowSteps??1);pass++){
+      for(const c of cells)c.delta=0;
+      for(const c of cells){
+        // 以自由水面计算通量。低洼格蓄满后允许越过低脊，河道作开边界。
+        if(c.pool<=0)continue;
+        const level=c.elevation+c.pool;
+        const rate=1/Math.max(4,c.adjacent.length);
+        // 只在开放裁切边缘顺下坡出流，闭合洼地仍会汇水。每个缺邻方向至多流出四分之一。
+        if(cfg.openBoundary && c.adjacent.length<4){
+          for(const n of c.adjacent){
+            if(n.elevation>c.elevation && !c.adjacent.some(a=>a.i+n.i===2*c.i && a.j+n.j===2*c.j))
+              c.delta-=rate*Math.min(c.pool,n.elevation-c.elevation);
+          }
+        }
+        for(const n of c.adjacent){
+          const other=n.connected?(n.bed&&!sea.has(n)?0:tide+n.runup):n.elevation+n.pool;
+          if(other>=level)continue;
+          const out=rate*Math.min(c.pool,level-other);
+          c.delta-=out;
+          if(!n.connected)n.delta+=out;
+        }
       }
+      for(const c of cells)c.pool=Math.max(0,c.pool+c.delta);
     }
     wetCount=0;
     for(const c of cells){
-      c.pool=c.connected?0:Math.max(0,c.pool+c.delta);
       const before=c.depth;
       const surface=c.bed&&!sea.has(c)?0:tide+c.runup;
       c.depth=c.connected?Math.max(0,surface-c.elevation):c.pool;
@@ -913,26 +940,26 @@ function register(id,definition){catalog.set(id,definition)}
 // BEGIN EAST REGIONS
 // 仅配置试验边界及观察位置，不储存各地的逐时事件。
 const presets={
-  yueli:{demo:'typhoon',inlet:[1140,405],yaw:-69,pitch:38,narrow:[-10,49,-112,-32],hidePins:true,shore:[500,570],fault:[560,320,.18,120],slide:[600,490,110]},
-  xiangzhou:{demo:'storm',views:{1:{yaw:13,pitch:28,zoom:1.5,offsetY:-32}},stormRain:.048,yaw:12,pitch:35,narrow:[5,41,-49,-14],hidePins:true,wind:[-.82,-.43],fault:[550,300,-.16,120],slide:[370,225,90]},
-  qiao:{demo:'surge',inlet:[280,180],pitch:46,yaw:28,observer:[440,320],
+  yueli:{ocean:true,demo:'typhoon',inlet:[1140,405],yaw:-69,pitch:38,narrow:[-10,49,-112,-32],hidePins:true,shore:[500,570],fault:[560,320,.18,120],slide:[600,490,110]},
+  xiangzhou:{demo:'storm',views:{1:{yaw:13,pitch:28,zoom:1.5,offsetY:-32}},drainMm:9,yaw:12,pitch:35,narrow:[5,41,-49,-14],hidePins:true,wind:[-.82,-.43],fault:[550,300,-.16,120],slide:[370,225,90]},
+  qiao:{ocean:true,demo:'surge',inlet:[280,180],pitch:46,yaw:28,observer:[440,320],
     track:[1210,640,-104,-46,225],shore:[360,320],coastal:c=>c.distance<135,
     ignition:[320,260,74],slide:[930,160,80],wind:[-.75,-.54]},
 // presets
-  xianglu:{hidePins:true,demo:'surge',inlet:[300,500],yaw:-19,pitch:41,wind:[-.45,-.88],slide:[560,200,93],fault:[510,320,.34,95],shore:[540,320]},
+  xianglu:{ocean:true,hidePins:true,demo:'surge',inlet:[300,500],yaw:-19,pitch:41,wind:[-.45,-.88],slide:[560,200,93],fault:[510,320,.34,95],shore:[540,320]},
   huitong:{demo:'storm',yaw:13,pitch:43,ignition:[720,320,62],slide:[970,140,82],fault:[580,360,.34,125]},
 
   chongqing:{yaw:28,pitch:30,demo:'storm',river:true,inlet:[900,530],fault:[580,310,.22,120],slide:[540,270,90]},
   seoul:{yaw:22,pitch:43,demo:'surge',river:true,inlet:[240,160],fault:[560,320,.48,95]},
-  jinguashi:{yaw:23,pitch:35,demo:'chain',inlet:[560,680],slide:[680,180,95],fault:[540,330,.1,120]},
-  hashima:{demo:'wave',inlet:[1200,620],yaw:54,pitch:38,narrow:[108,38,-54,12]},
+  jinguashi:{ocean:true,yaw:23,pitch:35,demo:'chain',inlet:[560,680],slide:[680,180,95],fault:[540,330,.1,120]},
+  hashima:{ocean:true,demo:'wave',inlet:[1200,620],yaw:54,pitch:38,narrow:[108,38,-54,12]},
   beijing:{demo:'snow',yaw:12,pitch:36},
   dunhuang:{demo:'dust',yaw:26,pitch:37},
   ulaanbaatar:{yaw:30,pitch:32,demo:'fire',ignition:[440,380,65]},
-  fuji:{demo:'eruption',vent:[700,450,68],slide:[370,460,90],yaw:32,pitch:37}
+  fuji:{infiltrationMm:16,percolation:.23,flowSteps:4,demo:'eruption',vent:[700,450,68],slide:[370,460,90],yaw:32,pitch:37}
 };
 function eventRegion(config){
-  return {aspect:1.7,observer:[560,380],speed:23,track:[1220,530,-110,-29,180],
+  return {openBoundary:true,aspect:1.7,observer:[560,380],speed:23,track:[1220,530,-110,-29,180],
     fault:[560,360,.15,110],vent:[560,380,65],ignition:[460,360,85],wind:[1,-.28],
     slide:[530,320,92],dust:[-140,190,210],uplift:[.25,650],coastal:c=>c.distance<110,
     shore:[560,550],ash:[-160,195],...config};
@@ -940,14 +967,15 @@ function eventRegion(config){
 function adaptEvents(list,cfg){
   if(!cfg)return;
   if(cfg===presets.fuji||cfg===presets.dunhuang)delete list.fire;
-  if(!cfg.inlet || cfg.river){
+  if(!cfg.ocean || !cfg.inlet || cfg.river){
     delete list.wave;delete list.shore;
     if(cfg.river)list.surge=['河道涨水',10,'模拟上游来水，观察河道、步道与街面的淹没次序。'];
     else delete list.surge;
   }
   list.dust[2]='沙尘扫过地表，在裸露地面留下沙带。';
   list.chain[2]='强降雨后发生主震和余震，碎屑向低处堆积。';
-  if(cfg.inlet&&!cfg.river){
+  if(cfg.ocean&&cfg.inlet&&!cfg.river){
+    list.wave[0]='海啸 · 沿岸试演';
     list.surge[2]='海面升高后越过低岸，退水留下泥线。';
     list.wave[2]='先退水，随后两道浪头沿海岸推进。';
     list.shore[2]='海岸逐步下沉，海水进入相连的低地。';
@@ -1080,10 +1108,9 @@ if(scene){
   document.querySelector('.title small').textContent=areaId.toUpperCase()+'　/　'+place;
   document.querySelector('h1').textContent=name;
   canvas.setAttribute('aria-label',scene.label+'，右键旋转与俯仰，左键平移，滚轮缩放');
-  $('level').parentElement.hidden=!preset.inlet;
-  $('level').parentElement.firstChild.textContent=preset.river?'河道相对水位 ':'海面相对水位 ';
+  $('level').parentElement.firstChild.textContent=!preset.inlet?'最深积水 ':preset.river?'河道相对水位 ':'海面相对水位 ';
   const highWater=$('weather').lastElementChild;
-  if(!preset.inlet){highWater.remove();$('level').parentElement.style.display='none';$('weather').style.gridTemplateColumns='1fr 1fr'}
+  if(!preset.inlet){highWater.remove();$('weather').style.gridTemplateColumns='1fr 1fr'}
   else if(preset.river)highWater.textContent='涨水';
 }
 for(const [key,[name]] of Object.entries(scenarios))effects.add(new Option(name,key));
@@ -1116,6 +1143,9 @@ for(const c of cells){
   c.structure=c.site>=0?'landmark':tower>=0?'tower':lot?'block':'';
   c.name=c.site>=0?points[c.site][0]:['退台塔楼','门形高楼','旋塔'][tower];
   c.fragility=c.site>=0?[1.12,1.32,2.1,1.75][c.site]:.85+random(c.i,c.j,43)*1.3;
+}
+if(!preset && (areaId==='shanghai'||areaId==='tokyo')){
+  region.ocean=true;region.openBoundary=true;
 }
 region.areaId=areaId;
 region.materialFor=c=>buildingMaterial(areaId,c);
@@ -1468,13 +1498,13 @@ function atmosphere(cam,project,ratio){
         }
       }
       if(sea && a.depth>.1){
-        const k=a.wave*(a.bed?1:.45);
+        const k=a.wave*(a.bed?1:.72);
         if(!k)continue;
         for(let j=0;j<4;j++){
           const p=(t*1.3+random(a.i,a.j,89)+j*.23)%1;
           const X=x+(random(a.i,a.j,j+9)-.5)*24*s,Y=y+(random(a.i,a.j,j+111)*14-p*20*k-3)*s;
-          puff(X,Y,9*s*k,'#ccf2ed',k*(1-p)*.52);
-          streak(X,Y,3*s,2*s,'#f1fffa',1.4,k*(1-p));
+          puff(X,Y,12*s*k,'#d3fbfa',k*(1-p)*.78);
+          streak(X,Y,6*s,2*s,'#f1fffa',2,k*(1-p));
         }
       }
       if(shock && a.shaking && t<1.5){
@@ -1578,7 +1608,7 @@ function update(){
   $('effect').textContent=scenario?scenarios[scenario][0]+' · '+age+' h　'+describe():'';
   $('play').textContent=scenario===effects.value?'重演':'试演';
   $('status').textContent=c.structure&&!c.integrity?'已坍塌':c.depth>.35?'遗址被淹':c.structure?condition:'';
-  $('level').textContent=(scenario==='wave'?Math.max(...cells.filter(c=>c.bed).map(c=>tide+c.runup)):tide).toFixed(2)+' m';
+  $('level').textContent=(!region.inlet?Math.max(...cells.map(c=>c.bed?0:c.depth)):scenario==='wave'?Math.max(...cells.filter(c=>c.bed).map(c=>tide+c.runup)):tide).toFixed(2)+' m';
   $('wet').textContent=wetCount+' 格';
   $('auto').textContent=interval?'暂停推演':'连续推演';
   $('feed').replaceChildren(...records.map(([t,msg])=>{

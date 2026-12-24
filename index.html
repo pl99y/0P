@@ -37,7 +37,7 @@ async function choose(id){
  const [label,url]=manifest[id], turn=++token;
  statusLine.textContent='正在下载 '+label+'…';
  try{
-  runtime??=read('runtime.txt?v=f730eca757ba').catch(e=>{runtime=null;throw e});
+  runtime??=read('runtime.txt?v=87f1d43ee3ed').catch(e=>{runtime=null;throw e});
   const [template,pack]=await Promise.all([runtime,read(url).then(JSON.parse)]);
   if(turn!==token)return;
   const frame=document.createElement('iframe');
