@@ -70,7 +70,7 @@ footer{bottom:8px;left:10px;right:10px}.pin{font-size:11px;padding:3px 5px}
 <aside>
 <section><div class="row"><h2>环境推演</h2><select id="city" aria-label="切换地区，重置本地试演" title="切换地区将重置本地试演"><option value="shanghai">上海 · 黄浦江</option><option value="tokyo">东京 · 台场</option></select></div>
 <div class="row" id="demo"><select id="scenario" aria-label="自然事件"></select><button id="play">试演</button></div>
-<p id="forecast"></p><label><input id="keep" type="checkbox"> 接着当前地表试演</label><p class="row">结构坍塌 <b id="ruins"></b></p><div id="effect" aria-live="polite"></div>
+<p id="forecast"></p><label><input id="keep" type="checkbox"> 接着当前地表试演</label><p class="row">受损未塌 <b id="worn"></b></p><p class="row">结构坍塌 <b id="ruins"></b></p><div id="effect" aria-live="polite"></div>
 <div class="controls" id="weather"><button>晴朗</button><button>降雨</button><button>风暴潮</button></div>
 <p class="row">江面相对水位 <b id="level"></b></p><p class="row">陆地积水 <b id="wet"></b></p>
 <div class="controls"><button id="step">推进 1 小时</button><button id="auto">连续推演</button></div></section>
@@ -978,10 +978,23 @@ const enamel=material('c8d4dc'),alloy=material('8a9daa'),windowBand=material('33
 const pine=material('203e40'),needle=material('325850');
 material('52776a');material('779781');
 const lawn=material('536c5c'),grass=material('768961'),stripe=material('c89c52');
+const charcoal=material('302b29'),soot=material('504039'),cinder=material('735442');
+const spall=material('a59781'),split=material('674a34'),rust=material('85543e'),brokenPane=material('263d43');
+const scarTones={timber:split,mixed:split,masonry:spall,concrete:spall,steel:rust,glass:brokenPane,light:rust,mirror:brokenPane};
 const colors=palette.map(hex=>parseInt(hex,16));
-let fracture=null;
+// 仅在结构建模期间生效。按世界坐标形成稳定的斑块，镜头旋转和切换事件不会重抽。
+let fracture=null,scars=null;
 function voxel(x,y,z,color){
   if(fracture && z>fracture.z+fracture.h*(1+.13*Math.sin(x*.32)+.14*Math.cos(y*.47)) )return;
+  if(scars && z>scars.base){
+    const patch=random(x>>2,y>>2,(z>>2)+351);
+    if(patch<scars.area){
+      const chip=random(x>>1,y>>1,(z>>1)+91);
+      if(z>scars.base+4 && chip<scars.chip)return;
+      if(scars.fire)color=chip<.42?charcoal:chip<.83?soot:cinder;
+      else color=chip<.38?41:scars.tone;
+    }
+  }
   x+=center;y+=center;
   const n=x+y*size;
   if(z<=ground[n] || z>=256 || x<0 || y<0 || x>=size || y>=size)return;
@@ -1366,15 +1379,21 @@ function structure(c,x,y,z,r,h,model){
   const hp=c.integrity;
   if(hp>0){
     if(hp<75)fracture={z:z*2,h:h*2*(hp>=50?.68:hp>=25?.4:.16)};
+    if(hp<100){
+      const loss=(100-hp)/100,fire=!!(c.burnt||c.fire||c.hot||c.rock);
+      scars={base:z*2,fire,tone:scarTones[c.fabric]??spall,
+        area:Math.min(.91,(fire?.36:.045)+loss*1.7),
+        chip:Math.min(.39,.055+loss*.7)};
+    }
     model();
-    fracture=null;
+    scars=fracture=null;
   }
   if(hp<75){
     for(let j=0;j<Math.floor(r*r*(1-hp/100));j++){
       const a=x+Math.round((random(x,j,4)-.5)*r*2),b=y+Math.round((random(y,j,7)-.5)*r*2);
       if(Math.hypot(a-x,b-y)>r*(.7+.5*random(j,x,37)))continue;
       const height=1+Math.floor(4*random(a,b,1));
-      cuboid(a,b,z,2,2,height,j%6===0?25:j%3?13:30);
+      cuboid(a,b,z,2,2,height,c.burnt?(j%3?soot:charcoal):j%6===0?25:j%3?13:30);
       if(j%8===0)beam(a,b,z+height,a+3,b-2,z+1,25);
     }
   }
@@ -1444,10 +1463,16 @@ function build(){
         if(c.lifted && c.distance<55)color=13;
         if(c.dry && r<c.dry*.7)color=7;
         if(c.sand && r<c.sand)color=40;
+        if(c.burnt||c.fire){
+          // 灰烬保留铺装纹理，后来的积雪和碎屑仍能覆盖烧痕。
+          const char=random(u>>3,v>>3,694)*.56+r*.44;
+          if(char>(c.road||c.court&&!c.structure?.54:.19))
+            color=char>.78?charcoal:char>.55?41:char>.4?soot:13;
+        }
         if(c.ash && r<c.ash)color=39;
         if(c.snow && r<c.snow)color=38;
         if(c.debris || c.moving)color=r>.45?46:13;
-        if(c.crack || c.burnt || c.fire)color=41;
+        if(c.crack)color=41;
         if(c.rock)color=45;
         if(c.hot)color=c.hot>12?(Math.sin(u*.41+v*.29+Math.sin(v*.7))>0?42:48):c.hot>5?48:44;
       }
@@ -1710,6 +1735,22 @@ const $=id=>document.getElementById(id);
 const canvas=$('map'), ctx=canvas.getContext('2d');
 // BEGIN SITE EVENTS
 function siteEvents(cells, cfg, random){
+  // 游戏参数。火为每燃烧小时扣除的完整度，其余为对应暴露的损伤倍率。
+  // 同一静态表供全部结构格查询，存档只需原有完整度、火及焦土状态。
+  const materials={
+    timber:  {name:'木构',         fire:20,  heat:1.3, quake:.85, slide:1.3, flood:2,   wave:2,   wind:1.6},
+    mixed:   {name:'砖木混合',     fire:11,  heat:1.1, quake:1.2, slide:1.1, flood:1.5, wave:1.3, wind:1.2},
+    masonry: {name:'砖石',         fire:.35, heat:.65, quake:1.5, slide:1.2, flood:.85, wave:.9,  wind:.5},
+    concrete:{name:'钢筋混凝土',   fire:1.2, heat:.85, quake:1,   slide:1,   flood:.7,  wave:.8,  wind:.85},
+    steel:   {name:'钢构',         fire:2.4, heat:1.1, quake:.7,  slide:.85, flood:.75, wave:.85, wind:1},
+    glass:   {name:'幕墙框架',     fire:2,   heat:1.2, quake:1.1, slide:1,   flood:.9,  wave:1.2, wind:1.6},
+    light:   {name:'轻型板房',     fire:8,   heat:1.4, quake:.9,  slide:1.4, flood:1.6, wave:1.8, wind:2.1},
+    mirror:  {name:'镜面支架',     fire:2,   heat:1.5, quake:1.3, slide:1.6, flood:1,   wave:1.6, wind:2.4}
+  };
+  for(const c of cells)if(c.structure){
+    c.fabric??=cfg.materialFor?.(c)??'concrete';
+    if(!Object.hasOwn(materials,c.fabric))throw Error('未知建筑材质 '+c.fabric);
+  }
   const distance=(c,[x,y])=>Math.hypot(c.x-x,(c.y-y)*cfg.aspect);
   const wet=c=>c.bed || c.depth>.12;
   // 静态水体拓扑由地形给出。只让与外海入口相连的常水格驱动潮位。
@@ -1979,16 +2020,16 @@ function siteEvents(cells, cfg, random){
       const exposure=scenario==='typhoon'?c.wind*.21:weather===2?.028:0;
       if(random(c.i,c.j,hour)<exposure)c.damaged=true;
     }
-    spread(age,hour);
 
     let collapsed=0;
     for(const c of cells){
       if(!c.structure || !c.integrity)continue;
       // 每月结算风化，灾害按实际暴露逐时叠加。使用万分比避免小损伤被抹去。
-      const impact=(shock && c.shaking?(c.crack?12*shock:4*c.shaking):0)
-        + (c.hot?7:c.fire?1.2:0) + (c.moving>0?3:0)
-        + Math.max(0,c.depth-1.1)*(.004+1.8*c.wave)
-        + Math.max(0,c.wind-.36)**2*.24;
+      const m=materials[c.fabric];
+      const impact=(shock && c.shaking?(c.crack?12*shock:4*c.shaking):0)*m.quake
+        + (c.hot?7*m.heat:c.fire&&!wet(c)?m.fire:0) + (c.moving>0?3*m.slide:0)
+        + Math.max(0,c.depth-1.1)*(.004*m.flood+1.8*c.wave*m.wave)
+        + Math.max(0,c.wind-.36)**2*.24*m.wind;
       const wear=hour>0 && hour%720===0?monthlyWear(c):0;
       const loss=Math.round((impact*(c.fragility??1)+wear)*100);
       if(!loss)continue;
@@ -1999,9 +2040,11 @@ function siteEvents(cells, cfg, random){
         if(c.name)log(c.name+'坍塌，仅余瓦砾。');
       }
     }
+    // 本小时先结算实际燃烧，刚蔓延到的邻格从下一小时开始计损。
+    spread(age,hour);
     return {scenario,hour,weather,age,tide,shock,wetCount,collapsed};
   }
-  return {force,spread,reset,step,monthlyWear,stormPhase};
+  return {force,spread,reset,step,monthlyWear,stormPhase,materials};
 }
 // END SITE EVENTS
 const W=1120;
@@ -2900,6 +2943,25 @@ function adaptEvents(list,cfg){
   }
   if(!cfg.inlet||cfg.river)list.typhoon[0]='台风过境 · 假设';
 }
+
+// 地标依 points 的顺序指定。普通格沿用场景布局属性，避免重复建模判断。
+// 地标的可采集物与承重材质互相独立。自然观察点没有结构。
+const buildingSets={
+  shanghai:[['masonry','steel','steel','concrete'],c=>c.structure==='tower'?'glass':c.bank>0?'masonry':'concrete'],
+  tokyo:[['steel','glass','steel','masonry'],c=>(c.y>410&&c.x>800)||(c.y>230&&c.x>966)?'light':'concrete'],
+  chongqing:[['concrete','concrete','steel','masonry'],c=>c.track?'steel':'concrete'],
+  seoul:[['masonry','masonry','steel','glass'],c=>c.offset<0&&c.seed>.62?'glass':'concrete'],
+  jinguashi:[['concrete','masonry','concrete','steel'],c=>c.flue?'masonry':'concrete'],
+  beijing:[['timber','mixed','mixed','timber'],c=>c.wall?'masonry':c.row?'mixed':'timber'],
+  hashima:[['concrete','concrete','steel','concrete'],c=>c.housing?'concrete':'steel'],
+  fuji:[['concrete',null,'timber','mixed']],
+  dunhuang:[['steel','steel','light','steel'],()=> 'mirror'],
+  ulaanbaatar:[['timber','steel','masonry','concrete'],c=>c.city?'concrete':'timber']
+};
+function buildingMaterial(id,c){
+  const spec=buildingSets[id];
+  return c.fabric??(c.site>=0?spec?.[0][c.site]:spec?.[1]?.(c))??'concrete';
+}
 // END EAST REGIONS
 const requested=history.state?.city;
 if(location.search || location.hash || location.protocol!=='file:' && location.pathname.endsWith('/index.html')){
@@ -3046,6 +3108,7 @@ for(const c of cells){
   c.exposure=random(c.i,c.j,947);
   c.fragility=c.site>=0?[1.12,1.32,2.1,1.75][c.site]:.85+random(c.i,c.j,43)*1.3;
 }
+region.materialFor=c=>buildingMaterial(areaId,c);
 const hazards=siteEvents(cells,region,random);
 let shock=0;
 function describe(){
@@ -3478,11 +3541,14 @@ function update(){
   $('stamp').textContent='D'+String(1+Math.floor(hour/24)).padStart(2,'0')+'　'+String(hour%24).padStart(2,'0')+':00';
   $('place').value=selected;
   const buildings=cells.filter(c=>c.structure);
+  $('worn').textContent=buildings.filter(c=>c.integrity>0&&c.integrity<100).length+' 格';
   $('ruins').textContent=buildings.filter(c=>!c.integrity).length+' / '+buildings.length+' 格';
-  $('notes').textContent=c.natural?point[4]:c.integrity?'结构完整度 '+Number(c.integrity.toFixed(2))+'% · '+point[4]:'已坍塌 · 仅余瓦砾。';
+  const fabric=c.structure?hazards.materials[c.fabric].name:'';
+  const condition=c.fire?'燃烧中':c.burnt?'已过火':c.integrity<75?'重损':c.integrity<100?'轻损':'';
+  $('notes').textContent=!c.structure?point[4]:fabric+' · '+(c.integrity?'完整度 '+Number(c.integrity.toFixed(2))+'% · '+point[4]:'已坍塌 · 仅余瓦砾。');
   $('effect').textContent=scenario?scenarios[scenario][0]+' · '+age+' h　'+describe():'';
   $('play').textContent=scenario===effects.value?'重演':'试演';
-  $('status').textContent=c.structure&&!c.integrity?'已坍塌':c.depth>.35?'遗址被淹':c.damaged?'遗址受损':'';
+  $('status').textContent=c.structure&&!c.integrity?'已坍塌':c.depth>.35?'遗址被淹':c.structure?condition:'';
   $('level').textContent=(scenario==='wave'?Math.max(...cells.filter(c=>c.bed).map(c=>tide+c.runup)):tide).toFixed(2)+' m';
   $('wet').textContent=wetCount+' 格';
   $('auto').textContent=interval?'暂停推演':'连续推演';
