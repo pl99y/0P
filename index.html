@@ -71,7 +71,7 @@ footer{bottom:8px;left:10px;right:10px}.pin{font-size:11px;padding:3px 5px}
 <aside>
 <section><div class="row"><h2>环境推演</h2><small>本地样板</small></div>
 <div class="row" id="demo"><select id="scenario" aria-label="自然事件"></select><button id="play">试演</button></div>
-<p id="forecast"></p><div id="effect" aria-live="polite"></div>
+<p id="forecast"></p><label><input id="keep" type="checkbox"> 接着当前地表试演</label><p class="row">建筑坍塌 <b id="ruins"></b></p><div id="effect" aria-live="polite"></div>
 <div class="controls" id="weather"><button>晴朗</button><button>降雨</button><button>风暴潮</button></div>
 <p class="row">江面相对水位 <b id="level"></b></p><p class="row">陆地积水 <b id="wet"></b></p>
 <div class="controls"><button id="step">推进 1 小时</button><button id="auto">连续推演</button></div></section>
@@ -112,7 +112,9 @@ const palette=['000000','48736e','527e79','638882','84bbb0','aacbbb',
   '965635','bb7940','cf994e','8e4830','a45132','d47a3b','334c50','4b6561',
   '82918a','d6c6a0','d9a353','b45541','704036','485956','b8b282','af936e','dae6e6','aea9a3','c49d65','3a3331','fc6a23','ffcc58','693c2d','555153','957252','d3eee6','733d32','688376','98a59a','45605e','967c59','b99c71','2b4941','446750','577959','809357','afac6d','6c877c','98aaa0'];
 const colors=palette.map(hex=>parseInt(hex,16));
+let fracture=null;
 function voxel(x,y,z,color){
+  if(fracture && z>fracture.z+fracture.h*(1+.13*Math.sin(x*.32)+.14*Math.cos(y*.47)) )return;
   x+=center;y+=center;
   const n=x+y*size;
   if(z<=ground[n] || z>=256 || x<0 || y<0 || x>=size || y>=size)return;
@@ -334,6 +336,23 @@ function ship(){
   beam(-33,-14,19,-8,-12,13,14);
   for(let i=-6;i<1;i++)put(i,-8,10,14);
 }
+function structure(c,x,y,z,r,h,model){
+  const hp=c.integrity;
+  if(hp>0){
+    if(hp<75)fracture={z:z*2,h:h*2*(hp>=50?.68:hp>=25?.4:.16)};
+    model();
+    fracture=null;
+  }
+  if(hp<75){
+    for(let j=0;j<Math.floor(r*r*(1-hp/100));j++){
+      const a=x+Math.round((random(x,j,4)-.5)*r*2),b=y+Math.round((random(y,j,7)-.5)*r*2);
+      if(Math.hypot(a-x,b-y)>r*(.7+.5*random(j,x,37)))continue;
+      const height=1+Math.floor(4*random(a,b,1));
+      cuboid(a,b,z,2,2,height,j%6===0?25:j%3?13:30);
+      if(j%8===0)beam(a,b,z+height,a+3,b-2,z+1,25);
+    }
+  }
+}
 function build(){
   ground??=new Uint8Array(area);tint??=new Uint8Array(area);tops??=new Uint8Array(area);
   used=0;blocks.fill(null);
@@ -385,7 +404,7 @@ function build(){
       const base=3+Math.round(c.elevation*3.2)/2;
       for(let j=0;j<14;j++)cuboid((c.i-19)*10+j%5*2-5,(c.j-19)*10+Math.floor(j/5)*3-4,base+1,2,2,1+Math.floor(random(c.i,j)*4),j%2?13:46);
     }
-    if(c.site>=0 || c.hot || c.rock)continue;
+    if(c.site>=0 || c.structure==="tower")continue;
     // 低岸的混凝土护壁、残桩和石块随潮位被覆盖。
     if(c.distance<13 && c.bank>0 && c.x<680 && c.seed>.14){
       const u=(c.i-19)*10,v=(c.j-19)*10;
@@ -401,18 +420,19 @@ function build(){
     const base=3+Math.round(c.elevation*3.2)/2;
     const woodland=.37+.28*Math.sin(x*.037)*Math.cos(y*.034)+.09*Math.sin((x+y)*.1);
     if(c.bank>0 && Math.abs(c.x-280)<190 && Math.abs(c.y-525)<22)continue;
-    if(c.damaged && !c.road && seed>woodland && !c.burnt && !c.fire && c.depth<.6){
+    if(!c.structure && c.damaged && !c.road && seed>woodland && !c.burnt && !c.fire && c.depth<.6){
       const a=x+(seed>.65?6:-5),b=y+Math.round(seed*6);
       beam(x,y,base+3,a,b,base+1,21);
       beam(a,b,base+1,a-2,b+2,base+3,13);
     }
-    if(seed>woodland && !c.road && !c.damaged){
+    if(seed>woodland && !c.road && !c.damaged && (!c.structure || seed>.955)){
       tree(x,y,base,3+Math.floor(random(y,x)*3));
       if(seed>.81)tree(x-4,y+3,base,3);
     }
-    if(!c.road && c.distance>14 && seed>.904){
+    if(c.structure==="block"){
       const tall=c.bank<0 && c.distance>56 && random(x,y)>.72;
-      ruin(x-5,y-5,base,c.damaged?1:tall?6:1+Math.floor(seed*17)%3,tall?4:2,random(x,y));
+      const floors=tall?6:2+Math.floor(seed*17)%3;
+      structure(c,x,y,base,6,floors*5,()=>ruin(x-4,y-4,base,floors,2,random(x,y)));
     }else if(seed>.32 && c.depth<.8){
       for(let k=0;k<10;k++){
         const a=x+Math.floor(random(x,k)*9)-4,b=y+Math.floor(random(y,k+37)*9)-4;
@@ -424,11 +444,12 @@ function build(){
   for(const [dx,dy,type] of [[19,-28,0],[36,-55,1],[55,-76,2]]){
     const p=sites[1],i=p.i+Math.round(dx/10),j=p.j+Math.round(dy/10);
     const c=cells.find(q=>q.i===i && q.j===j);
-    skyline((p.i-19)*10+dx,(p.j-19)*10+dy,3+Math.round(c.elevation*3.2)/2,type,c.damaged);
+    const x=(p.i-19)*10+dx,y=(p.j-19)*10+dy,z=3+Math.round(c.elevation*3.2)/2;
+    structure(c,x,y,z,13,[56,69,78][type],()=>skyline(x,y,z,type,false));
   }
   sites.forEach((c,k)=>{
     const x=(c.i-19)*10,y=(c.j-19)*10,z=3+Math.round(c.elevation*3.2)/2;
-    [clock,pearl,crane,bridge][k](x,y,z);
+    structure(c,x,y,z,[20,13,12,20][k],[45,86,26,14][k],()=>[clock,pearl,crane,bridge][k](x,y,z));
     for(let i=0;i<c.stock;i++)cuboid(x+i*3-4,y+7,Math.max(c.z,z)+1,2,2,3,23);
   });
   // 积雪和灰层覆盖体素柱最上方的树冠与楼板。
@@ -594,7 +615,6 @@ onmessage=({data})=>{
 const $=id=>document.getElementById(id);
 const canvas=$('map'), ctx=canvas.getContext('2d');
 // BEGIN SITE EVENTS
-// 地区环境核。每步一小时；坐标、长度和事件入口由地点提供。无 DOM、存档或渲染依赖。
 function siteEvents(cells, cfg, random){
   const distance=(c,[x,y])=>Math.hypot(c.x-x,(c.y-y)*cfg.aspect);
   const wet=c=>c.bed || c.depth>.12;
@@ -636,12 +656,14 @@ function siteEvents(cells, cfg, random){
   function quake(power,time){
     const [x,y,slope,width]=cfg.fault;
     for(const c of cells){
+      c.shaking=0;
       const fault=Math.abs(c.y-y+slope*(c.x-x)+width*.11*Math.sin((c.x-x)/(.46*width)));
       if(c.bed || fault>width)continue;
       if(fault<width*(.11+c.seed*.05) && !c.crack){
         c.crack=true;c.elevation-=.9;
       }
-      if(random(c.i,c.j,time)<power*(1-fault/width))c.damaged=true;
+      c.shaking=power*(1-fault/width);
+      if(random(c.i,c.j,time)<c.shaking)c.damaged=true;
     }
   }
   function force(kind,t,time){
@@ -652,7 +674,7 @@ function siteEvents(cells, cfg, random){
       shock=lag===0?1:lag===2?.55:lag===4?.29:0;
       if(shock)quake(shock,time);
     }
-    const [x,y,vx,vy,r]=cfg.track;
+    const [x,y,vx,vy,r]=cfg.track??[];
     if(kind==='typhoon' && t<=10)surge=3.2*Math.sin(Math.PI*t/11);
     for(const c of cells){
       c.wind=c.wave=c.wx=c.wy=c.runup=0;
@@ -663,10 +685,10 @@ function siteEvents(cells, cfg, random){
         c.wx=(dy-.3*dx)/d*c.wind;c.wy=(-dx-.3*dy)/d*c.wind;
       }
       if(c.bed)continue;
-      if(kind==='fire' && t===1 && distance(c,cfg.ignition)<cfg.ignition[2] && !wet(c))c.fire=4;
+      if(kind==='fire' && t===1 && !c.burnt && !c.rock && distance(c,cfg.ignition)<cfg.ignition[2] && !wet(c))c.fire=4;
       if(kind==='eruption'){
         const [u,v,radius]=cfg.vent,d=distance(c,cfg.vent)/radius;
-        if(t===1 && d<2.1){
+        if(t===1 && d<2.1 && !c.rock){
           c.elevation+=Math.max(0,1-Math.abs(d-.48)/1.62)*8;
           if(d<.86)c.hot=24;
         }
@@ -692,7 +714,7 @@ function siteEvents(cells, cfg, random){
       c.damaged=true;
       if(wet(c)){c.fire=0;continue}
       if(age<=10)for(const n of c.adjacent){
-        if(wet(n)||n.burnt||n.fire||n.snow>.2)continue;
+        if(wet(n)||n.rock||n.burnt||n.fire||n.snow>.2)continue;
         const bias=Math.sign((n.x-c.x)*cfg.wind[0]+(n.y-c.y)*cfg.wind[1]);
         const chance=(.58+.2*bias+.14*n.dry)*(n.road?.42:1);
         if(random(n.i,n.j,hour)<chance)ignition.add(n);
@@ -702,7 +724,168 @@ function siteEvents(cells, cfg, random){
     for(const n of ignition)n.fire=4;
     for(const n of lava)n.hot=24;
   }
-  return {force,spread};
+
+  // 地形与锚点常驻，只有 reset 会恢复结构完整度。
+  function reset(scenario=''){
+    arrival.clear();
+    for(const c of cells){
+      const pool=scenario==='dry' && !c.bed?.8+c.seed*.5:0;
+      Object.assign(c,{depth:c.bed?Math.max(0,-c.initial):pool,pool,silt:0,damaged:false,integrity:c.structure?100:0,
+        elevation:c.initial,connected:c.bed,crack:false,ash:0,sand:0,dry:0,
+        snow:scenario==='melt' && !c.bed?1:0,wind:0,wave:0,wx:0,wy:0,runup:0,lifted:false,
+        fire:0,burnt:false,hot:0,rock:false,debris:0,moving:0,deposit:0});
+    }
+  }
+  function step({scenario='',age=0,hour,weather=0,tide=0},log=()=>{}){
+    let shock=0,wetCount=0;
+    function beginSlide(){
+      for(const c of cells){
+        if(!c.bed && distance(c,cfg.slide)<cfg.slide[2]){
+          c.moving=1.2+c.seed;
+          c.elevation-=.55;
+          c.damaged=true;
+        }
+      }
+      log('坡体脱落，碎屑开始下移。');
+    }
+    function transport(){
+      for(const c of cells)c.incoming=0;
+      for(const c of cells){
+        if(c.moving<=0)continue;
+        const low=c.adjacent.filter(n=>n.elevation<c.elevation);
+        const out=low.length && c.moving>.09?c.moving*.78:0;
+        for(const n of low)n.incoming+=out/low.length;
+        const deposit=c.moving-out;
+        c.debris+=deposit;
+        c.deposit=deposit;
+        c.damaged=true;
+      }
+      for(const c of cells){
+        c.moving=c.incoming;
+        c.elevation+=c.deposit*.48;
+        c.deposit=0;
+      }
+    }
+    function forcing(){
+      let surge=[0,.55,2.65][weather];
+      shock=0;
+      if(!scenario){
+        for(const c of cells)c.wind=c.wave=c.wx=c.wy=c.runup=0;
+        return surge;
+      }
+      age++;
+      weather=0;surge=0;
+      const t=age;
+      const event=force(scenario,t,hour);
+      shock=event.shock;surge=event.surge;
+      if(shock)log(shock===1?'主震沿断层扩展，地表开裂。':'余震再次扰动破损遗迹。');
+      if(scenario==='typhoon' && t<=10){
+        weather=2;
+        if(t===6)log('风眼过境，随后风向逆转。');
+      }
+      if(scenario==='surge' && t<=5){weather=2;surge=2.65}
+
+      if(scenario==='storm' && t<=6){weather=2;surge=.95}
+      if(scenario==='rain' && t<=4 || scenario==='chain' && t<=5){weather=1;surge=.55}
+      if(scenario==='quake' || scenario==='chain'){
+        const lag=t-(scenario==='chain'?3:1);
+
+        if(lag===2)beginSlide();
+      }
+      if(scenario==='slide' && t===1)beginSlide();
+
+      for(const c of cells){
+        if(c.bed)continue;
+        if(scenario==='snow' && t<=7)c.snow=Math.min(1,c.snow+.14+c.seed*.04);
+        if(scenario==='melt'){
+          const thaw=Math.min(c.snow,.12+.15/(1+Math.max(0,c.elevation)));
+          c.snow-=thaw;c.pool+=thaw*1.3;
+        }
+        if(scenario==='dry')c.dry=Math.min(1,t/8);
+        if(scenario==='dust' && t<=7 && Math.abs(c.x-cfg.dust[0]-cfg.dust[1]*t)<cfg.dust[2])c.sand=Math.min(.95,c.sand+.28);
+        if(scenario==='tectonic' && t<=6 && c.x+cfg.uplift[0]*c.y>cfg.uplift[1]){
+          c.elevation+=.88;c.lifted=true;
+        }
+        if(scenario==='shore' && t<=8 && cfg.coastal(c)){
+          c.elevation-=.58*Math.max(0,1-Math.abs(c.x-cfg.shore[0])/cfg.shore[1]);
+        }
+        if(scenario==='ash' && t<=7 && c.x<cfg.ash[0]+t*cfg.ash[1])c.ash=Math.min(1,c.ash+.26);
+      }
+      return surge;
+    }
+    const target=forcing()+.18*Math.sin(hour*Math.PI/6);
+    if(cells.some(c=>c.moving>0))transport();
+    tide+=(target-tide)*.45;
+    const queue=[];
+    for(const c of cells){
+      c.connected=c.bed;
+      if(c.bed) queue.push(c);
+      c.delta=0;
+      c.pool=Math.max(0,c.pool+(scenario==='dry'?-.21:scenario==='storm' && weather===2?.22:[-.08,.075,.08][weather]));
+    }
+    for(const c of queue){
+      for(const next of c.adjacent){
+        if(!next.connected && next.elevation<tide+next.runup){
+          next.connected=true;
+          queue.push(next);
+        }
+      }
+    }
+    for(const c of cells){
+      if(c.connected){
+        c.pool=0;
+        if(!c.bed && c.wave>.42 && c.runup>c.elevation+1){
+          if(c.seed<c.wave*.8)c.damaged=true;
+          c.debris=Math.max(c.debris,c.seed>.84?.22:0);
+        }
+        continue;
+      }
+      // 以自由水面计算通量。低洼格蓄满后允许越过低脊，河道作开边界。
+      if(c.pool<=0)continue;
+      const level=c.elevation+c.pool;
+      const rate=1/Math.max(4,c.adjacent.length);
+      for(const n of c.adjacent){
+        const other=n.connected?tide+n.runup:n.elevation+n.pool;
+        if(other>=level)continue;
+        const out=rate*Math.min(c.pool,level-other);
+        c.delta-=out;
+        if(!n.connected)n.delta+=out;
+      }
+    }
+    wetCount=0;
+    for(const c of cells){
+      c.pool=c.connected?0:Math.max(0,c.pool+c.delta);
+      const before=c.depth;
+      c.depth=c.connected?Math.max(0,tide+c.runup-c.elevation):c.pool;
+      if(c.bed) continue;
+      if(c.depth>.12) wetCount++;
+      if(c.name && (before>.35)!==(c.depth>.35))
+        log(c.name+(c.depth>.35?'被淹，回收难度上升。':'积水回落。'));
+      if(c.depth>.5) c.silt=1;
+      else c.silt=Math.max(0,c.silt-.02);
+      const exposure=scenario==='typhoon'?c.wind*.21:weather===2?.028:0;
+      if(random(c.i,c.j,hour)<exposure)c.damaged=true;
+    }
+    spread(age,hour);
+
+    let collapsed=0;
+    for(const c of cells){
+      if(!c.structure || !c.integrity)continue;
+      const stress=(shock && c.shaking?(c.crack?83*shock:36*c.shaking):0)
+        + Math.max(0,c.wind-.36)**2*60 + (c.hot?65:c.fire?16:0)
+        + (c.moving>0?24:0) + Math.max(0,c.depth-1.1)*(.95+14*c.wave);
+      const loss=Math.round(stress*(c.fragility??1));
+      if(!loss)continue;
+      c.integrity=Math.max(0,c.integrity-loss);
+      if(c.integrity<75)c.damaged=true;
+      if(!c.integrity){
+        collapsed++;
+        if(c.name)log(c.name+'坍塌，仅余瓦砾。');
+      }
+    }
+    return {scenario,hour,weather,age,tide,shock,wetCount,collapsed};
+  }
+  return {force,spread,reset,step};
 }
 // END SITE EVENTS
 const W=1120;
@@ -776,84 +959,22 @@ function covered(c){
   return c.bed || c.depth>.12;
 }
 const region={aspect:1.7,inlet:[1480,178],speed:25,track:[1270,274,-124,18,178],
-  fault:[360,490,.24,120],vent:[530,595,77],ignition:[438,520,76],wind:[1,-.28],slide:[390,570,105]};
+  fault:[360,490,.24,120],vent:[530,595,77],ignition:[438,520,76],wind:[1,-.28],slide:[390,570,105],
+  dust:[0,170,250],uplift:[.6,745],coastal:c=>c.bank>0,shore:[540,580],ash:[0,210]};
+const towers=[[19,-28,0],[36,-55,1],[55,-76,2]];
+for(const c of cells){
+  const x=(c.i-19)*10,y=(c.j-19)*10;
+  const onBund=c.bank>0 && Math.abs(c.x-280)<190 && Math.abs(c.y-525)<22;
+  const near=sites.some(p=>Math.abs(c.x-p.x)+2*Math.abs(c.y-p.y)<52);
+  const tower=towers.findIndex(([a,b])=>c.i===sites[1].i+Math.round(a/10)&&c.j===sites[1].j+Math.round(b/10));
+  const block=.75+.085*Math.sin(Math.floor(c.i/6)*8+Math.floor(c.j/6)*13);
+  const lot=!c.bed && !near && !onBund && !c.road && c.distance>14 && c.seed>block;
+  c.structure=c.site>=0?'landmark':tower>=0?'tower':lot?'block':'';
+  c.name=c.site>=0?points[c.site][0]:['退台塔楼','门形高楼','旋塔'][tower];
+  c.fragility=c.site>=0?[1.12,1.32,2.1,1.75][c.site]:.85+random(c.i,c.j,43)*1.3;
+}
 const hazards=siteEvents(cells,region,random);
 let shock=0;
-function beginSlide(){
-  for(const c of cells){
-    if(!c.bed && distanceTo(c,...region.slide)<region.slide[2]){
-      c.moving=1.2+c.seed;
-      c.elevation-=.55;
-      c.damaged=true;
-    }
-  }
-  log('坡体脱落，碎屑开始下移。');
-}
-function transport(){
-  for(const c of cells)c.incoming=0;
-  for(const c of cells){
-    if(c.moving<=0)continue;
-    const low=c.adjacent.filter(n=>n.elevation<c.elevation);
-    const out=low.length && c.moving>.09?c.moving*.78:0;
-    for(const n of low)n.incoming+=out/low.length;
-    const deposit=c.moving-out;
-    c.debris+=deposit;
-    c.deposit=deposit;
-    c.damaged=true;
-  }
-  for(const c of cells){
-    c.moving=c.incoming;
-    c.elevation+=c.deposit*.48;
-    c.deposit=0;
-  }
-}
-function forcing(){
-  let surge=[0,.55,2.65][weather];
-  shock=0;
-  if(!scenario){
-    for(const c of cells)c.wind=c.wave=c.wx=c.wy=c.runup=0;
-    return surge;
-  }
-  age++;
-  weather=0;surge=0;
-  const t=age;
-  const event=hazards.force(scenario,t,hour);
-  shock=event.shock;surge=event.surge;
-  if(shock)log(shock===1?'主震沿断层扩展，地表开裂。':'余震再次扰动破损遗迹。');
-  if(scenario==='typhoon' && t<=10){
-    weather=2;
-    if(t===6)log('风眼过境，随后风向逆转。');
-  }
-  if(scenario==='surge' && t<=5){weather=2;surge=2.65}
-
-  if(scenario==='storm' && t<=6){weather=2;surge=.95}
-  if(scenario==='rain' && t<=4 || scenario==='chain' && t<=5){weather=1;surge=.55}
-  if(scenario==='quake' || scenario==='chain'){
-    const lag=t-(scenario==='chain'?3:1);
-
-    if(lag===2)beginSlide();
-  }
-  if(scenario==='slide' && t===1)beginSlide();
-  if(scenario==='chain' || scenario==='slide' || scenario==='quake')transport();
-  for(const c of cells){
-    if(c.bed)continue;
-    if(scenario==='snow' && t<=7)c.snow=Math.min(1,c.snow+.14+c.seed*.04);
-    if(scenario==='melt'){
-      const thaw=Math.min(c.snow,.12+.15/(1+Math.max(0,c.elevation)));
-      c.snow-=thaw;c.pool+=thaw*1.3;
-    }
-    if(scenario==='dry')c.dry=Math.min(1,t/8);
-    if(scenario==='dust' && t<=7 && Math.abs(c.x-170*t)<250)c.sand=Math.min(.95,c.sand+.28);
-    if(scenario==='tectonic' && t<=6 && c.x+.6*c.y>745){
-      c.elevation+=.88;c.lifted=true;
-    }
-    if(scenario==='shore' && t<=8 && c.bank>0){
-      c.elevation-=.58*Math.max(0,1-Math.abs(c.x-540)/580);
-    }
-    if(scenario==='ash' && t<=7 && c.x<t*210)c.ash=Math.min(1,c.ash+.26);
-  }
-  return surge;
-}
 function describe(){
   if(!scenario)return '';
   const count=key=>cells.filter(c=>c[key]>0).length;
@@ -875,53 +996,7 @@ function describe(){
 // 只允许洪水进入与江面连通的低地。径流向较低的相邻地块分配。
 function advance(){
   hour++;
-  const target=forcing()+.18*Math.sin(hour*Math.PI/6);
-  tide+=(target-tide)*.45;
-  const queue=[];
-  for(const c of cells){
-    c.connected=c.bed;
-    if(c.bed) queue.push(c);
-    c.delta=0;
-    c.pool=Math.max(0,c.pool+(scenario==='dry'?-.21:scenario==='storm' && weather===2?.22:[-.08,.075,.08][weather]));
-  }
-  for(const c of queue){
-    for(const next of c.adjacent){
-      if(!next.connected && next.elevation<tide+next.runup){
-        next.connected=true;
-        queue.push(next);
-      }
-    }
-  }
-  for(const c of cells){
-    if(c.connected){
-      c.pool=0;
-      if(!c.bed && c.wave>.42 && c.runup>c.elevation+1){
-        if(c.seed<c.wave*.8)c.damaged=true;
-        c.debris=Math.max(c.debris,c.seed>.84?.22:0);
-      }
-      continue;
-    }
-    const lower=c.adjacent.filter(n=>n.elevation<c.elevation);
-    if(!lower.length) continue;
-    const runoff=c.pool*.5;
-    c.delta-=runoff;
-    for(const n of lower) n.delta+=runoff/lower.length;
-  }
-  wetCount=0;
-  for(const c of cells){
-    c.pool=c.connected?0:Math.max(0,c.pool+c.delta);
-    const before=c.depth;
-    c.depth=c.connected?Math.max(0,tide+c.runup-c.elevation):c.pool;
-    if(c.bed) continue;
-    if(c.depth>.12) wetCount++;
-    if(c.site>=0 && (before>.35)!==(c.depth>.35))
-      log(points[c.site][0]+(c.depth>.35?'被淹，回收难度上升。':'积水回落。'));
-    if(c.depth>.5) c.silt=1;
-    else c.silt=Math.max(0,c.silt-.02);
-    const exposure=scenario==='typhoon'?c.wind*.21:weather===2?.028:0;
-    if(random(c.i,c.j,hour)<exposure)c.damaged=true;
-  }
-  hazards.spread(age,hour);
+  ({age,tide,shock,weather,wetCount}=hazards.step({scenario,age,hour,weather,tide},log));
   if(scenario && age===scenarios[scenario][1]){
     clearInterval(interval);interval=null;
     log('试演结束，保留地表变化。');
@@ -935,14 +1010,12 @@ function reset(eventName=''){
   hour=weather=tide=bag=attempt=wetCount=0;
   selected=2;
   records=[];
-  for(const c of cells){
-    const pool=scenario==='dry' && !c.bed?.8+c.seed*.5:0;
-    Object.assign(c,{depth:c.bed?2:pool,pool,silt:0,damaged:false,stock:4,
-      elevation:c.initial,connected:c.bed,crack:false,ash:0,sand:0,dry:0,
-      snow:scenario==='melt' && !c.bed?1:0,wind:0,wave:0,wx:0,wy:0,runup:0,lifted:false,
-      fire:0,burnt:false,hot:0,rock:false,debris:0,moving:0,deposit:0});
-  }
+  hazards.reset(scenario);
+  for(const c of cells)c.stock=4;
   // END SIM RESET
+  startScene();
+}
+function startScene(){
   if(scenario){
     if(['fire','eruption','quake','chain','wave','typhoon'].includes(scenario)){
       const source=scenario==='fire'?region.ignition:scenario==='eruption'?region.vent:
@@ -1226,7 +1299,16 @@ function atmosphere(cam,project,ratio){
     const t=reduceMotion.matches?.45:elapsed;
     ink.clearRect(0,0,w,h);
     if(wind){
-      ink.globalAlpha=age===6?.09:.27;ink.fillStyle='#102332';ink.fillRect(0,0,w,h);
+      // 随局地风场移动的雨带，风眼附近自然留出低密度区。
+      ink.globalAlpha=.14;ink.fillStyle='#152831';ink.fillRect(0,0,w,h);
+      for(const {a,x,y,u,v} of items){
+        if(random(a.i,a.j,64)>.07)continue;
+        const phase=t*.95+a.seed*6.28;
+        const k=Math.max(0,a.wind-.16)*(age===6?.28:1);
+        const radius=115*s*(1.15+.24*Math.cos(phase));
+        puff(x+u*45*Math.sin(phase),y+v*28*Math.sin(phase),radius,
+          a.seed<.5?'#354b52':'#758889',k*.72);
+      }
     }
     for(const {a,x,y,u,v} of items){
       const r=a.seed;
@@ -1234,9 +1316,9 @@ function atmosphere(cam,project,ratio){
         const k=a.wind,dx=u*25,dy=v*11+15;
         const p=(t*2.4+r)%1;
         const X=x+(p-.5)*dx*5+(random(a.i,a.j,5)-.5)*24*s,Y=y+(p-.5)*dy*5;
-        streak(X,Y,dx,dy,'#cfe3e4',.9,k*.65);
+        streak(X,Y,dx,dy,'#cfe3e4',1.1,k*.72);
         if(a.bed && r<.33)streak(x+u*p*14,y+v*p*14,-v*12,u*5,'#c1dbd6',1.5,.65*k);
-        if(r>.93)puff(x+dx*(p-.5),y,100*s,'#a1b7b9',k*.14);
+        if(r>.93)puff(x+dx*(p-.5),y,85*s,'#b7c7c5',k*.26);
         if(r<.085 && !a.bed){
           const q=(r*13+t*.83)%1;
           streak(x+u*130*(q-.5),y-30+v*90*(q-.5)+10*Math.sin(q*9),5*Math.cos(t*7+r),3,'#413d28',2.5,k);
@@ -1252,7 +1334,7 @@ function atmosphere(cam,project,ratio){
           streak(X,Y,3*s,2*s,'#f1fffa',1.4,k*(1-p));
         }
       }
-      if(shock && t<1.5){
+      if(shock && a.shaking && t<1.5){
         const p=t/1.5;
         puff(x+18*r*p,y-40*p*s,(6+35*p)*s,'#c5aa89',shock*(1-p)*.66);
       }
@@ -1321,6 +1403,7 @@ function overlay(cam,ratio){
   }
   labels.forEach((button,k)=>{
     const [x,y]=project(sites[k]);
+    button.textContent=points[k][0]+(!sites[k].integrity?' · 坍塌':'');
     button.hidden=!pins || x<35 || x>w-35 || y<40 || y>h-45;
     button.style.left=x+'px';button.style.top=(y-7)+'px';
     button.classList.toggle('chosen',selected===k);
@@ -1336,7 +1419,9 @@ function update(){
   const c=sites[selected],point=points[selected],{chance,cost}=quote();
   $('stamp').textContent='D'+String(1+Math.floor(hour/24)).padStart(2,'0')+'　'+String(hour%24).padStart(2,'0')+':00';
   $('place').value=selected;
-  $('notes').textContent=point[4];
+  const buildings=cells.filter(c=>c.structure);
+  $('ruins').textContent=buildings.filter(c=>!c.integrity).length+' / '+buildings.length+' 座';
+  $('notes').textContent=c.integrity?'结构完整度 '+c.integrity+'% · '+point[4]:'已坍塌 · 可在瓦砾中回收剩余材料。';
   $('material').textContent=point[3]+'存量';
   $('amount').textContent=c.stock+' / 4';
   $('remaining').style.width=c.stock*25+'%';
@@ -1347,7 +1432,7 @@ function update(){
   $('effect').textContent=scenario?scenarios[scenario][0]+' · '+age+' h　'+describe():'';
   $('play').textContent=scenario===effects.value?'重演':'试演';
   $('bag').textContent=bag+' 份';
-  $('status').textContent=c.depth>.35?'遗址被淹':c.damaged?'遗址受损':'';
+  $('status').textContent=!c.integrity?'已坍塌':c.depth>.35?'遗址被淹':c.damaged?'遗址受损':'';
   $('level').textContent=(scenario==='wave'?Math.max(...cells.filter(c=>c.bed).map(c=>tide+c.runup)):tide).toFixed(2)+' m';
   $('wet').textContent=wetCount+' 格';
   $('auto').textContent=interval?'暂停推演':'连续推演';
@@ -1366,11 +1451,18 @@ function tick(){
   else refresh();
 }
 effects.onchange=()=>{
-  $('forecast').textContent=scenarios[effects.value][2]+' 试演将重置本地场景。';
+  $('forecast').textContent=scenarios[effects.value][2]+($('keep').checked?' 保留当前损伤和库存。':' 试演将重置本地场景。');
   $('play').textContent=scenario===effects.value?'重演':'试演';
 };
 effects.onchange();
-$('play').onclick=()=>{lastEvent='';frame();reset(effects.value)};
+$('keep').onchange=effects.onchange;
+$('play').onclick=()=>{
+  lastEvent='';frame();
+  if(!$('keep').checked)return reset(effects.value);
+  clearInterval(interval);interval=null;
+  scenario=effects.value;age=shock=weather=0;
+  startScene();
+};
 $('auto').onclick=()=>{
   if(interval){clearInterval(interval);interval=null}
   else interval=setInterval(tick,1400);
