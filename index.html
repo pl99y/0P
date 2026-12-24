@@ -106,11 +106,11 @@ function blockId(x,y,z){
   return (((y>>3)*blocksPerRow+(x>>3))<<4)+(z>>4);
 }
 const index=(x,y)=>(x+center)+(y+center)*size;
-const palette=['000000','3b8580','438f88','589e94','84bbb0','aacbbb',
+const palette=['000000','48736e','527e79','638882','84bbb0','aacbbb',
   '777151','8b885c','69654e','797972','575c53','a79871','bdb496','716957',
-  '3e4b47','536044','69833f','85a448','b4bb53','39593c','1f473b','5c462d',
-  'bd6d32','e89632','ffcb59','8e4830','a45132','d47a3b','334c50','4b6561',
-  '82918a','d6c6a0','d9a353','b45541','704036','485956','b8b282','af936e','dae6e6','aea9a3','c49d65','3a3331','fc6a23','ffcc58','693c2d','555153','957252','d3eee6','733d32'];
+  '3e4b47','536044','567843','849848','a09f57','37573c','1f473b','5c462d',
+  '965635','bb7940','cf994e','8e4830','a45132','d47a3b','334c50','4b6561',
+  '82918a','d6c6a0','d9a353','b45541','704036','485956','b8b282','af936e','dae6e6','aea9a3','c49d65','3a3331','fc6a23','ffcc58','693c2d','555153','957252','d3eee6','733d32','688376','98a59a','45605e','967c59','b99c71','2b4941','446750','577959','809357','afac6d','6c877c','98aaa0'];
 const colors=palette.map(hex=>parseInt(hex,16));
 function voxel(x,y,z,color){
   x+=center;y+=center;
@@ -144,18 +144,30 @@ function beam(x,y,z,a,b,h,color){
   }
 }
 function canopy(x,y,z,r,autumn=false){
-  const radius=2*r;
-  for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++)for(let k=-radius;k<=radius;k++){
-    const s=random(2*x+i,2*y+j,2*z+k);
-    if(i*i+j*j+k*k>radius*radius*(.72+s*.49))continue;
-    const leaf=autumn?22+Math.floor(clamp(k/radius+1+s*.6,0,2)):k<0?19:16+(s>.65?1:0);
-    voxel(2*x+i,2*y+j,2*z+k,leaf);
+  const seed=random(x,y,81),rx=2*r,ry=Math.round(rx*(.7+.44*seed));
+  const rz=Math.max(2,Math.round(rx*(.54+random(x,y,26)*.55)));
+  const tone=autumn?22:seed<.45?54:seed<.78?55:56;
+  for(let a=-rx;a<=rx;a++)for(let b=-ry;b<=ry;b++){
+    const d=(a/rx)**2+(b/ry)**2;
+    const edge=1-d+random(x*2+a,y*2+b,12)*.3;
+    if(edge<=0)continue;
+    const top=Math.round(rz*Math.sqrt(edge));
+    for(let k=-top;k<=top;k++){
+      const sun=k/rz-.2*a/rx+random(x*2+a,y*2+b,k)*.32;
+      voxel(2*x+a,2*y+b,2*z+k,tone+(sun>.98?2:sun>.36?1:0));
+    }
   }
 }
 function tree(x,y,z,r){
-  cuboid(x,y,z,1,1,r*2,21);
-  canopy(x,y,z+r*2,r,random(x,y)>.84);
-  canopy(x+2,y-1,z+r*2-2,r-1);
+  const h=r+2+Math.floor(random(x,y,91)*r*2),lean=random(y,x,19)>.5?1:-1;
+  const autumn=random(x,y,84)>.972;
+  cuboid(x,y,z,1,1,h,21);
+  for(const sign of [-1,1]){
+    const u=x+sign*(r-1),v=y+sign*lean*2;
+    beam(x,y,z+h*.5,u,v,z+h-1,21);
+    canopy(u,v,z+h+sign-1,Math.max(2,r-1),autumn);
+  }
+  canopy(x+lean,y,z+h+2,r,autumn);
 }
 function ruin(x,y,z,floors,span,seed){
   const width=span*4;
@@ -182,6 +194,58 @@ function ruin(x,y,z,floors,span,seed){
     }
     if(r<.05)canopy(u,v,z+Math.floor(max/5)*5+1,2);
   }
+}
+// 陆家嘴的退台、梯形洞口和扭转玻璃外皮。破口露出内筒与楼板。
+function skyline(x,y,z,type,broken){
+  const height=Math.floor([56,69,78][type]*(broken?.42:1));
+  for(let h=0;h<height;h++){
+    const t=h/height, r=type===0?12-Math.floor(t*5)*2:type===1?12-Math.floor(t*5):12-t*3;
+    const shift=type===2?Math.round(3*Math.sin(t*4)):0;
+    const span=Math.ceil(r);
+    for(let i=-span;i<=span;i++)for(let j=-span;j<=span;j++){
+      const d=type===2?Math.hypot(i,j)/(1+.09*Math.sin(3*Math.atan2(i,j)+t*4)):Math.max(Math.abs(i),Math.abs(j));
+      if(d>r || type===1 && h>height-17 && h<height-3 && Math.abs(i)<4+(height-h)*.15)continue;
+      const u=x+i+shift,v=y+j,skin=d>r-1;
+      const scar=Math.sin(h*.14+j*.24)+Math.cos(i*.21-h*.08);
+      const fracture=scar>1.02 || (h>height-13 && i+j>4);
+      if(fracture && d>r*.46 && h%5 && (i%4 || j%4))continue;
+      if(!skin && h%5 && d>3 && (i%4 || j%4))continue;
+      const rib=type===0?(h%6===0 || (i+j)%4===0):type===1?(Math.abs(i)===span && Math.abs(j)===span):Math.round(Math.atan2(i,j)*6+t*8)%4===0;
+      const mat=fracture? (h%5?25:13):skin?(rib?50:type===0?30:scar>.45?51:49):35;
+      put(u,v,z+h,mat);
+      if(skin && h%15===0 && random(u,v,h)>.93){
+        canopy(u,v,z+h,2);
+        beam(u,v,z+h,u+1,v,z+h-8,19);
+      }
+    }
+  }
+}
+// 外滩岸线的石材连续立面、柱廊和失去部分铜皮的穹顶。
+function bund(x,y,z){
+  for(let a=-46;a<=46;a++){
+    const u=x+a,v=y-a;
+    const gap=a>24 && a<32 || a<-36;
+    const top=gap?5:16+Math.floor(Math.sin(a*.24)*2);
+    for(let b=0;b<14;b++){
+      const front=b===0 || b===13;
+      for(let h=0;h<=top;h++){
+        if(!front && h%5 && a%6)continue;
+        const pier=a%3===0,ledge=h%5===1;
+        put(u,v+b,z+h,ledge?12:front && !pier?35:53);
+      }
+      if(b===0 && a%3===0)cuboid(u,v-1,z,1,1,top,12);
+      if(b===7 && random(a,y)>.69)canopy(u,v+b,z+top,3);
+    }
+  }
+  const cx=x-21,cy=y+27;
+  for(let h=0;h<14;h++){
+    const radius=h<5?8:Math.sqrt(Math.max(0,81-(h-5)**2));
+    for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++){
+      if(Math.abs(Math.hypot(i,j)-radius)>.65 || h>6 && i>1 && j>0 && i%3)continue;
+      put(cx+i,cy+j,z+16+h,h<5?12:(i*j===0?52:29));
+    }
+  }
+  cuboid(cx-1,cy-1,z+29,3,3,3,52);
 }
 function pearl(x,y,z){
   for(const [a,b] of [[-9,0],[5,8],[4,-8]]){
@@ -211,7 +275,7 @@ function pearl(x,y,z){
   for(let j=0;j<9;j++)tree(x+j-5,y+5,z,3+j%3);
 }
 function clock(x,y,z){
-  ruin(x-12,y-7,z,4,4,.9);
+  bund(x,y,z);
   for(let h=0;h<39;h++){
     const r=h<26?5:h<34?4:Math.max(1,4-Math.floor((h-34)/1.5));
     cuboid(x-r,y-r,z+h,2*r+1,2*r+1,1,h>33?29:h%6===0?13:11);
@@ -220,7 +284,7 @@ function clock(x,y,z){
   for(let i=-3;i<=3;i++)for(let k=-3;k<=3;k++){
     if(Math.hypot(i,k)>3.5)continue;
     const paint=Math.hypot(i,k)>2.8 || i===0&&k>=0 || k===0&&i<0?14:31;
-    put(x+i,y+5,z+29+k,paint);
+    put(x+i,y-5,z+29+k,paint);put(x-5,y+i,z+29+k,paint);put(x+i,y+5,z+29+k,paint);
     put(x+5,y+i,z+29+k,paint);
   }
   canopy(x-4,y+4,z+25,4);
@@ -281,7 +345,7 @@ function build(){
     for(let a=-10;a<10;a++)for(let b=-10;b<10;b++){
       const u=x*2+a,v=y*2+b,n=index(u,v),r=random(u,v);
       let color=c.road?10:c.silt?6:c.distance<13?11:15;
-      if(submerged)color=r>.996?5:c.bed?1+(Math.sin(u*.17+v*.21)+r>.96?1:0):3;
+      if(submerged)color=r>.999?5:c.bed?1+(Math.sin((u+v)*.38+1.7*Math.sin((v-u)*.025)+Math.sin(v*.16))+r>1.31?1:0):3;
       else if(r>.75)color=c.road?9:16;
       if(submerged && c.wave>.45 && r<c.wave*.76)color=47;
       if(!submerged){
@@ -304,9 +368,10 @@ function build(){
     if(c.bed){
       if(c.distance>-14){
         const u=(c.i-19)*10,v=(c.j-19)*10;
-        for(let k=0;k<32;k++){
+        for(let k=0;k<24;k++){
           const a=u+Math.floor(random(k,u)*10)-5,b=v+Math.floor(random(k,v)*10)-5;
-          cuboid(a,b,2,1,1,1+Math.floor(random(a,b)*6),k%3===0?18:16);
+          const reed=1+Math.floor(random(a,b)*5);
+          beam(a,b,2,a+1,b,2+reed,k%3===0?18:16);
         }
       }
       continue;
@@ -316,17 +381,28 @@ function build(){
       for(let j=0;j<14;j++)cuboid((c.i-19)*10+j%5*2-5,(c.j-19)*10+Math.floor(j/5)*3-4,base+1,2,2,1+Math.floor(random(c.i,j)*4),j%2?13:46);
     }
     if(c.site>=0)continue;
+    // 低岸的混凝土护壁、残桩和石块随潮位被覆盖。
+    if(c.distance<13 && c.bank>0 && c.x<680 && c.seed>.14){
+      const u=(c.i-19)*10,v=(c.j-19)*10;
+      for(let a=-5;a<5;a++){
+        const h=random(u+a,v)>.22?5:3;
+        cuboid(u+a,v-a,1,1,2,h,13);
+        if(h===5)put(u+a,v-a,6,12);
+        if(a%4===0)cuboid(u+a-2,v-a-2,1,1,1,6,21);
+      }
+    }
     const {seed}=c,x=(c.i-19)*10,y=(c.j-19)*10;
     if(sites.some(p=>Math.abs(c.x-p.x)+2*Math.abs(c.y-p.y)<52))continue;
     const base=3+Math.round(c.elevation*3.2)/2;
-    const woodland=.47+.19*Math.sin(x*.048)*Math.cos(y*.062);
+    const woodland=.37+.28*Math.sin(x*.037)*Math.cos(y*.034)+.09*Math.sin((x+y)*.1);
+    if(c.bank>0 && Math.abs(c.x-280)<190 && Math.abs(c.y-525)<22)continue;
     if(seed>woodland && !c.road && !c.damaged){
       tree(x,y,base,3+Math.floor(random(y,x)*3));
-      if(seed>.68)tree(x-4,y+3,base,3);
+      if(seed>.81)tree(x-4,y+3,base,3);
     }
-    if(!c.road && c.distance>14 && seed>.84){
+    if(!c.road && c.distance>14 && seed>.904){
       const tall=c.bank<0 && c.distance>56 && random(x,y)>.72;
-      ruin(x-5,y-5,base,c.damaged?1:tall?9:2+Math.floor(seed*17)%3,tall?4:2,random(x,y));
+      ruin(x-5,y-5,base,c.damaged?1:tall?6:1+Math.floor(seed*17)%3,tall?4:2,random(x,y));
     }else if(seed>.32 && c.depth<.8){
       for(let k=0;k<10;k++){
         const a=x+Math.floor(random(x,k)*9)-4,b=y+Math.floor(random(y,k+37)*9)-4;
@@ -335,6 +411,11 @@ function build(){
     }
   }
   ship();
+  for(const [dx,dy,type] of [[19,-28,0],[36,-55,1],[55,-76,2]]){
+    const p=sites[1],i=p.i+Math.round(dx/10),j=p.j+Math.round(dy/10);
+    const c=cells.find(q=>q.i===i && q.j===j);
+    skyline((p.i-19)*10+dx,(p.j-19)*10+dy,3+Math.round(c.elevation*3.2)/2,type,c.damaged);
+  }
   sites.forEach((c,k)=>{
     const x=(c.i-19)*10,y=(c.j-19)*10,z=3+Math.round(c.elevation*3.2)/2;
     [clock,pearl,crane,bridge][k](x,y,z);
@@ -505,7 +586,7 @@ const canvas=$('map'), ctx=canvas.getContext('2d');
 const W=1120;
 const points=[
   ['外滩钟楼',280,520,'铜件','钟面停在旧时刻。落在台阶上的铜板，仍能看见铆钉孔。',.85],
-  ['浦东塔群',700,230,'合金','塔身的球形骨架已经露出，铝合金蒙皮散落在树丛里。',.64],
+  ['浦东塔群',700,170,'合金','塔身的球形骨架已经露出，铝合金蒙皮散落在树丛里。',.64],
   ['旧货码头',880,420,'钢材','门机的吊钩悬在江面。潮水会淹没堆场最下层的钢梁。',.76],
   ['高架断口',540,630,'线缆','桥面塌了一段，断口下垂着几束老化的电缆。',.52]
 ];
@@ -808,13 +889,13 @@ function frame(){
   yaw=45*radians;
   pitch=32*radians;
   zoom=1;
-  focusX=-40;focusY=-40;
+  focusX=-100;focusY=-100;
   draw();
 }
 function camera(){
   const w=canvas.clientWidth,h=canvas.clientHeight;
   const s=Math.sin(yaw),c=Math.cos(yaw),rise=Math.sin(pitch),lift=Math.cos(pitch);
-  const scale=Math.max(w/870,h/(1080*rise))*zoom;
+  const scale=Math.min(h/(525*rise+212*lift),Math.max(w/870,h/(1080*rise)))*zoom;
   return {w,h,s,c,rise,lift,scale,focusX,focusY};
 }
 // 相机只保留最近一次输入，所有分区画完后再整帧提交。
@@ -1005,7 +1086,7 @@ function overlay(cam,ratio){
   const {w,h,s,c,rise,lift,scale,focusX,focusY}=cam;
   ctx.setTransform(ratio,0,0,ratio,0,0);
   const haze=ctx.createLinearGradient(0,0,0,h*.62);
-  haze.addColorStop(0,'#ffdfab73');haze.addColorStop(.52,'#ffecbe24');haze.addColorStop(1,'#ffdfa000');
+  haze.addColorStop(0,'#ffe3b962');haze.addColorStop(.52,'#ffecca18');haze.addColorStop(1,'#ffdfa000');
   ctx.fillStyle=haze;ctx.fillRect(0,0,w,h);
   if(weather){
     ctx.fillStyle=weather===2?'#102d4b67':'#23445955';ctx.fillRect(0,0,w,h);
