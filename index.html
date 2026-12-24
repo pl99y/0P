@@ -495,9 +495,9 @@ function render(cam,ratio,fast){
   const left=stepX>0?22:36,right=stepY>0?34:23;
   const start=-h/(2*forward)-2;
   const end=-start+200*lift/rise;
-  if(fast && scale<1.5){
+  if(fast){
     // 拖动时从前向后绘制高度轮廓，跳过已被近景遮挡的像素。
-    const stride=Math.min(2.5,1.15/scale);
+    const stride=clamp(1.6/scale,.8,3.5);
     for(let u=0;u<w;u++){
       const side=(u+.5-w/2)/scale;
       const x0=focusX+center+c*side,y0=focusY+center-s*side;
@@ -568,10 +568,30 @@ const labels=points.map(([name],k)=>{
   $('place').add(new Option(name,k));
   return button;
 });
+const rain=document.createElement('canvas');
+let rainKey='';
+function drawRain(w,h){
+  const key=[weather,hour,w,h].join('/');
+  if(key!==rainKey){
+    rainKey=key;
+    rain.width=w;rain.height=h;
+    const layer=rain.getContext('2d');
+    layer.strokeStyle='#cef4ff55';
+    layer.beginPath();
+    for(let i=0;i<weather*1400;i++){
+      // 两个独立的随机序列，避免首小时横纵坐标重合。
+      const x=random(i,hour,31)*w,y=random(i,hour,79)*h;
+      layer.moveTo(x,y);layer.lineTo(x-weather*2,y+weather*4);
+    }
+    layer.stroke();
+  }
+  ctx.drawImage(rain,0,0);
+}
+let previewWidth=540;
 function draw(preview=false){
   const cam=camera();
   const {w,h,s,c,rise,lift,scale}=cam;
-  const ratio=preview===true?Math.min(.62,700/w):Math.min(devicePixelRatio,2,2100/w,1550/h);
+  const ratio=preview===true?Math.min(.8,previewWidth/w,500/h):Math.min(devicePixelRatio,2,2100/w,1550/h);
   const width=Math.round(w*ratio),height=Math.round(h*ratio);
   if(canvas.width!==width || canvas.height!==height){
     canvas.width=width;canvas.height=height;
@@ -583,18 +603,13 @@ function draw(preview=false){
   ctx.fillStyle=haze;ctx.fillRect(0,0,w,h);
   if(weather){
     ctx.fillStyle=weather===2?'#102d4b67':'#23445955';ctx.fillRect(0,0,w,h);
-    ctx.strokeStyle='#cef4ff55';ctx.lineWidth=1;ctx.beginPath();
-    for(let i=0;i<weather*1400;i++){
-      const x=random(i,1)*w,y=random(i,hour)*h;
-      ctx.moveTo(x,y);ctx.lineTo(x-weather*2,y+weather*4);
-    }
-    ctx.stroke();
+    drawRain(w,h);
   }
   function project(cell){
     const a=(cell.i-19)*20-focusX,b=(cell.j-19)*20-focusY;
     return [w/2+scale*(a*c-b*s),h/2+scale*((a*s+b*c)*rise-2*cell.z*lift)];
   }
-  if(grid){
+  if(grid && preview!==true){
     ctx.strokeStyle='#f4f2cc55';ctx.fillStyle='#44e6ff77';
     for(const cell of cells){
       const [x,y]=project(cell);
@@ -643,7 +658,12 @@ function update(){
   draw();
 }
 function refresh(){paint();update()}
-function tick(){advance();refresh()}
+function tick(){
+  advance();
+  // 连续推演照常计时，拖动结束后统一重建体素。
+  if(pointers.size || settle)deferred=true;
+  else refresh();
+}
 $('auto').onclick=()=>{
   if(interval){clearInterval(interval);interval=null}
   else interval=setInterval(tick,1400);
@@ -666,15 +686,27 @@ function pan(dx,dy){
   const sum=clamp(x+y,-limit,limit),diff=clamp(x-y,-limit,limit);
   focusX=(sum+diff)/2;focusY=(sum-diff)/2;
 }
-let pending=0,settle;
+let pending=0,settle=0,deferred=false;
+let previewTime=14;
 function preview(){
-  if(!pending)pending=requestAnimationFrame(()=>{pending=0;draw(true)});
+  if(!pending)pending=requestAnimationFrame(()=>{
+    pending=0;
+    const start=performance.now();
+    draw(true);
+    previewTime=.8*previewTime+.2*(performance.now()-start);
+    if(previewTime>21)previewWidth=Math.max(320,previewWidth-40);
+    else if(previewTime<10)previewWidth=Math.min(680,previewWidth+20);
+  });
   clearTimeout(settle);
-  settle=setTimeout(finish,140);
+  settle=pointers.size?0:setTimeout(finish,200);
 }
 function finish(){
   cancelAnimationFrame(pending);pending=0;
-  clearTimeout(settle);draw();
+  clearTimeout(settle);settle=0;
+  if(deferred){
+    deferred=false;
+    refresh();
+  }else draw();
 }
 function magnify(factor,x=0,y=0){
   const old=zoom;
@@ -692,6 +724,7 @@ canvas.onwheel=e=>{
 const pointers=new Map();
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerdown=e=>{
+  clearTimeout(settle);settle=0;
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId,e);
 };
@@ -715,7 +748,7 @@ canvas.onpointermove=e=>{
 };
 canvas.onlostpointercapture=e=>{
   pointers.delete(e.pointerId);
-  finish();
+  if(!pointers.size)finish();
 };
 window.onresize=draw;
 frame();
