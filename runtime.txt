@@ -1892,7 +1892,7 @@ reset();
 
 </script>
 <script>
-const regionalSites={"yueli":{"ea":117,"zone":"zhuhai","basin":"manila","salt":0.85},"xianglu":{"ea":118,"zone":"zhuhai","basin":"manila","salt":1,"slope":true},"huitong":{"ea":119,"zone":"zhuhai","slope":true,"shelter":0.7},"qiao":{"ea":120,"zone":"zhuhai","basin":"manila","salt":0.7,"slope":true,"marsh":true},"xiangzhou":{"ea":121,"zone":"zhuhai","salt":0.12,"shelter":0.78},"canton":{"ea":37,"zone":"guangzhou","shelter":1},"shamian":{"ea":38,"zone":"guangzhou","shelter":0.87},"textile":{"ea":39,"zone":"guangzhou","shelter":0.75},"victoria":{"ea":63,"zone":"hongkong","basin":"manila","salt":0.55,"slope":true,"shelter":0.9},"taio":{"ea":64,"zone":"hongkong","basin":"manila","salt":0.95,"slope":true,"shelter":1},"mongkok":{"ea":65,"zone":"hongkong","shelter":0.68},"huaqiang":{"ea":40,"zone":"shenzhen","shelter":0.72},"yantian":{"ea":41,"zone":"shenzhen","basin":"manila","salt":0.82,"slope":true,"shelter":0.94},"hzmb":{"ea":67,"zone":"zhuhai","basin":"manila","salt":1},"shanghai":{"ea":1,"basin":"ryukyu","salt":0.24},"yangshupu":{"ea":2,"zone":"shanghai","basin":"ryukyu","salt":0.28},"shikumen":{"ea":3,"zone":"shanghai","shelter":0.72},"dongtan":{"ea":4,"basin":"ryukyu","salt":0.86,"marsh":true},"beijing":{"ea":5,"dust":true},"shougang":{"ea":6,"zone":"beijing","dust":true},"shichahai":{"ea":7,"zone":"beijing","dust":true,"shelter":0.76},"mutianyu":{"ea":8,"slope":true,"dust":true},"chongqing":{"ea":9,"slope":true},"chaotianmen":{"ea":10,"zone":"chongqing","slope":true},"cableway":{"ea":11,"zone":"chongqing","slope":true},"dunhuang":{"ea":12,"desert":true,"dust":true},"crescent":{"ea":13,"zone":"dunhuang","desert":true,"dust":true,"oasis":true},"mogao":{"ea":14,"zone":"dunhuang","desert":true,"dust":true,"slope":true},"jinguashi":{"ea":71,"basin":"ryukyu","salt":0.9,"slope":true},"tokyo":{"ea":76,"basin":"honshu","salt":0.65,"ash":true},"shibuya":{"ea":77,"zone":"tokyo","shelter":0.76,"ash":true},"asakusa":{"ea":78,"zone":"tokyo","ash":true},"shiba":{"ea":79,"zone":"tokyo","ash":true},"marunouchi":{"ea":80,"zone":"tokyo","shelter":0.76,"ash":true},"hashima":{"ea":81,"basin":"ryukyu","salt":1},"hollander":{"ea":82,"zone":"hashima","basin":"ryukyu","slope":true,"salt":0.28,"shelter":0.78},"fuji":{"ea":83,"summit":true,"slope":true},"kawaguchi":{"ea":84,"ash":true,"slope":true},"seoul":{"ea":100},"banpo":{"ea":101,"zone":"seoul"},"gyeongbok":{"ea":102,"zone":"seoul","shelter":0.75},"ulaanbaatar":{"ea":112,"dust":true,"slope":true},"heatplant":{"ea":113,"zone":"ulaanbaatar","dust":true}};
+const regionalSites={"yueli":{"ea":117,"zone":"zhuhai","basin":"manila","salt":0.85},"xianglu":{"ea":118,"zone":"zhuhai","basin":"manila","salt":1,"slope":true},"huitong":{"ea":119,"zone":"zhuhai","slope":true,"shelter":0.7},"qiao":{"ea":120,"zone":"zhuhai","basin":"manila","salt":0.7,"slope":true,"marsh":true},"xiangzhou":{"ea":121,"zone":"zhuhai","salt":0.12,"shelter":0.78},"canton":{"ea":37,"zone":"guangzhou","shelter":1},"shamian":{"ea":38,"zone":"guangzhou","shelter":0.87},"textile":{"ea":39,"zone":"guangzhou","shelter":0.75},"victoria":{"ea":63,"zone":"hongkong","basin":"manila","salt":0.55,"slope":true,"shelter":0.9},"taio":{"ea":64,"zone":"hongkong","basin":"manila","salt":0.95,"slope":true,"shelter":1},"mongkok":{"ea":65,"zone":"hongkong","shelter":0.68},"huaqiang":{"ea":40,"zone":"shenzhen","shelter":0.72},"yantian":{"ea":41,"zone":"shenzhen","basin":"manila","salt":0.82,"slope":true,"shelter":0.94},"hzmb":{"ea":67,"zone":"zhuhai","basin":"manila","salt":1},"shanghai":{"ea":1,"basin":"ryukyu","salt":0.24},"yangshupu":{"ea":2,"zone":"shanghai","basin":"ryukyu","salt":0.28},"shikumen":{"ea":3,"zone":"shanghai","shelter":0.72},"dongtan":{"ea":4,"basin":"ryukyu","salt":0.86,"marsh":true},"beijing":{"ea":5,"dust":true},"shougang":{"ea":6,"zone":"beijing","dust":true},"shichahai":{"ea":7,"zone":"beijing","dust":true,"shelter":0.76},"mutianyu":{"ea":8,"slope":true,"dust":true},"chongqing":{"ea":9,"slope":true},"chaotianmen":{"ea":10,"zone":"chongqing","slope":true},"cableway":{"ea":11,"zone":"chongqing","slope":true},"dunhuang":{"ea":12,"desert":true,"dust":true},"crescent":{"ea":13,"zone":"dunhuang","desert":true,"dust":true,"oasis":true},"mogao":{"ea":14,"zone":"dunhuang","desert":true,"dust":true,"slope":true},"jinguashi":{"ea":71,"basin":"ryukyu","salt":0.9,"slope":true},"tokyo":{"ea":76,"basin":"honshu","salt":0.65,"ash":true},"shibuya":{"ea":77,"zone":"tokyo","shelter":0.76,"ash":true},"asakusa":{"ea":78,"zone":"tokyo","ash":true},"shiba":{"ea":79,"zone":"tokyo","ash":true},"marunouchi":{"ea":80,"zone":"tokyo","shelter":0.76,"ash":true},"hashima":{"ea":81,"basin":"ryukyu","salt":1},"hollander":{"ea":82,"zone":"hashima","basin":"ryukyu","slope":true,"salt":0.28,"shelter":0.78},"fuji":{"ea":83,"summit":true,"slope":true},"kawaguchi":{"ea":84,"ash":true,"slope":true},"seoul":{"ea":100},"banpo":{"ea":101,"zone":"seoul"},"gyeongbok":{"ea":102,"zone":"seoul","shelter":0.75},"ulaanbaatar":{"ea":112,"dust":true,"slope":true},"heatplant":{"ea":113,"zone":"ulaanbaatar","dust":true},"xinyi":{"ea":68,"zone":"taipei","shelter":0.78},"beitou":{"ea":69,"zone":"taipei","slope":true},"dadaocheng":{"ea":70,"zone":"taipei"},"saopaulo":{"ea":66,"zone":"zhuhai","slope":true},"pierart":{"ea":72,"zone":"kaohsiung","basin":"manila","salt":0.78},"qihou":{"ea":73,"zone":"kaohsiung","basin":"manila","salt":1,"slope":true},"taroko":{"ea":74,"zone":"taroko","slope":true},"alishan":{"ea":75,"zone":"alishan","slope":true},"tulou":{"ea":36,"zone":"tulou","slope":true},"suzhou":{"ea":32,"zone":"suzhou","shelter":0.78},"westlake":{"ea":33,"zone":"hangzhou"},"gongchen":{"ea":34,"zone":"hangzhou","shelter":0.78},"pukou":{"ea":31,"zone":"nanjing"},"huangshan":{"ea":35,"zone":"huangshan","slope":true},"tidal":{"ea":61,"zone":"yancheng","basin":"yellow","salt":1,"marsh":true},"shiplift":{"ea":15,"zone":"yichang","slope":true},"locks":{"ea":16,"zone":"yichang","slope":true},"leshan":{"ea":44,"zone":"leshan","slope":true},"wuhan":{"ea":17,"zone":"wuhan"},"hankou":{"ea":18,"zone":"wuhan"},"wuling":{"ea":49,"zone":"wuling","slope":true},"dujiangyan":{"ea":19,"zone":"chengdu","slope":true},"dongjiao":{"ea":20,"zone":"chengdu","shelter":0.78},"pingtang":{"ea":45,"zone":"pingtang","slope":true},"yongning":{"ea":21,"zone":"xian","dust":true,"shelter":0.78},"lishan":{"ea":22,"zone":"xian","slope":true,"dust":true},"yungang":{"ea":42,"zone":"datong","slope":true,"dust":true},"jinhuagong":{"ea":43,"zone":"datong","slope":true,"dust":true},"tiexi":{"ea":25,"zone":"shenyang","dust":true},"fushun":{"ea":26,"zone":"shenyang","slope":true,"dust":true},"songhua":{"ea":23,"zone":"harbin"},"sophia":{"ea":24,"zone":"harbin","shelter":0.78},"changchun":{"ea":27,"zone":"changchun","dust":true},"yongle":{"ea":28,"zone":"tianjin","dust":true},"qingdao":{"ea":29,"zone":"qingdao","basin":"yellow","salt":0.88,"slope":true},"lushun":{"ea":30,"zone":"dalian","basin":"yellow","salt":0.55,"slope":true},"yuanyang":{"ea":46,"zone":"yuanyang","slope":true},"shilin":{"ea":47,"zone":"shilin","slope":true},"gorges":{"ea":48,"zone":"bingzhongluo","slope":true},"jiuzhai":{"ea":50,"zone":"jiuzhai","slope":true},"huanglong":{"ea":51,"zone":"huanglong","slope":true},"paektu":{"ea":62,"zone":"paektu","slope":true,"volcano":true,"summit":true},"potala":{"ea":52,"zone":"lhasa","slope":true},"barkhor":{"ea":53,"zone":"lhasa","shelter":0.78},"hohxil":{"ea":54,"zone":"hohxil","dust":true},"qarhan":{"ea":55,"zone":"qarhan","dust":true,"desert":true},"jiuquan":{"ea":56,"zone":"jiuquan","dust":true,"desert":true},"lopnur":{"ea":57,"zone":"lopnur","dust":true,"desert":true},"tianshan":{"ea":58,"zone":"tianshan","slope":true},"karez":{"ea":59,"zone":"turpan","dust":true,"desert":true,"oasis":true},"badain":{"ea":60,"zone":"badain","slope":true,"dust":true,"desert":true,"oasis":true},"dotonbori":{"ea":85,"zone":"osaka","shelter":0.78},"osaka":{"ea":86,"zone":"osaka"},"miyajima":{"ea":91,"zone":"miyajima","basin":"nankai","salt":0.42,"slope":true},"akarenga":{"ea":87,"zone":"yokohama","basin":"honshu","salt":0.66,"ash":true},"kawasaki":{"ea":88,"zone":"yokohama","basin":"honshu","salt":0.72,"ash":true},"kiyomizu":{"ea":89,"zone":"kyoto","slope":true},"arashiyama":{"ea":90,"zone":"kyoto","slope":true},"odori":{"ea":92,"zone":"sapporo","shelter":0.78},"otaru":{"ea":93,"zone":"otaru","basin":"japan","salt":0.55},"shiretoko":{"ea":94,"zone":"shiretoko","basin":"kuril","salt":1,"slope":true},"kushiro":{"ea":95,"zone":"kushiro","marsh":true},"yakushima":{"ea":97,"zone":"yakushima","slope":true},"sakurajima":{"ea":96,"zone":"sakurajima","basin":"ryukyu","salt":0.68,"slope":true,"ash":true,"volcano":true},"shuri":{"ea":98,"zone":"naha","slope":true},"ogasawara":{"ea":99,"zone":"ogasawara","basin":"izu","salt":1,"slope":true},"gamcheon":{"ea":103,"zone":"busan","slope":true},"yeongdo":{"ea":104,"zone":"busan","basin":"korea","salt":0.82},"daereungwon":{"ea":105,"zone":"gyeongju"},"seongsan":{"ea":106,"zone":"seongsan","basin":"korea","salt":1,"slope":true},"hallasan":{"ea":107,"zone":"hallasan","slope":true},"sinan":{"ea":108,"zone":"sinan","basin":"yellow","salt":0.84,"marsh":true},"songdo":{"ea":109,"zone":"incheon"},"taedong":{"ea":110,"zone":"pyongyang"},"kaesong":{"ea":111,"zone":"kaesong","slope":true,"shelter":0.78},"erdene":{"ea":114,"zone":"orkhon","dust":true},"bayanzag":{"ea":115,"zone":"bayanzag","slope":true,"dust":true,"desert":true},"oyu":{"ea":116,"zone":"oyu","slope":true,"dust":true,"desert":true}};
 // 一份日历供全部地点查询。随机流按区域与绝对日期寻址，切换地点、读档均不改写天气。
 function regionalWeather(profiles, seed=42, sites=regionalSites){
   if(!Number.isSafeInteger(seed))throw Error('无效的天气种子');
@@ -1908,7 +1908,12 @@ function regionalWeather(profiles, seed=42, sites=regionalSites){
     n=Math.imul(n^(n>>>15),0x846ca68b);
     return ((n^(n>>>16))>>>0)/4294967296;
   }
-  const climate=new Map(),yearKey=code('synoptic'),sourceKey=code('fujisan');
+  const climate=new Map(),yearKey=code('synoptic');
+  // 各喷发源独立。富士山与下风向地区共享同一序列，其他地区不借用富士山日期。
+  const volcanoes={
+    fuji:['fujisan',450],tokyo:['fujisan',450],kawaguchi:['fujisan',450],yokohama:['fujisan',450],
+    paektu:['paektu',1000],sakurajima:['sakurajima',100]
+  };
   const site=id=>{
     if(!Object.hasOwn(sites,id))throw Error('未登记的地点 '+id);
     return sites[id];
@@ -1938,6 +1943,7 @@ function regionalWeather(profiles, seed=42, sites=regionalSites){
       }
       return 0;
     }
+    const source=volcanoes[zone],sourceKey=source&&code(source[0]);
     const days=Array.from({length:30},(_,i)=>({day:start+i,mm:precipitation(start+i)}));
     // 所有地区在同一年抽同一个气旋样本年，地震用独立序列。
     const historic=k=>Math.floor(50*unit(yearKey,year,k));
@@ -1977,8 +1983,9 @@ function regionalWeather(profiles, seed=42, sites=regionalSites){
       a.start=Math.floor(u(d,14)*5);
       a.duration=a.mm<8?2:a.mm<35?4:8;
       a.direction=u(d,15)*2*Math.PI;
-      a.eruption=unit(sourceKey,d,1)<1/(450*360);
-      a.ash=a.eruption && unit(sourceKey,d,2)<.55;
+      a.eruption=!!source && unit(sourceKey,d,1)<1/(source[1]*360);
+      a.ash=zone==='sakurajima'?a.eruption||unit(sourceKey,d,3)<2/360:
+        a.eruption && unit(sourceKey,d,2)<.55;
       Object.freeze(a);
     }
     return days;
@@ -1998,7 +2005,11 @@ function regionalWeather(profiles, seed=42, sites=regionalSites){
   function offshore(id,d){
     const basin=site(id).basin;
     if(!basin)return 0;
-    const key=code(basin),years={honshu:180,ryukyu:450,manila:700}[basin];
+    const key=code(basin),years={
+      honshu:180,ryukyu:450,manila:700,nankai:180,kuril:180,izu:450,
+      japan:450,yellow:1200,korea:700
+    }[basin];
+    if(!years)throw Error('未登记的海源 '+basin);
     return unit(key,d,1)<1/(360*years)?.22+.72*unit(key,d,2):0;
   }
   function slot(a,s){
@@ -2065,12 +2076,12 @@ function regionalCycle(cells,region,model,calendar,{fast=false,onEvent=()=>{}}={
       const c=land[Math.floor(u(1)*land.length)];
       event('quake',6,a.quake,{fault:[c.x,c.y,u(2)-.5,75+90*a.quake]});
     }
-    if(site.summit&&a.eruption)event('eruption',36,1);
+    if((site.summit||site.volcano)&&a.eruption)event('eruption',36,1);
     if(site.ash&&a.ash)event('ash',1,.32);
     const dry=a.temp>0&&s.soil/capacity<.32&&s.dryDays>=6&&s.snow<1&&a.mm<1;
     if(dry&&s.dryDays===10)record('dry',s.soil/capacity);
     if(site.dust&&dry&&a.wind>8&&u(3)<(site.desert?.18:.045))event('dust',1,limit(a.wind/60));
-    if(!bare&&dry&&a.temp>4&&a.rh<62&&a.wind>2&&u(4)<.004){
+    if(!bare&&!region.noFire&&dry&&a.temp>4&&a.rh<62&&a.wind>2&&u(4)<.004){
       const c=pick(u(5),c=>!c.burnt&&!c.rock&&c.depth<.02&&c.cover>.19&&c.fuel!==0);
       if(c)event('fire',16,1,{ignition:[c.x,c.y,18]});
     }
@@ -2334,7 +2345,7 @@ function regionalGrid(source,region,random,calendar,options){
       const land=cells.filter(c=>!c.bed);
       const cover=Math.round(100*land.reduce((n,c)=>n+c.cover,0)/land.length);
       const text=Object.entries(s.counts).filter(([k])=>names[k]).map(([k,n])=>names[k]+' '+n);
-      $('calendar').textContent=stamp(hour)+(Object.values(regionalSites).filter(site=>site.zone===zone).length>0?' · 区域共享天气':'');
+      $('calendar').textContent=stamp(hour)+(Object.entries(regionalSites).some(([id,site])=>id!==areaId&&(site.zone||id)===zone)?' · 区域共享天气':'');
       $('conditions').textContent=(hour?'最近一日':'首日预报')+' · 日均 '+a.temp.toFixed(1)+' °C · 降水 '+a.mm.toFixed(1)+
         ' mm · 相对湿度 '+Math.round(a.rh)+'% · 陆地植被 '+cover+'% · 积雪水当量 '+s.snow.toFixed(1)+' mm';
       const marks=cells.filter(c=>c.structure&&c.site>=0);
