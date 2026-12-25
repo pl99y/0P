@@ -42,8 +42,12 @@ footer{position:absolute;z-index:2;bottom:16px;left:18px;right:18px}
 @media(max-width:960px){.hint{display:none}}
 footer{pointer-events:none}footer button{pointer-events:auto}
 footer button,.pin{background:#102425e8;box-shadow:0 2px 8px #14282144}
-.pin{position:absolute;transform:translate(-50%,-110%);white-space:nowrap;z-index:2;padding:3px 9px;font-size:12px;border-radius:3px;border-color:#e7edd577;letter-spacing:1px}
-.pin:after{content:'';position:absolute;left:50%;top:100%;height:12px;border-left:1px solid #fff}
+.pin{position:absolute;white-space:nowrap;z-index:2;padding:3px 9px;font-size:12px;border-radius:3px;border-color:#e7edd577;letter-spacing:1px}
+#marks{position:absolute;inset:0;pointer-events:none;z-index:2}
+.pin{pointer-events:auto}
+.leader{position:absolute;height:1px;transform-origin:0 50%;background:#fff9dc;box-shadow:0 0 2px #142821}
+.leader:before{content:'';position:absolute;left:-3px;top:-3px;width:5px;height:5px;border-radius:50%;background:#fff9dc;border:1px solid #142821}
+.leader.outside:before{left:0;top:-4px;background:none;border:solid #fff9dc;border-width:2px 0 0 2px;border-radius:0;transform:rotate(-45deg)}
 .pin.chosen{background:#fed38d;color:#192925}
 #zoom button{font:18px monospace;width:36px}
 #reset{border:0;background:none;color:#adc3b9;padding:4px}
@@ -66,6 +70,7 @@ footer{bottom:8px;left:10px;right:10px}.pin{font-size:11px;padding:3px 5px}
 <div id="view"><span id="loading" style="position:absolute;top:48%;left:42%;z-index:1">正在绘制遗址…</span>
 <canvas id="map" aria-label="上海黄浦江地块，右键拖动旋转和俯仰，左键平移，滚轮缩放"></canvas>
 <div class="title"><small>SHANGHAI　/　黄浦江遗址</small><h1>上海</h1></div>
+<div id="marks"></div>
 <footer><div id="zoom"><button id="minus" aria-label="缩小">−</button> <button id="fit" aria-label="复位视角" title="复位视角">◎</button> <button id="plus" aria-label="放大">+</button></div><span class="hint">右键旋转与俯仰 · 左键平移 · 滚轮缩放</span><div><button id="pins">隐藏标注</button> <button id="grid">地块</button></div></footer>
 </div>
 <aside>
@@ -1012,13 +1017,13 @@ function register(id,definition){catalog.set(id,definition)}
 // BEGIN EAST REGIONS
 // 仅配置试验边界及观察位置，不储存各地的逐时事件。
 const presets={
-  yueli:{ocean:true,demo:'typhoon',inlet:[1140,405],yaw:-69,pitch:38,narrow:[-10,49,-112,-32],hidePins:true,shore:[500,570],fault:[560,320,.18,120],slide:[600,490,110]},
-  xiangzhou:{demo:'storm',views:{1:{yaw:13,pitch:28,zoom:1.5,offsetY:-32}},drainMm:9,yaw:12,pitch:35,narrow:[5,41,-49,-14],hidePins:true,wind:[-.82,-.43],fault:[550,300,-.16,120],slide:[370,225,90]},
+  yueli:{ocean:true,demo:'typhoon',inlet:[1140,405],yaw:-69,pitch:38,narrow:[-10,49,-112,-32],shore:[500,570],fault:[560,320,.18,120],slide:[600,490,110]},
+  xiangzhou:{demo:'storm',views:{1:{yaw:13,pitch:28,zoom:1.5,offsetY:-32}},drainMm:9,yaw:12,pitch:35,narrow:[5,41,-49,-14],wind:[-.82,-.43],fault:[550,300,-.16,120],slide:[370,225,90]},
   qiao:{ocean:true,demo:'surge',inlet:[280,180],pitch:46,yaw:28,observer:[440,320],
     track:[1210,640,-104,-46,225],shore:[360,320],coastal:c=>c.distance<135,
     ignition:[320,260,74],slide:[930,160,80],wind:[-.75,-.54]},
 // presets
-  xianglu:{ocean:true,hidePins:true,demo:'surge',inlet:[300,500],yaw:-19,pitch:41,wind:[-.45,-.88],slide:[560,200,93],fault:[510,320,.34,95],shore:[540,320]},
+  xianglu:{ocean:true,demo:'surge',inlet:[300,500],yaw:-19,pitch:41,wind:[-.45,-.88],slide:[560,200,93],fault:[510,320,.34,95],shore:[540,320]},
   huitong:{demo:'storm',yaw:13,pitch:43,ignition:[720,320,62],slide:[970,140,82],fault:[580,360,.34,125]},
 
   chongqing:{yaw:28,pitch:30,demo:'storm',river:true,inlet:[900,530],fault:[580,310,.22,120],slide:[540,270,90]},
@@ -1026,8 +1031,8 @@ const presets={
   jinguashi:{ocean:true,yaw:23,pitch:35,demo:'chain',inlet:[560,680],slide:[680,180,95],fault:[540,330,.1,120]},
   hashima:{ocean:true,demo:'wave',inlet:[1200,620],yaw:54,pitch:38,narrow:[108,38,-54,12]},
   beijing:{demo:'snow',yaw:12,pitch:36},
-  dunhuang:{demo:'dust',yaw:26,pitch:37},
-  ulaanbaatar:{yaw:30,pitch:32,demo:'fire',ignition:[440,380,65]},
+  dunhuang:{narrow:[-8,46,-10,12],demo:'dust',yaw:26,pitch:37},
+  ulaanbaatar:{focus:[-34,30],yaw:30,pitch:32,demo:'fire',ignition:[440,380,65]},
   fuji:{basin:c=>c.radius<=90,infiltrationMm:16,percolation:.23,flowSteps:8,demo:'eruption',vent:[700,450,68],slide:[370,460,90],yaw:32,pitch:37}
 };
 function eventRegion(config){
@@ -1078,7 +1083,7 @@ const buildingSets={
 // 单场景包与开发版共用注册表。旧场景仍使用原有参数。
 for(const [id,scene] of catalog){
   if(!scene.setup)continue;
-  if(presets[id]||!scene.fabrics||scene.fabrics.length!==4)throw Error('场景配置冲突或材质不全 '+id);
+  if(presets[id]||!scene.fabrics||scene.fabrics.length!==scene.points.length)throw Error('场景配置冲突或材质不全 '+id);
   presets[id]={...scene.setup};
   // 同一段黄浦江按已接入上海样板的河口水路计算。
   if(id==='yangshupu')Object.assign(presets[id],{ocean:true,river:false});
@@ -1275,6 +1280,17 @@ if(!preset && (areaId==='shanghai'||areaId==='tokyo')){
 region.areaId=areaId;
 region.materialFor=c=>buildingMaterial(areaId,c);
 const hazards=siteEvents(cells,region,random);
+const observationPlans=@@observations@@;
+// END OBSERVATIONS
+// 观察顺序与体素模型编号分离，直接引用原地块，灾后仍可选中。
+const observations=observationPlans[areaId].map(spec=>{
+  if(Number.isInteger(spec))return {anchor:spec,cell:sites[spec],name:points[spec][0],note:points[spec][4]};
+  const [name,i,j,feature,note]=spec;
+  const cell=byKey.get(key(i,j));
+  if(!cell||!(cell[feature]||cell.structure===feature||feature==='ground'&&!cell.bed&&!cell.structure))
+    throw Error(areaId+' 观察点与地形不符 '+name);
+  return {anchor:-1,cell,name,note};
+});
 let shock=0;
 function describe(){
   if(!scenario)return '';
@@ -1331,22 +1347,24 @@ function startScene(){
     refresh();
     return;
   }
-  log(scene?scene.label+' · 四处观测点已就绪。':tokyo?'海湾平静，四处遗址可供观察。':'江面平静，四处遗址可供观察。');
+  log((scene?.label??(tokyo?'东京 · 台场':'上海 · 黄浦江'))+' · '+observations.length+' 处观察点已就绪。');
   refresh();
 }
 const radians=Math.PI/180;
 const maxZoom=1.5;
-let yaw,pitch,zoom,focusX,focusY,grid=false,pins=!preset?.hidePins;
-if(!pins)$('pins').textContent='显示标注';
+let yaw,pitch,zoom,focusX,focusY,grid=false,pins=true;
 function frame(){
   yaw=(preset?.yaw??45)*radians;
   pitch=(preset?.pitch??(tokyo?36:32))*radians;
   zoom=1;
   focusX=focusY=preset?-45:tokyo?-75:-180;
-  if(areaId==='tokyo'){pitch=33*radians;focusX=-40;focusY=-25}
+  if(areaId==='tokyo'){
+    pitch=33*radians;focusX=-40;focusY=-25;
+    if(canvas.clientWidth<600){yaw=56*radians;pitch=42*radians;focusX=-45;focusY=-12}
+  }
   if(areaId==='shanghai'){
-    if(canvas.clientWidth<600){yaw=45*radians;pitch=36*radians;focusX=focusY=-120}
-    else{yaw=118*radians;pitch=32*radians;focusX=-95;focusY=-75}
+    if(canvas.clientWidth<600){yaw=45*radians;pitch=36*radians;focusX=focusY=0}
+    else{yaw=118*radians;pitch=32*radians;focusX=15;focusY=8}
   }
   if(areaId==='xiangzhou' && canvas.clientWidth>=600){focusX=-78;focusY=-12;zoom=1.04}
   if(preset?.focus)[focusX,focusY]=preset.focus;
@@ -1468,14 +1486,49 @@ for(let i=0;i<count;i++){
   }
 }
 URL.revokeObjectURL(url);
-const labels=points.map(([name],k)=>{
+const labels=observations.map(({name},k)=>{
+  const leader=document.createElement('div');
+  leader.className='leader';
   const button=document.createElement('button');
   button.className='pin';button.textContent=name;
   button.onclick=()=>choose(k);
-  $('view').append(button);
+  $('marks').append(leader,button);
   $('place').add(new Option(name,k));
-  return button;
+  return {button,leader};
 });
+function layoutMarks(project,w,h){
+  if(!pins)return;
+  const title=document.querySelector('.title');
+  const used=[[0,0,title.offsetLeft+title.offsetWidth,title.offsetTop+title.offsetHeight]];
+  const bottom=document.querySelector('footer').offsetTop-6;
+  // 先批量量取，再定位。优先选中项，密集处向两侧和上下错开。
+  const targets=observations.map(({cell})=>project(cell));
+  for(const [x,y] of targets)used.push([x-4,y-4,x+4,y+4]);
+  const sizes=labels.map(({button})=>[button.offsetWidth,button.offsetHeight]);
+  const order=[selected,...labels.keys()].filter((k,i)=>!i||k!==selected);
+  for(const k of order){
+    const {button,leader}=labels[k], [bw,bh]=sizes[k];
+    const [px,py]=targets[k];
+    const x=clamp(px,3,w-3),y=clamp(py,3,h-3);
+    leader.classList.toggle('outside',x!==px||y!==py);
+    let best=Infinity,left,top;
+    for(let row=0;row<=Math.ceil(h/(bh+5));row++){
+      for(const direction of [-1,1])for(const dx of [0,-.6,.6,-1.15,1.15]){
+        const a=clamp(x+bw*(dx-.5),6,w-bw-6);
+        const b=clamp(y+direction*(12+row*(bh+5))-(direction<0?bh:0),6,bottom-bh);
+        const dist=Math.hypot(a+bw/2-x,b+bh/2-y)+(direction>0?3:0);
+        if(dist>=best||used.some(([l,t,r,d])=>a<r+5&&a+bw>l-5&&b<d+5&&b+bh>t-5))continue;
+        best=dist;left=a;top=b;
+      }
+      if(best<=12+(row+1)*(bh+5))break;
+    }
+    if(!Number.isFinite(best)){left=clamp(x-bw/2,6,w-bw-6);top=bottom-bh}
+    used.push([left,top,left+bw,top+bh]);
+    button.style.left=left+'px';button.style.top=top+'px';
+    const dx=left+bw/2-x,dy=top+bh/2-y;
+    leader.style.cssText='left:'+x+'px;top:'+y+'px;width:'+Math.hypot(dx,dy)+'px;transform:rotate('+Math.atan2(dy,dx)+'rad)';
+  }
+}
 const rain=document.createElement('canvas');
 let rainKey='';
 function drawRain(w,h){
@@ -1700,19 +1753,14 @@ function overlay(cam,ratio){
       if(!cell.bed && cell.depth>.12)ctx.fill();
     }
   }
-  labels.forEach((button,k)=>{
-    const [x,y]=project(sites[k]);
-    button.textContent=points[k][0]+(sites[k].structure&&!sites[k].integrity?' · 坍塌':'');
-    button.hidden=!pins || x<35 || x>w-35 || y<40 || y>h-45;
-    button.style.left=x+'px';button.style.top=(y-7)+'px';
-    button.classList.toggle('chosen',selected===k);
-  });
+  layoutMarks(project,w,h);
 }
 function choose(k){
   selected=k;
-  focusX=(sites[k].i-19)*20;
-  focusY=(sites[k].j-19)*20;
-  const view=preset?.views?.[k];
+  const {cell,anchor}=observations[k];
+  focusX=(cell.i-19)*20;
+  focusY=(cell.j-19)*20;
+  const view=preset?.views?.[anchor];
   if(view){
     yaw=view.yaw*radians;
     pitch=view.pitch*radians;
@@ -1722,7 +1770,14 @@ function choose(k){
   draw();update();
 }
 function update(){
-  const c=sites[selected],point=points[selected];
+  const {cell:c,note,anchor}=observations[selected];
+  labels.forEach(({button},k)=>{
+    const {cell,name}=observations[k];
+    const text=name+(cell.structure&&!cell.integrity?' · 坍塌':'');
+    if(button.textContent!==text)button.textContent=text;
+    button.classList.toggle('chosen',selected===k);
+    button.setAttribute('aria-pressed',String(selected===k));
+  });
   $('stamp').textContent='D'+String(1+Math.floor(hour/24)).padStart(2,'0')+'　'+String(hour%24).padStart(2,'0')+':00';
   $('place').value=selected;
   const buildings=cells.filter(c=>c.structure);
@@ -1730,10 +1785,10 @@ function update(){
   $('ruins').textContent=buildings.filter(c=>!c.integrity).length+' / '+buildings.length+' 格';
   const fabric=c.structure?hazards.materials[c.fabric].name:'';
   const condition=c.fire?'燃烧中':c.burnt?'已过火':c.integrity<75?'重损':c.integrity<100?'轻损':'';
-  $('notes').textContent=!c.structure?point[4]:fabric+' · '+(c.integrity?'完整度 '+Number(c.integrity.toFixed(2))+'% · '+point[4]:'已坍塌 · 仅余瓦砾。');
+  $('notes').textContent=!c.structure?note:fabric+' · '+(c.integrity?'完整度 '+Number(c.integrity.toFixed(2))+'% · '+note:'已坍塌 · 仅余瓦砾。');
   $('effect').textContent=scenario?scenarios[scenario][0]+' · '+age+' h　'+describe():'';
   $('play').textContent=scenario===effects.value?'重演':'试演';
-  $('status').textContent=c.structure&&!c.integrity?'已坍塌':c.depth>.35?'遗址被淹':c.structure?condition:'';
+  $('status').textContent=c.structure&&!c.integrity?'已坍塌':flood>.35?'遗址被淹':c.structure?condition:'';
   $('level').textContent=(!region.inlet?Math.max(...cells.map(c=>c.bed?0:c.depth)):scenario==='wave'?Math.max(...cells.filter(c=>c.bed).map(c=>tide+c.runup)):tide).toFixed(2)+' m';
   $('wet').textContent=wetCount+' 格';
   $('auto').textContent=interval?'暂停推演':'连续推演';
@@ -1777,7 +1832,7 @@ $('place').onchange=e=>choose(Number(e.target.value));
   scenario='';age=0;weather=i;log('天气切换为'+button.textContent+'，推进一小时。');tick();
 });
 $('grid').onclick=()=>{grid=!grid;$('grid').classList.toggle('active',grid);draw()};
-$('pins').onclick=()=>{pins=!pins;$('pins').textContent=pins?'隐藏标注':'显示标注';draw()};
+$('pins').onclick=()=>{pins=!pins;$('marks').hidden=!pins;$('pins').textContent=pins?'隐藏标注':'显示标注';draw()};
 function pan(dx,dy){
   const {s,c,scale,rise}=camera();
   const x=focusX-(dx*c+dy*s/rise)/scale;
@@ -1832,7 +1887,7 @@ canvas.onlostpointercapture=e=>{
 window.onresize=draw;
 frame();
 reset();
-if(canvas.clientWidth<600 && !scene?.setup && !['shanghai','tokyo','hashima','fuji','dunhuang'].includes(areaId))choose(selected);
+
 </script>
 <script>
 const regionalSites={"yueli":{"ea":117,"zone":"zhuhai","basin":"manila","salt":0.85},"xianglu":{"ea":118,"zone":"zhuhai","basin":"manila","salt":1,"slope":true},"huitong":{"ea":119,"zone":"zhuhai","slope":true,"shelter":0.7},"qiao":{"ea":120,"zone":"zhuhai","basin":"manila","salt":0.7,"slope":true,"marsh":true},"xiangzhou":{"ea":121,"zone":"zhuhai","salt":0.12,"shelter":0.78},"shanghai":{"ea":1,"basin":"ryukyu","salt":0.24},"yangshupu":{"ea":2,"zone":"shanghai","basin":"ryukyu","salt":0.28},"shikumen":{"ea":3,"zone":"shanghai","shelter":0.72},"dongtan":{"ea":4,"basin":"ryukyu","salt":0.86,"marsh":true},"beijing":{"ea":5,"dust":true},"shougang":{"ea":6,"zone":"beijing","dust":true},"shichahai":{"ea":7,"zone":"beijing","dust":true,"shelter":0.76},"mutianyu":{"ea":8,"slope":true,"dust":true},"chongqing":{"ea":9,"slope":true},"chaotianmen":{"ea":10,"zone":"chongqing","slope":true},"cableway":{"ea":11,"zone":"chongqing","slope":true},"dunhuang":{"ea":12,"desert":true,"dust":true},"crescent":{"ea":13,"zone":"dunhuang","desert":true,"dust":true,"oasis":true},"mogao":{"ea":14,"zone":"dunhuang","desert":true,"dust":true,"slope":true},"jinguashi":{"ea":71,"basin":"ryukyu","salt":0.9,"slope":true},"tokyo":{"ea":76,"basin":"honshu","salt":0.65,"ash":true},"shibuya":{"ea":77,"zone":"tokyo","shelter":0.76,"ash":true},"asakusa":{"ea":78,"zone":"tokyo","ash":true},"shiba":{"ea":79,"zone":"tokyo","ash":true},"marunouchi":{"ea":80,"zone":"tokyo","shelter":0.76,"ash":true},"hashima":{"ea":81,"basin":"ryukyu","salt":1},"hollander":{"ea":82,"zone":"hashima","basin":"ryukyu","slope":true,"salt":0.28,"shelter":0.78},"fuji":{"ea":83,"summit":true,"slope":true},"kawaguchi":{"ea":84,"ash":true,"slope":true},"seoul":{"ea":100},"banpo":{"ea":101,"zone":"seoul"},"gyeongbok":{"ea":102,"zone":"seoul","shelter":0.75},"ulaanbaatar":{"ea":112,"dust":true,"slope":true},"heatplant":{"ea":113,"zone":"ulaanbaatar","dust":true}};
