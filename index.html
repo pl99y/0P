@@ -7,21 +7,36 @@
 main{max-width:1070px;margin:auto;padding:6vh 5vw}header,button,footer{display:flex;align-items:center;justify-content:space-between}
 header,footer{font:12px monospace;letter-spacing:2px;color:#9cbab2}header{border-bottom:1px solid #38504b;padding-bottom:20px}
 strong{color:#eac38a;font: bold 22px monospace}h1{font-size:clamp(28px,4vw,46px);letter-spacing:.12em;margin:5vh 0 0;font-weight:500}
-p{color:#b4c7bc;margin:10px 0 4vh}h2{color:#d8bd93;font-size:14px;letter-spacing:3px;margin:28px 0 12px}
-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(216px,100%),1fr));gap:10px}
-button{border:1px solid #354e49;color:inherit;background:#192d2b;border-radius:6px;cursor:pointer;padding:18px 14px;font:inherit;gap:10px;text-align:left}
+p{color:#b4c7bc;margin:10px 0 3vh}h2{color:#d8bd93;font-size:15px;letter-spacing:2px;margin:0;line-height:48px}
+#districts section{display:grid;grid-template-columns:114px 1fr;padding:13px 0;border-top:1px solid #314241}
+#districts section[hidden],button[hidden]{display:none}
+#filters{display:flex;align-items:center;gap:12px;margin:24px 0}
+#filters input{background:#0c1818;padding:11px 15px;min-width:0;flex:1;max-width:420px;color:inherit;border:1px solid #405551;border-radius:6px;font:inherit}
+#filters button{padding:10px 14px}#filters button:after{content:none}
+#filters button[aria-pressed="true"]{background:#ecc387;color:#172525}
+#total{font:13px monospace;color:#b9cac2}
+nav button{min-height:48px}nav button[data-new]{border-left:3px solid #dbb574}
+@media(max-width:760px){#districts section{display:block;padding-top:4px}#filters{gap:6px}#total{display:none}}
+nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(192px,100%),1fr));gap:10px}
+button{border:1px solid #354e49;color:inherit;background:#192d2b;border-radius:6px;cursor:pointer;padding:12px 14px;font:inherit;gap:10px;text-align:left}
 button:hover,button:focus-visible{border-color:#d7b480;background:#2b4039}button:after{content:'↗';color:#cbb386}
 footer{margin-top:30px;line-height:2;letter-spacing:1px}body:has(iframe) main{display:none}iframe{position:fixed;inset:0;height:100%;width:100%;border:none;background:#101d1d}
 @media(max-width:560px){nav{grid-template-columns:1fr 1fr}button{font-size:13px;padding:14px 9px;gap:3px}button:after{display:none}main{padding-top:24px}}
 </style>
 <main><header><strong>0P</strong>POSTHUMAN EARTH</header>
-<h1>东亚遗址</h1><p>选择一处遗址，观察自然事件如何改变地表。</p>
-<h2>珠海　/　05</h2><nav id="south"></nav>
-<h2>其他地区　/　10</h2><nav id="east"></nav>
+<h1>东亚遗址</h1><p>选择一处遗址。手动试演一场灾害，或让季节和岁月改变这里。</p>
+<div id="filters"><input type="search" aria-label="搜索地区或遗址" placeholder="搜索地区或遗址" autocomplete="off">
+<button id="recent" aria-pressed="false">只看新增</button><span id="total" aria-live="polite"></span></div>
+<div id="districts"></div><p id="empty" hidden>没有符合条件的地点。</p>
 <footer role="status">点选后下载场景 · 切换地点将重置试演</footer></main>
 <script>
-const manifest={"shanghai": ["上海 · 黄浦江", "sites/shanghai.json?v=e184637bfc93"], "tokyo": ["东京 · 台场", "sites/tokyo.json?v=f9840d99fb9b"], "chongqing": ["重庆 · 李子坝", "sites/chongqing.json?v=9bb648dc25c0"], "seoul": ["首尔 · 清溪川", "sites/seoul.json?v=e09d337312a2"], "jinguashi": ["新北 · 金瓜石", "sites/jinguashi.json?v=e64969a776da"], "beijing": ["北京 · 景山与故宫", "sites/beijing.json?v=fa0c6b977857"], "hashima": ["端岛 · 矿城", "sites/hashima.json?v=762bfed6fc1f"], "fuji": ["富士山 · 山顶火口", "sites/fuji.json?v=fdd1a1c3ffc2"], "dunhuang": ["敦煌 · 戈壁镜场", "sites/dunhuang.json?v=d9b553da0b11"], "ulaanbaatar": ["乌兰巴托 · 坡地围院", "sites/ulaanbaatar.json?v=b81605824c54"], "yueli": ["珠海 · 日月贝与香洲港", "sites/yueli.json?v=d45ea31b2854"], "xiangzhou": ["珠海 · 紫荆中学旧校园", "sites/xiangzhou.json?v=d46835313ec7"], "xianglu": ["珠海 · 香炉湾", "sites/xianglu.json?v=b9087d8b293e"], "huitong": ["珠海 · 会同村", "sites/huitong.json?v=4f82ecafd884"], "qiao": ["珠海 · 淇澳岛", "sites/qiao.json?v=2ac9b01e953f"]}, statusLine=document.querySelector('footer');
-let runtime, current, token=0;
+const manifest={"yueli": ["珠海 · 日月贝与香洲港", "sites/yueli.json?v=d45ea31b2854", "zhuhai", "climate/zhuhai.json?v=803f245c8727", false], "xianglu": ["珠海 · 香炉湾", "sites/xianglu.json?v=b9087d8b293e", "zhuhai", "climate/zhuhai.json?v=803f245c8727", false], "huitong": ["珠海 · 会同村", "sites/huitong.json?v=4f82ecafd884", "zhuhai", "climate/zhuhai.json?v=803f245c8727", false], "qiao": ["珠海 · 淇澳岛", "sites/qiao.json?v=c0ac24be885f", "zhuhai", "climate/zhuhai.json?v=803f245c8727", false], "xiangzhou": ["珠海 · 紫荆中学旧校园", "sites/xiangzhou.json?v=d46835313ec7", "zhuhai", "climate/zhuhai.json?v=803f245c8727", false], "shanghai": ["上海 · 黄浦江", "sites/shanghai.json?v=e184637bfc93", "shanghai", "climate/shanghai.json?v=1409c3eb3105", false], "yangshupu": ["上海 · 杨树浦工业岸", "sites/yangshupu.json?v=52779db35b04", "shanghai", "climate/shanghai.json?v=1409c3eb3105", true], "shikumen": ["上海 · 石库门里弄", "sites/shikumen.json?v=9303b7befb31", "shanghai", "climate/shanghai.json?v=1409c3eb3105", true], "dongtan": ["上海 · 崇明东滩", "sites/dongtan.json?v=11fe3eb67005", "dongtan", "climate/dongtan.json?v=e625cc9cdd72", true], "beijing": ["北京 · 景山与故宫", "sites/beijing.json?v=fa0c6b977857", "beijing", "climate/beijing.json?v=d41f3bed3a34", false], "shougang": ["北京 · 首钢高炉群", "sites/shougang.json?v=fb50ea8f83e8", "beijing", "climate/beijing.json?v=d41f3bed3a34", true], "shichahai": ["北京 · 什刹海胡同", "sites/shichahai.json?v=bbc528073fb0", "beijing", "climate/beijing.json?v=d41f3bed3a34", true], "mutianyu": ["北京 · 慕田峪山脊", "sites/mutianyu.json?v=887ff8653a69", "mutianyu", "climate/mutianyu.json?v=2491865c6fca", true], "chongqing": ["重庆 · 李子坝", "sites/chongqing.json?v=9bb648dc25c0", "chongqing", "climate/chongqing.json?v=de419aae8bc2", false], "chaotianmen": ["重庆 · 朝天门", "sites/chaotianmen.json?v=fb3c676c03a0", "chongqing", "climate/chongqing.json?v=de419aae8bc2", true], "cableway": ["重庆 · 长江索道南岸", "sites/cableway.json?v=fadfd6df1845", "chongqing", "climate/chongqing.json?v=de419aae8bc2", true], "dunhuang": ["敦煌 · 戈壁镜场", "sites/dunhuang.json?v=d9b553da0b11", "dunhuang", "climate/dunhuang.json?v=de6f91c0f739", false], "crescent": ["敦煌 · 鸣沙山月牙泉", "sites/crescent.json?v=ec550645d740", "dunhuang", "climate/dunhuang.json?v=de6f91c0f739", true], "mogao": ["敦煌 · 莫高窟崖面", "sites/mogao.json?v=4cf5cb8f35a8", "dunhuang", "climate/dunhuang.json?v=de6f91c0f739", true], "jinguashi": ["新北 · 金瓜石", "sites/jinguashi.json?v=e64969a776da", "jinguashi", "climate/jinguashi.json?v=5d3aa2444c0e", false], "tokyo": ["东京 · 台场", "sites/tokyo.json?v=f9840d99fb9b", "tokyo", "climate/tokyo.json?v=61623a151f54", false], "shibuya": ["东京 · 涩谷路口", "sites/shibuya.json?v=6a3733a3404d", "tokyo", "climate/tokyo.json?v=61623a151f54", true], "asakusa": ["东京 · 浅草吾妻桥", "sites/asakusa.json?v=ea1f89f95892", "tokyo", "climate/tokyo.json?v=61623a151f54", true], "shiba": ["东京 · 芝公园铁塔", "sites/shiba.json?v=dc05e0805850", "tokyo", "climate/tokyo.json?v=61623a151f54", true], "marunouchi": ["东京 · 东京站丸之内", "sites/marunouchi.json?v=96dd0add2423", "tokyo", "climate/tokyo.json?v=61623a151f54", true], "hashima": ["端岛 · 矿城", "sites/hashima.json?v=762bfed6fc1f", "hashima", "climate/hashima.json?v=1116852de736", false], "hollander": ["长崎 · 荷兰坂", "sites/hollander.json?v=55c258876b74", "hashima", "climate/hashima.json?v=1116852de736", true], "fuji": ["富士山 · 山顶火口", "sites/fuji.json?v=fdd1a1c3ffc2", "fuji", "climate/fuji.json?v=d18f58f86cdf", false], "kawaguchi": ["富士山 · 河口湖北岸", "sites/kawaguchi.json?v=cdab569af7a6", "kawaguchi", "climate/kawaguchi.json?v=3bf015f20784", true], "seoul": ["首尔 · 清溪川", "sites/seoul.json?v=e09d337312a2", "seoul", "climate/seoul.json?v=163c70eb2bf1", false], "banpo": ["首尔 · 盘浦大桥", "sites/banpo.json?v=28323744c6b4", "seoul", "climate/seoul.json?v=163c70eb2bf1", true], "gyeongbok": ["首尔 · 景福宫", "sites/gyeongbok.json?v=7c6dab91089c", "seoul", "climate/seoul.json?v=163c70eb2bf1", true], "ulaanbaatar": ["乌兰巴托 · 坡地围院", "sites/ulaanbaatar.json?v=b81605824c54", "ulaanbaatar", "climate/ulaanbaatar.json?v=7c504ffa187d", false], "heatplant": ["乌兰巴托 · 供热厂区", "sites/heatplant.json?v=49b95754d18b", "ulaanbaatar", "climate/ulaanbaatar.json?v=7c504ffa187d", true]}, statusLine=document.querySelector('footer');
+let runtime, current, token=0, lastButton;
+const climates=new Map();
+function climate(zone,url){
+ if(!climates.has(zone))climates.set(zone,read(url).then(JSON.parse).catch(e=>{climates.delete(zone);throw e}));
+ return climates.get(zone);
+}
 async function read(name){
  const response=await fetch(name);
  if(!response.ok)throw Error(response.status);
@@ -30,19 +45,22 @@ async function read(name){
 function closeScene(){
  token++;current?.contentWindow.stopScene?.();current?.remove();current=null;
  document.title='0P · 东亚遗址';
+ lastButton?.focus();
  statusLine.textContent='点选后下载场景 · 切换地点将重置试演';
 }
 async function choose(id){
  if(!Object.hasOwn(manifest,id))return;
- const [label,url]=manifest[id], turn=++token;
+ const [label,url,zone,source]=manifest[id], turn=++token;
+ if(!current)lastButton=document.querySelector('[data-id="'+id+'"]');
  statusLine.textContent='正在下载 '+label+'…';
  try{
-  runtime??=read('runtime.txt?v=46e9f4f09543').catch(e=>{runtime=null;throw e});
-  const [template,pack]=await Promise.all([runtime,read(url).then(JSON.parse)]);
+  runtime??=read('runtime.txt?v=85281bd79438').catch(e=>{runtime=null;throw e});
+  const [template,pack,profile]=await Promise.all([runtime,read(url).then(JSON.parse),climate(zone,source)]);
+  pack.climate=JSON.stringify({[zone]:profile});
   if(turn!==token)return;
   const frame=document.createElement('iframe');
   frame.title=label;
-  frame.srcdoc=template.replace(/@@(art|models|points|id|menu)@@/g,(_,key)=>key==='menu'?JSON.stringify(manifest):pack[key]);
+  frame.srcdoc=template.replace(/@@(art|models|points|id|menu|climate)@@/g,(_,key)=>key==='menu'?JSON.stringify(manifest):pack[key]);
   current?.contentWindow.stopScene?.();current?.remove();current=frame;document.body.append(frame);
   document.title='0P · '+label;
  }catch(e){
@@ -50,10 +68,42 @@ async function choose(id){
   closeScene();statusLine.textContent='下载失败，请重新点选 '+label;
  }
 }
-for(const [id,[label]] of Object.entries(manifest)){
+const groups=new Map(), search=document.querySelector('input'), recent=document.querySelector('#recent');
+for(const [id,[label,,,,added]] of Object.entries(manifest)){
+ const [area,place]=label.split(/\s*·\s*/u,2);
+ if(!groups.has(area)){
+   const node=document.createElement('section'),title=document.createElement('h2'),nav=document.createElement('nav');
+   title.textContent=area;
+   nav.setAttribute('aria-label',area);
+   node.append(title,nav);
+   document.querySelector('#districts').append(node);
+   groups.set(area,nav);
+ }
  const button=document.createElement('button');
- button.textContent=label.replace(/^珠海 · /,'');button.dataset.id=id;
+ button.textContent=place?label.slice(label.indexOf('·')+1).trim():label;
+ button.dataset.id=id;
+ if(added)button.dataset.new='';
+ button.setAttribute('aria-label',label);
  button.onclick=()=>choose(id);
- document.getElementById(label.startsWith('珠海')?'south':'east').append(button);
+ groups.get(area).append(button);
 }
+function filter(){
+ let count=0;
+ const query=search.value.trim().toLowerCase(), only=recent.getAttribute('aria-pressed')==='true';
+ for(const nav of groups.values()){
+   let matches=0;
+   for(const b of nav.children){
+     const id=b.dataset.id;
+     b.hidden=only&&!b.hasAttribute('data-new')||!(manifest[id][0]+id).toLowerCase().includes(query);
+     if(!b.hidden)matches++;
+   }
+   nav.parentNode.hidden=!matches;
+   count+=matches;
+ }
+ document.querySelector('#total').textContent=count+' / '+Object.keys(manifest).length+' 处';
+ document.querySelector('#empty').hidden=!!count;
+}
+search.oninput=filter;
+recent.onclick=()=>{recent.setAttribute('aria-pressed',recent.getAttribute('aria-pressed')!=='true');filter()};
+filter();
 </script></html>
