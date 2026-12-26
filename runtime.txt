@@ -168,7 +168,20 @@ const spall=material('a59781'),split=material('674a34'),rust=material('85543e'),
 const scarTones={timber:split,mixed:split,masonry:spall,concrete:spall,steel:rust,glass:brokenPane,light:rust,mirror:brokenPane};
 const colors=palette.map(hex=>parseInt(hex,16));
 // 仅在结构建模期间生效。按世界坐标形成稳定的斑块，镜头旋转和切换事件不会重抽。
-let fracture=null,scars=null;
+let fracture=null,scars=null,trackedModel;
+// 轻损结构只通过这两次严格小于比较改变颜色和缺口。记录最大命中和最小未命中，
+// 跨区补画、地面露出时继续收紧区间。直接读完整度的场景仍按原值失效。
+function scarArea(loss,fire){return Math.min(.91,(fire?.36:.045)+loss*1.7)}
+function scarChip(loss){return Math.min(.39,.055+loss*.7)}
+function inScar(x,y,z){
+  const value=random(x>>2,y>>2,(z>>2)+351);
+  const hit=value<scars.area,b=scars.bounds;
+  if(b){
+    if(hit)b.areaHit=Math.max(b.areaHit,value);
+    else b.areaMiss=Math.min(b.areaMiss,value);
+  }
+  return hit;
+}
 function writable(x,y){
   if(x<0 || y<0 || x>=size || y>=size)return false;
   if(!recordTiles && !redrawTiles)return true;
@@ -198,12 +211,19 @@ function fractureTop(x,y){
 }
 function chipColor(x,y,z){
   const chip=random(x>>1,y>>1,(z>>1)+91);
-  if(z>scars.base+4 && chip<scars.chip)return -1;
+  if(z>scars.base+4){
+    const hit=chip<scars.chip,b=scars.bounds;
+    if(b){
+      if(hit)b.chipHit=Math.max(b.chipHit,chip);
+      else b.chipMiss=Math.min(b.chipMiss,chip);
+    }
+    if(hit)return -1;
+  }
   if(scars.fire)return chip<.42?charcoal:chip<.83?soot:cinder;
   return chip<.38?41:scars.tone;
 }
 function scarColor(x,y,z,color){
-  if(z>scars.base && random(x>>2,y>>2,(z>>2)+351)<scars.area)return chipColor(x,y,z);
+  if(z>scars.base && inScar(x,y,z))return chipColor(x,y,z);
   return color;
 }
 function voxel(x,y,z,color){
@@ -242,7 +262,7 @@ function cuboid(x,y,z,w,d,h,color){
       // 伤痕范围按 4×4×4 取样。未命中的同柱区间直接写原色，命中后仍逐点判缺口。
       while(k<limit){
         const next=scars?Math.min(limit,(k|3)+1):limit;
-        if(!scars || next-1<=scars.base || random(i>>2,j>>2,(k>>2)+351)>=scars.area){
+        if(!scars || next-1<=scars.base || !inScar(i,j,k)){
           for(;k<next;k++)page[at+(k&15)]=color;
           high=k-1;
         }else{
@@ -328,14 +348,16 @@ function tree(x,y,z,r){
 // 普通楼只占原锚点。在同一个结构裁切内生成楼板、窗带和屋顶设备。
 @@models@@
 function structure(c,x,y,z,r,h,model){
-  const hp=c.integrity;
+  const tracked=trackedModel?.cell===c?trackedModel:null;
+  const hp=tracked && tracked.hp>=75 && tracked.hp<100?tracked.hp:c.integrity;
   if(hp>0){
     if(hp<75)fracture={z:z*2,h:h*2*(hp>=50?.68:hp>=25?.4:.16)};
     if(hp<100){
       const loss=(100-hp)/100,fire=!!(c.burnt||c.fire||c.hot||c.rock);
-      scars={base:z*2,fire,tone:scarTones[c.fabric]??spall,
-        area:Math.min(.91,(fire?.36:.045)+loss*1.7),
-        chip:Math.min(.39,.055+loss*.7)};
+      const bounds=tracked&&hp>=75?(tracked.inputs.bounds??=
+        {fire,areaHit:-1,areaMiss:1,chipHit:-1,chipMiss:1}):null;
+      scars={base:z*2,fire,tone:scarTones[c.fabric]??spall,bounds,
+        area:scarArea(loss,fire),chip:scarChip(loss)};
     }
     model();
     scars=fracture=null;
@@ -476,6 +498,12 @@ function sameSurface(c,p,submerged,z){
 function sameModel(i,c,p){
   if(c.elevation!==p.elevation || c.debris!==p.debris || c.moving!==p.moving)return false;
   if(scene){
+    const b=modelInputs[i].bounds;
+    if(b && c.integrity!==p.integrity){
+      if(!(c.integrity>=75&&c.integrity<100))return false;
+      const loss=(100-c.integrity)/100,area=scarArea(loss,b.fire),chip=scarChip(loss);
+      if(area<=b.areaHit||area>b.areaMiss||chip<=b.chipHit||chip>b.chipMiss)return false;
+    }
     for(const key of modelInputs[i]){
       if(c[key]===p[key])continue;
       if(key==='depth'&&c.depth<.12&&p.depth<.12)continue;
@@ -604,7 +632,10 @@ function drawModels(tiles,models){
       const keys=recordTiles?(modelInputs[i]=new Set()):null;
 
       const x=(c.i-19)*10,y=(c.j-19)*10,z=3+Math.round(c.elevation*3.2)/2;
-      scene.draw(keys?new Proxy(c,{get(cell,key){keys.add(key);return cell[key]}}):c,x,y,z);
+      const cell=keys?new Proxy(c,{get(cell,key){keys.add(key);return cell[key]}}):c;
+      trackedModel={cell,hp:c.integrity,inputs:modelInputs[i]};
+      scene.draw(cell,x,y,z);
+      trackedModel=null;
       if(c.debris||c.moving)for(let k=0;k<14;k++)
         cuboid(x+k%5*2-5,y+Math.floor(k/5)*3-4,z+1,2,2,1+Math.floor(random(c.i,k)*4),k%2?13:46);
     }
@@ -728,7 +759,23 @@ function drawModels(tiles,models){
 // 场景按垂直区间存储。材质的最高位记录阴影，列索引同时存放最高点。
 // 每组 2×2 柱保留最高的一根，优先保存塔架和树梢的轮廓。
 
-let ranges,columns,dirtyRows,firstChanged,lastChanged;
+let ranges,columns,dirtyRows,spans,spareRanges;
+// 每个投影柱的高八位保存柱顶。干净区间只搬移连续数据，按区间数的差修正低 24 位。
+function copyClean(old,start,end,offset){
+  if(end===start)return offset;
+  const from=columns[start]&0xffffff,to=columns[end]&0xffffff;
+  const delta=offset-from;
+  if(delta)for(let i=start;i<end;i++)columns[i]+=delta;
+  reserve(offset+to-from);
+  ranges.set(old.subarray(from,to),offset);
+  return offset+to-from;
+}
+function reserve(n){
+  if(n<=ranges.length)return;
+  const larger=new Uint32Array(Math.max(n,Math.ceil(ranges.length*1.25)));
+  larger.set(ranges);
+  ranges=larger;
+}
 function markRows(y,height){
   dirtyRows.fill(1,Math.max(0,y>>1),Math.min(stride,(y+height+1)>>1));
 }
@@ -742,24 +789,27 @@ function prepare(cellsToDraw, state, previous){
   tide=state;
   if(!build(previous))return false;
   const reuse=previous&&columns?.length===stride*stride+1;
-  if(!reuse){
-    columns=new Uint32Array(stride*stride+1);
-    ranges=new Uint32Array(stride*stride);
-  }
-  firstChanged=stride*stride;lastChanged=0;
+  if(!dirtyRows.includes(1))return false;
+  const old=reuse?ranges:null;
+  if(!reuse)columns=new Uint32Array(stride*stride+1);
+  // 常见大图接近每柱两段。首次直接预留，后续两套工作区交替使用。
+  ranges=spareRanges??new Uint32Array(stride*stride*2);
+  spareRanges=old?new Uint32Array(old.buffer):null;
+  spans=[];
   let count=0;
   // 新场景有跨江索缆等悬空细件。沿光线把离地的薄片投到实际落点，
   // 避免用最高点到地面的整段高度遮光。已有场景保持原有阴影。
   const suspended=scene?.setup?new Int32Array(stride):null;
   for(let row=0;row<stride;row++){
-    // 阴影沿整行传播。前面的区间数变化时继续向后压，直到旧行偏移重新对齐。
+    // 阴影沿整行传播，仅重压脏行。尚未处理的 columns 仍指向上帧。
     const start=row*stride;
-    if(!dirtyRows[row] && (columns[start]&0xffffff)===count){
-      count=columns[start+stride]&0xffffff;
+    if(!dirtyRows[row]){
+      while(row+1<stride&&!dirtyRows[row+1])row++;
+      count=copyClean(old,start,(row+1)*stride,count);
       continue;
     }
-    firstChanged=Math.min(firstChanged,start);
-    lastChanged=start+stride;
+    if(!row||!dirtyRows[row-1])spans.push({start,offset:count});
+    spans[spans.length-1].end=start+stride;
     let ridge=0;
     suspended?.fill(0);
     for(let col=0;col<stride;col++){
@@ -773,11 +823,7 @@ function prepare(cellsToDraw, state, previous){
       columns[offset]=count|(tops[n]<<24);
       const shade=Math.floor(ridge);
       if(!ground[n]){ridge-=2.48;continue}
-      if(count+1+tops[n]-ground[n]>ranges.length){
-        const bigger=new Uint32Array(Math.max(count+256,Math.ceil(ranges.length*1.5)));
-        bigger.set(ranges);
-        ranges=bigger;
-      }
+      if(count+1+tops[n]-ground[n]>ranges.length)reserve(count+256);
       const first=count;
       ranges[count++]=(ground[n]<<8)|tint[n];
       const address=((y&7)*8+(x&7))*16;
@@ -811,9 +857,8 @@ function prepare(cellsToDraw, state, previous){
     }
   }
   if(count>=0x1000000)throw Error('渲染列偏移超出24位');
-  if(reuse && columns[stride*stride]!==count)firstChanged=0;
   columns[stride*stride]=count;
-  if(count!==ranges.length)ranges=ranges.slice(0,count);
+  ranges=ranges.subarray(0,count);
   return true;
 }
 function packed(rgb,factor){
@@ -887,12 +932,16 @@ function distant(cam,first,last,out){
 }
 function render(cam,first,last,buffer){
   const length=(last-first)*cam.h;
-  const out=buffer?.byteLength===length*4?new Uint32Array(buffer):new Uint32Array(length);
+  const out=buffer?.byteLength>=length*4?new Uint32Array(buffer,0,length):new Uint32Array(length);
   out.fill(0);
   distant(cam,first,last,out);
   return out.buffer;
 }
 const peers=[];
+// 前几个投影线程克隆消息，最后一个接管所有权。双核只需一次转移。
+function sendGeometry(message,buffers){
+  peers.forEach((peer,i)=>peer.postMessage(message,i===peers.length-1?buffers:[]));
+}
 let lastArea,spareCells;
 function applyValues(target,{fields,values},previous){
   const width=fields.length;
@@ -923,29 +972,48 @@ onmessage=({data})=>{
     const changed=prepare(data.cells,data.tide,previous);
     if(spareCells)applyValues(spareCells,data);
     lastArea=data.areaId;
-    if(changed){
-      if(firstChanged===0&&lastChanged===stride*stride){
-        for(const peer of peers)peer.postMessage({columns,ranges,size});
-      }else if(lastChanged){
-        const offset=columns[firstChanged]&0xffffff;
-        const patch={firstChanged,offset,columns:columns.slice(firstChanged,lastChanged),
-          ranges:ranges.slice(offset,columns[lastChanged]&0xffffff)};
-        for(const peer of peers)peer.postMessage(patch);
+    if(changed&&peers.length){
+      if(spans.length===1&&spans[0].start===0&&spans[0].end===stride*stride){
+        // subarray 背后的备用容量无需传出。
+        const full={columns:columns.slice(),ranges:ranges.slice(),size};
+        sendGeometry(full,[full.columns.buffer,full.ranges.buffer]);
+      }else{
+        const transfers=[];
+        for(const span of spans){
+          span.columns=columns.slice(span.start,span.end);
+          span.ranges=ranges.slice(span.offset,columns[span.end]&0xffffff);
+          transfers.push(span.columns.buffer,span.ranges.buffer);
+        }
+        sendGeometry({spans,length:ranges.length},transfers);
       }
     }
-    postMessage({ready:true,reused:!changed||!lastChanged});
-  }else if(data.firstChanged!==undefined){
-    columns.set(data.columns,data.firstChanged);
-    ranges.set(data.ranges,data.offset);
+    postMessage({ready:true,reused:!changed});
+  }else if(data.spans){
+    const old=ranges;
+    ranges=spareRanges??new Uint32Array(Math.max(old.length,data.length));
+    spareRanges=new Uint32Array(old.buffer);
+    reserve(data.length);
+    let start=0,offset=0;
+    for(const span of data.spans){
+      copyClean(old,start,span.start,offset);
+      columns.set(span.columns,span.start);
+      ranges.set(span.ranges,span.offset);
+      start=span.end;
+      offset=span.offset+span.ranges.length;
+    }
+    copyClean(old,start,stride*stride,offset);
+    columns[stride*stride]=data.length;
+    ranges=ranges.subarray(0,data.length);
     postMessage({ready:true});
   }else if(data.columns){
     setWidth(data.size);
     columns=data.columns;
     ranges=data.ranges;
+    spareRanges=null;
     postMessage({ready:true});
   }else{
     const buffer=render(data.camera,data.first,data.last,data.buffer);
-    postMessage({buffer,first:data.first},[buffer]);
+    postMessage({buffer,first:data.first,width:data.last-data.first},[buffer]);
   }
 };
 </script>
@@ -2032,8 +2100,22 @@ const layer=document.createElement('canvas');
 const layerCtx=layer.getContext('2d');
 let busy=false,dirty=false,rebuild=false,queued=false,ready=false;
 let remaining=0,activeView,layerView;
+// 只降低慢设备交互中的投影预算。相机和标注始终使用 CSS 坐标。
+let preview=false,previewTimer;
+function previewMotion(){
+  if(!stepEffects)return;
+  preview=true;
+  clearTimeout(previewTimer);
+  previewTimer=setTimeout(finishPreview,200);
+}
+function finishPreview(){
+  clearTimeout(previewTimer);
+  if(!preview)return;
+  preview=false;
+  draw();
+}
 // 自然和联动等待首次演算回报。每次刷新替换待提交的面板，旧回执不能完成新画面。
-let waitingForReport=false,onFrame=null;
+let waitingForReport=false,onFrame=null,panelPending=false,shownSelection;
 // 后续帧仅发送渲染所需的可变值。保留原始数值、布尔值和缺省值。
 const frameFields='elevation depth silt damaged integrity crack ash sand dry snow wind wave runup lifted fire burnt hot rock debris moving cover patina stock'.split(' ');
 let lastValues;
@@ -2089,10 +2171,10 @@ function dispatch(){
   dirty=false;
   busy=true;
   const cam=camera();
-  // 固定像素预算，不随拖动状态改变分辨率。
-  const ratio=Math.min(devicePixelRatio,Math.sqrt((count*145000)/(cam.w*cam.h)),1600/cam.w);
+  const budget=Math.min(devicePixelRatio,Math.sqrt((count*145000)/(cam.w*cam.h)),1600/cam.w);
+  const ratio=preview?budget*.68:budget;
   const w=Math.round(cam.w*ratio),h=Math.round(cam.h*ratio);
-  activeView={cam,ratio,w,h};
+  activeView={cam,ratio,w,h,preview,selected};
   if(layer.width!==w || layer.height!==h){layer.width=w;layer.height=h}
   remaining=count;
   const view={...cam,w,h,scale:cam.scale*ratio,focusX,focusY};
@@ -2125,25 +2207,28 @@ function receive(worker,data){
   }
   const {h}=activeView;
   worker.buffer=data.buffer;
-  const stripe=new ImageData(new Uint8ClampedArray(data.buffer),data.buffer.byteLength/(4*h),h);
+  const stripe=new ImageData(new Uint8ClampedArray(data.buffer,0,data.width*h*4),data.width,h);
   layerCtx.putImageData(stripe,data.first,0);
   if(--remaining)return;
   present();
 }
 function present(){
   const {cam,ratio,w,h}=activeView;
-  if(!rebuild && !document.hidden){
+  // 松手后丢弃在途预览。待提交的选择或时间只随对应相机和体素一起显示。
+  const stale=activeView.preview&&!preview || activeView.selected!==selected;
+  if(!rebuild && !deferred && !document.hidden && !stale){
     if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h}
     ctx.setTransform(1,0,0,1,0,0);
     ctx.fillStyle='#304942';
     ctx.fillRect(0,0,w,h);
     ctx.drawImage(layer,0,0);
-    if(onFrame)updateMarks();
+    if(panelPending)updateMarks();
     overlay(cam,ratio);
     $('loading').hidden=true;
     const commit=onFrame;
     onFrame=null;
-    if(commit){update(false);commit()}
+    if(panelPending){panelPending=false;update(false)}
+    commit?.();
   }
   busy=false;
   if(dirty && !queued)dispatch();
@@ -2421,7 +2506,7 @@ function atmosphere(cam,project,ratio){
   renderFX(performance.now());
 }
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)cancelAnimationFrame(animation);
+  if(document.hidden){cancelAnimationFrame(animation);endMotion()}
   else draw();
 });
 
@@ -2456,6 +2541,7 @@ function overlay(cam,ratio){
   layoutMarks(project,cam);
 }
 function choose(k){
+  finishPreview();
   selected=k;
   const {cell,anchor}=observations[k];
   focusX=(cell.i-19)*20;
@@ -2467,7 +2553,8 @@ function choose(k){
     zoom=clamp(view.zoom*mapScale,1,maxZoom);
     focusY+=view.offsetY??0;
   }
-  draw();update();
+  panelPending=true;
+  draw();
 }
 function updateMarks(){
   labels.forEach(({button},k)=>{
@@ -2479,11 +2566,12 @@ function updateMarks(){
   });
 }
 function update(redraw=true){
-  if(redraw && (waitingForReport||onFrame)){draw();return}
+  if(redraw && (waitingForReport||panelPending||deferred)){draw();return}
   const {cell:c,note,anchor}=observations[selected];
   if(redraw)updateMarks();
   $('step').textContent=scenario==='wave'?'推进 5 分钟':'推进 1 小时';
   $('stamp').textContent='D'+String(1+Math.floor(hour/24)).padStart(2,'0')+'　'+String(hour%24).padStart(2,'0')+':'+String(minute).padStart(2,'0');
+  shownSelection=selected;
   $('place').value=selected;
   const buildings=cells.filter(c=>c.structure);
   $('worn').textContent=buildings.filter(c=>c.integrity>0&&c.integrity<100).length+' 格';
@@ -2508,9 +2596,11 @@ function update(redraw=true){
 }
 function refresh(commit=null){
   deferred=false;
+  panelPending=true;
   onFrame=commit;
+  if(!commit)$('auto').textContent=interval?'暂停推演':'连续推演';
   paint();
-  update();
+  draw();
 }
 // 自动播放只在上一帧已提交后推进。忙时略过定时回调，恢复后不追赶墙钟。
 function autoTick(){
@@ -2541,11 +2631,16 @@ $('auto').onclick=()=>{
     clearInterval(interval);interval=null;
     cancelAnimationFrame(animation);shakeAnimation?.cancel();
   }else interval=setInterval(autoTick,playbackMs);
+  $('auto').textContent=interval?'暂停推演':'连续推演';
   update();
 };
 $('step').onclick=tick;
 $('reset').onclick=()=>{reset();frame()};
-$('place').onchange=e=>choose(Number(e.target.value));
+$('place').onchange=e=>{
+  const k=Number(e.target.value);
+  if(shownSelection!==undefined)e.target.value=shownSelection;
+  choose(k);
+};
 
 [...$('weather').children].forEach((button,i)=>button.onclick=()=>{
   scenario='';age=0;weather=i;log('天气切换为'+button.textContent+'，推进一小时。');tick();
@@ -2570,7 +2665,9 @@ $('plus').onclick=()=>{magnify(1.1);draw()};
 $('fit').onclick=frame;
 canvas.onwheel=e=>{
   e.preventDefault();
+  const before=zoom;
   magnify(Math.exp(-e.deltaY*.00085),e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2);
+  if(before!==zoom)previewMotion();
   draw();
 };
 let deferred=false;
@@ -2597,12 +2694,20 @@ canvas.onpointermove=e=>{
     yaw+=dx*.008;
     pitch=clamp(pitch+dy*.006,16*radians,83*radians);
   }else pan(dx,dy);
+  if((dx||dy)&&(pointers.size===2||(e.buttons&2)||e.shiftKey))previewMotion();
   draw();
 };
-canvas.onlostpointercapture=e=>{
-  pointers.delete(e.pointerId);
-  if(!pointers.size && deferred){deferred=false;refresh()}
+function endMotion(){
+  pointers.clear();
+  finishPreview();
+  if(deferred)refresh();
+}
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if(!pointers.delete(e.pointerId))return;
+  finishPreview();
+  if(!pointers.size && deferred)refresh();
 };
+window.addEventListener('blur',endMotion);
 window.onresize=draw;
 frame();
 reset();
