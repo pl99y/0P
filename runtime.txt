@@ -105,7 +105,8 @@ function setWidth(width){
   if(width===size)return;
   size=width;center=stride=size/2;area=size*size;
   blocksPerRow=size/8;
-  blocks=new Array(blocksPerRow*blocksPerRow*16);
+  // 只投影的线程无需分配整幅体素索引。
+  blocks=null;
   ground=tint=tops=null;
   chunks.length=0;
 }
@@ -113,8 +114,34 @@ let ground,tint;
 let tops;
 // 每个 8×8×16 小块按需分配。空心结构只占用穿过它的块。
 
-const chunks=[];
+const chunks=[],freeBlocks=[];
 let used=0;
+// 模型可以跨环境格。按 32×32 柱记下每个模型实际覆盖的分区，包括被水面遮住的部分。
+let footprints,modelInputs,recordTiles,redrawTiles,extraTiles,lastTile,writeTile;
+function tileAt(x,y){return (y>>5)*(size/32)+(x>>5)}
+function beginModel(i,changed){
+  lastTile=-1;
+  if(!redrawTiles || changed){
+    recordTiles=footprints[i]=new Set();
+    return true;
+  }
+  recordTiles=null;
+  for(const t of footprints[i])if(redrawTiles.has(t))return true;
+  return false;
+}
+function clearTile(t){
+  const width=size/32,x=t%width*32,y=Math.floor(t/width)*32;
+  for(let j=y;j<y+32;j++){
+    const n=j*size+x;
+    tops.set(ground.subarray(n,n+32),n);
+  }
+  for(let j=y;j<y+32;j+=8){
+    const start=blockId(x,j,0);
+    for(let id=start;id<start+64;id++)if(blocks[id]){
+      freeBlocks.push(blocks[id]);blocks[id]=null;used--;
+    }
+  }
+}
 function blockId(x,y,z){
   return (((y>>3)*blocksPerRow+(x>>3))<<4)+(z>>4);
 }
@@ -141,6 +168,27 @@ const scarTones={timber:split,mixed:split,masonry:spall,concrete:spall,steel:rus
 const colors=palette.map(hex=>parseInt(hex,16));
 // 仅在结构建模期间生效。按世界坐标形成稳定的斑块，镜头旋转和切换事件不会重抽。
 let fracture=null,scars=null;
+function writable(x,y){
+  if(x<0 || y<0 || x>=size || y>=size)return false;
+  if(!recordTiles && !redrawTiles)return true;
+  const tile=tileAt(x,y);
+  if(tile!==lastTile){
+    lastTile=tile;
+    writeTile=!redrawTiles||redrawTiles.has(tile);
+    if(recordTiles){
+      recordTiles.add(tile);
+      if(!writeTile)extraTiles.add(tile);
+    }
+  }
+  return writeTile;
+}
+function allocateBlock(id){
+  const block=freeBlocks.pop()??(chunks[used]??=new Uint8Array(1024));
+  used++;
+  block.fill(0);
+  blocks[id]=block;
+  return block;
+}
 function voxel(x,y,z,color){
   if(fracture && z>fracture.z+fracture.h*(1+.13*Math.sin(x*.32)+.14*Math.cos(y*.47)) )return;
   if(scars && z>scars.base){
@@ -154,22 +202,35 @@ function voxel(x,y,z,color){
   }
   x+=center;y+=center;
   const n=x+y*size;
-  if(z<=ground[n] || z>=256 || x<0 || y<0 || x>=size || y>=size)return;
+  if(z>=256 || !writable(x,y) || z<=ground[n])return;
   const id=blockId(x,y,z);
-  let block=blocks[id];
-  if(!block){
-    block=chunks[used]??=new Uint8Array(1024);
-    used++;
-    block.fill(0);
-    blocks[id]=block;
-  }
+  const block=blocks[id]||allocateBlock(id);
   block[((y&7)*8+(x&7))*16+(z&15)]=color;
   tops[n]=Math.max(tops[n],z);
 }
 // 建模尺寸沿用旧单位，半格细节直接写入新网格。
 function cuboid(x,y,z,w,d,h,color){
-  for(let i=2*x;i<2*(x+w);i++)for(let j=2*y;j<2*(y+d);j++)
-    for(let k=2*z-1;k<2*(z+h)-1;k++)voxel(i,j,k,color);
+  // 完整墙面按柱写入，受损面仍逐体素判断断口和烧痕。
+  const start=2*z-1,end=2*(z+h)-1;
+  if(scars || fracture || !Number.isInteger(start) || !Number.isInteger(2*x) || !Number.isInteger(2*y)){
+    for(let i=2*x;i<2*(x+w);i++)for(let j=2*y;j<2*(y+d);j++)
+      for(let k=start;k<end;k++)voxel(i,j,k,color);
+    return;
+  }
+  const stop=Math.min(256,Math.ceil(end));
+  for(let i=2*x;i<2*(x+w);i++)for(let j=2*y;j<2*(y+d);j++){
+    const u=i+center,v=j+center,n=u+v*size;
+    if(!writable(u,v))continue;
+    let k=Math.max(start,ground[n]+1);
+    if(k>=stop)continue;
+    tops[n]=Math.max(tops[n],stop-1);
+    const offset=((v&7)*8+(u&7))*16;
+    while(k<stop){
+      const id=blockId(u,v,k),block=blocks[id]||allocateBlock(id);
+      const limit=Math.min(stop,(k|15)+1);
+      for(;k<limit;k++)block[offset+(k&15)]=color;
+    }
+  }
 }
 function put(x,y,z,color){cuboid(x,y,z,1,1,1,color)}
 function beam(x,y,z,a,b,h,color){
@@ -354,15 +415,58 @@ function shanghaiEdge(c,x,y,z){
   const east=kind==='office',n=east?5+floor(random(i,j,83)*4):kind==='shop'?4:2;
   structure(c,x,y,z,6,n*5+3,()=>riverside(x,y,z,n,east,seed));
 }
-function build(){
+// 同一张图的海岸、道路和模型布局固定。比较上一份已建成的独立快照，
+// 浅水未越过显示阈值时仍照常演算，但不必为它重画 20×20 根地表柱。
+function sameSurface(c,p,submerged,z){
+  if(c.elevation!==p.elevation || z!==p.z*2 || submerged!==(p.bed||p.depth>.12))return false;
+  if(submerged)return (c.wave>.2?c.wave:0)===(p.wave>.2?p.wave:0) &&
+    (c.wind>.35?c.wind:0)===(p.wind>.35?p.wind:0) &&
+    (c.runup<-.45&&c.distance>c.runup*26)===(p.runup<-.45&&p.distance>p.runup*26);
+  return !!c.silt===!!p.silt && c.lifted===p.lifted && c.cover===p.cover &&
+    !!c.integrity===!!p.integrity && c.patina===p.patina && c.dry===p.dry && c.sand===p.sand &&
+    c.burnt===p.burnt && c.fire===p.fire && c.ash===p.ash && c.snow===p.snow &&
+    c.debris===p.debris && c.moving===p.moving && c.crack===p.crack && c.rock===p.rock && c.hot===p.hot;
+}
+function sameModel(i,c,p){
+  if(c.elevation!==p.elevation || c.debris!==p.debris || c.moving!==p.moving)return false;
+  if(scene){
+    for(const key of modelInputs[i]){
+      if(c[key]===p[key])continue;
+      if(key==='depth'&&c.depth<.12&&p.depth<.12)continue;
+      return false;
+    }
+    return true;
+  }
+  return c.integrity===p.integrity && c.damaged===p.damaged && c.stock===p.stock &&
+    (c.depth===p.depth || c.depth<.12&&p.depth<.12) &&
+    c.fire===p.fire && c.burnt===p.burnt && c.hot===p.hot && c.rock===p.rock &&
+    c.snow===p.snow && c.ash===p.ash && c.cover===p.cover && c.sand===p.sand;
+}
+function build(previous){
+  blocks??=new Array(blocksPerRow*blocksPerRow*16);
   ground??=new Uint8Array(area);tint??=new Uint8Array(area);tops??=new Uint8Array(area);
-  used=0;blocks.fill(null);
-  tops.fill(0);ground.fill(0);tint.fill(0);
+  if(!previous){ground.fill(0);tint.fill(0)}
+  // 积雪、灰层和再生植被在所有模型之后叠加，出现或消退时完整重画模型。
+  const layered=c=>c.snow||c.ash||c.cover>.2;
+  const partial=previous&&!previous.some(layered)&&!cells.some(layered);
+  const tiles=new Set(),models=new Set();
+  let changed=!partial;
   const coast=new Map(cells.map(c=>[c.i*1000+c.j,c.distance]));
-  for(const c of cells){
+  for(let i=0;i<cells.length;i++){
+    const c=cells[i],p=previous?.[i];
+    if(partial&&!sameModel(i,c,p)){
+      changed=true;
+      models.add(i);
+      for(const t of footprints[i])tiles.add(t);
+    }
     const x=(c.i-19)*10,y=(c.j-19)*10;
     const submerged=c.bed || c.depth>.12;
     const z=6+Math.round((submerged?(c.elevation+c.depth):c.elevation)*3.2);
+    if(p && sameSurface(c,p,submerged,z)){
+      c.z=z/2;
+      continue;
+    }
+    changed=true;
     const key=c.i*1000+c.j;
     const slope=step=>((coast.get(key+step)??c.distance)-(coast.get(key-step)??c.distance))/40;
     const di=slope(1000),dj=slope(1);
@@ -408,21 +512,51 @@ function build(){
         if(c.rock)color=45;
         if(c.hot)color=c.hot>12?(Math.sin(u*.41+v*.29+Math.sin(v*.7))>0?42:48):c.hot>5?48:44;
       }
-      ground[n]=tops[n]=clamp(z+(scene?.relief&&!submerged?Math.round(scene.relief(c,u,v,r)):0)+(!submerged && !c.road && r>.91?1:0),1,250);
+      const height=clamp(z+(scene?.relief&&!submerged?Math.round(scene.relief(c,u,v,r)):0)+(!submerged && !c.road && r>.91?1:0),1,250);
+      if(partial&&height!==ground[n])tiles.add(tileAt(u+center,v+center));
+      ground[n]=height;
       tint[n]=color;
     }
     c.z=z/2;
   }
+  if(!changed)return false;
+  if(partial){
+    // 沪、东两张早期图的船、塔楼和地标作为最后一组绘制。
+    if(!scene){
+      models.add(cells.length);
+      for(const t of footprints[cells.length])tiles.add(t);
+    }
+    drawModels(tiles,models);
+    // 新出现的瓦砾、树冠等可能越过旧边界。只补画新覆盖的分区，
+    // 两遍均按原顺序合成重叠模型，保留悬挑和遮挡关系。
+    if(extraTiles.size)drawModels(extraTiles);
+  }else{
+    used=0;freeBlocks.length=0;blocks.fill(null);
+    tops.set(ground);footprints=[];modelInputs=[];
+    drawModels();
+  }
+  return true;
+}
+function drawModels(tiles,models){
+  redrawTiles=tiles;extraTiles=new Set();
+  if(tiles)for(const t of tiles)clearTile(t);
   if(scene){
-    for(const c of cells){
+    for(let i=0;i<cells.length;i++){
+      if(!beginModel(i,models?.has(i)))continue;
+      const c=cells[i];
+      // 记录该模型实际使用的格子属性。风损标志只让读取它的树木等模型失效。
+      // 条件分支改变时随新轮廓重记依赖，跨区补画沿用原记录。
+      const keys=recordTiles?(modelInputs[i]=new Set()):null;
 
       const x=(c.i-19)*10,y=(c.j-19)*10,z=3+Math.round(c.elevation*3.2)/2;
-      scene.draw(c,x,y,z);
+      scene.draw(keys?new Proxy(c,{get(cell,key){keys.add(key);return cell[key]}}):c,x,y,z);
       if(c.debris||c.moving)for(let k=0;k<14;k++)
         cuboid(x+k%5*2-5,y+Math.floor(k/5)*3-4,z+1,2,2,1+Math.floor(random(c.i,k)*4),k%2?13:46);
     }
   }else{
-  for(const c of cells){
+  for(let i=0;i<cells.length;i++){
+    if(!beginModel(i,models?.has(i)))continue;
+    const c=cells[i];
     if(c.bed){
       if(c.distance>-14 && !bay && c.seed>.68){
         const u=(c.i-19)*10,v=(c.j-19)*10;
@@ -501,7 +635,7 @@ function build(){
       }
     }
   }
-  {
+  if(beginModel(cells.length,models?.has(cells.length))){
     if(!bay)ship();
     if(!bay)for(const [dx,dy,type] of [[19,-28,0],[36,-55,1],[55,-76,2]]){
       const p=sites[1],i=p.i+Math.round(dx/10),j=p.j+Math.round(dy/10);
@@ -517,6 +651,8 @@ function build(){
     });
   }
   }
+  recordTiles=redrawTiles=null;
+  if(tiles)return;
   // 自然演变时，根系穿过铺装，倒塌的结构上长回低矮灌木。
   for(const c of cells)if(c.cover>.2&&!c.bed&&!c.burnt&&!c.fire&&!c.rock&&!c.hot&&c.depth<.12&&
       (c.road&&!c.structure||c.structure&&!c.integrity)&&random(c.i,c.j,514)<c.cover*.62){
@@ -538,7 +674,7 @@ function build(){
 // 每组 2×2 柱保留最高的一根，优先保存塔架和树梢的轮廓。
 
 let ranges,columns;
-function prepare(cellsToDraw, state){
+function prepare(cellsToDraw, state, previous){
   // 由菱形格数恢复半径，确保独立试验与浏览器使用同一分辨率。
   const radius=(Math.sqrt(2*cellsToDraw.length-1)-1)/2;
   if(!Number.isInteger(radius))throw Error('场景格数异常');
@@ -546,7 +682,7 @@ function prepare(cellsToDraw, state){
   cells=cellsToDraw;
   sites=cells.filter(c=>c.site>=0).sort((a,b)=>a.site-b.site);
   tide=state;
-  build();
+  if(!build(previous))return false;
   columns=new Uint32Array(stride*stride+1);
   ranges=new Uint32Array(1048576);
   let count=0;
@@ -607,6 +743,7 @@ function prepare(cellsToDraw, state){
   if(count>=0x1000000)throw Error('渲染列偏移超出24位');
   columns[stride*stride]=count;
   ranges=ranges.slice(0,count);
+  return true;
 }
 function packed(rgb,factor){
   const r=Math.min(255,(rgb>>>16)*factor);
@@ -683,15 +820,30 @@ function render(cam,first,last,buffer){
   return out.buffer;
 }
 const peers=[];
+let lastArea,spareCells;
+function unpackFrame({cells:initial,fields,values}){
+  if(initial){spareCells=null;return initial}
+  // 两组格子轮换，保留前一帧供失效判断，静态建模属性只需接收一次。
+  const next=spareCells??cells.map(c=>({...c}));
+  spareCells=cells;
+  let k=0;
+  for(const c of next)for(const name of fields)c[name]=values[k++];
+  return next;
+}
 onmessage=({data})=>{
   if(data.listen){
     data.listen.onmessage=onmessage;
   }else if(data.port){
     peers.push(data.port);
-  }else if(data.cells){
-    scene=catalog.get(data.areaId);bay=data.bay;prepare(data.cells,data.tide);
-    for(const peer of peers)peer.postMessage({columns,ranges,size});
-    postMessage({ready:true});
+  }else if(data.cells||data.values){
+    data.cells=unpackFrame(data);
+    // 武陵源的地形采样首次计算与再次读取的浮点精度不同，保留完整采样。
+    const previous=lastArea===data.areaId&&lastArea!=='wuling'&&cells?.length===data.cells.length?cells:null;
+    scene=catalog.get(data.areaId);bay=data.bay;
+    const changed=prepare(data.cells,data.tide,previous);
+    lastArea=data.areaId;
+    if(changed)for(const peer of peers)peer.postMessage({columns,ranges,size});
+    postMessage({ready:true,reused:!changed});
   }else if(data.columns){
     setWidth(data.size);
     columns=data.columns;
@@ -1535,7 +1687,11 @@ const effects=$('scenario');
 const city=$('city');
 city.add(new Option('返回地区目录',''));
 for(const [id,[name]] of Object.entries(@@menu@@))city.add(new Option(name,id));
-window.stopScene=()=>workers.forEach(w=>w.terminate());
+window.stopScene=()=>{
+  clearInterval(interval);interval=null;
+  cancelAnimationFrame(animation);shakeAnimation?.cancel();
+  workers.forEach(w=>w.terminate());
+};
 city.value=areaId;
 const zhuhaiCredit={yueli:'渔港取迁港前旧景',xiangzhou:'凤凰北路旧校园',erzhong:'人民东路本部'};
 if(zhuhaiCredit[areaId]){
@@ -1704,7 +1860,7 @@ function startScene(){
     }
     log('开始试演 · '+scenarios[scenario][0]);
     advance();
-    interval=setInterval(tick,1400);
+    interval=setInterval(autoTick,playbackMs);
     refresh();
     return;
   }
@@ -1759,12 +1915,24 @@ function camera(){
 // 相机只保留最近一次输入，所有分区画完后再整帧提交。
 const workers=[];
 const count=clamp(Math.floor((navigator.hardwareConcurrency||4)*.65),2,5);
+const playbackMs=1400;
+let buildStarted,stepEffects=navigator.hardwareConcurrency<=2;
 const url=URL.createObjectURL(new Blob([document.getElementById('renderer').textContent],{type:'text/javascript'}));
 const layer=document.createElement('canvas');
 const layerCtx=layer.getContext('2d');
 let busy=false,dirty=false,rebuild=false,queued=false,ready=false;
 let remaining=0,activeView;
+// 后续帧仅发送渲染所需的可变值。保留原始数值、布尔值和缺省值。
+const frameFields='elevation depth silt damaged integrity crack ash sand dry snow wind wave runup lifted fire burnt hot rock debris moving cover patina stock'.split(' ');
+function frameData(cells,first){
+  if(first)return {cells:cells.map(({adjacent,...cell})=>cell)};
+  const values=new Array(cells.length*frameFields.length);
+  let k=0;
+  for(const c of cells)for(const name of frameFields)values[k++]=c[name];
+  return {fields:frameFields,values};
+}
 function paint(){
+  cancelAnimationFrame(animation);
   rebuild=true;
   for(const c of cells){
     const surface=c.bed || c.depth>.12 ? (c.elevation+c.depth) : c.elevation;
@@ -1784,9 +1952,10 @@ function dispatch(){
   if(rebuild){
     busy=true;
     rebuild=false;
-    const snapshot=cells.map(({adjacent,...cell})=>cell);
+    buildStarted=performance.now();
+    const snapshot=frameData(cells,!ready);
     remaining=count;
-    workers[0].postMessage({cells:snapshot,tide,areaId,bay:tokyo||areaId==='seoul'||Boolean(preset?.inlet&&!preset.river)});
+    workers[0].postMessage({...snapshot,tide,areaId,bay:tokyo||areaId==='seoul'||Boolean(preset?.inlet&&!preset.river)});
     return;
   }
   if(!ready || !dirty)return;
@@ -1809,7 +1978,10 @@ function dispatch(){
 }
 function receive(worker,data){
   if(data.ready){
-    if(--remaining)return;
+    if(!data.reused && --remaining)return;
+    remaining=0;
+    // 单次重建超过播放间隔时，本图的手动试演改为逐步更新特效。
+    if(!document.hidden && performance.now()-buildStarted>playbackMs)stepEffects=true;
     ready=true;
     busy=false;
     draw();
@@ -1961,7 +2133,7 @@ const mist=document.createElement('canvas'),ink=mist.getContext('2d');
 mist.style.pointerEvents='none';
 canvas.after(mist);
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
-let animation=0,lastEvent='',started=0,shakeAnimation;
+let animation=0,lastEvent='',started=0,shakeAnimation,observationMode=false;
 function atmosphere(cam,project,ratio){
   cancelAnimationFrame(animation);
   const {w,h,scale:s,c,s:sn,rise}=cam;
@@ -1973,7 +2145,7 @@ function atmosphere(cam,project,ratio){
   if(key!==lastEvent){
     started=performance.now();lastEvent=key;
     shakeAnimation?.cancel();
-    if(shock && !reduceMotion.matches){
+    if(shock && (interval||observationMode) && !reduceMotion.matches){
       const frames=Array.from({length:23},(_,i)=>{
         const k=shock*(1-i/22)**1.3;
         return {transform:'translate('+(i%2?1:-1)*k*9+'px,'+Math.sin(i*4)*k*6+'px) scale('+(1+k*.045)+')'};
@@ -2000,6 +2172,9 @@ function atmosphere(cam,project,ratio){
     const dx=a.wx+a.wy,dy=a.wy-a.wx;
     items.push({a,x,y,u:dx*c-dy*sn,v:(dx*sn+dy*c)*rise});
   }
+  // 强风覆盖全图时限制每帧的雨丝和雾团。保留每个起火点和浪头。
+  const windStride=Math.max(1,Math.ceil(items.length/(count*160)));
+  const windItems=!wind||windStride===1?items:items.filter((_,i)=>i%windStride===0);
   const sprites=new Map();
   function puff(x,y,r,color,opacity){
     if(r<=0||opacity<=0)return;
@@ -2018,16 +2193,18 @@ function atmosphere(cam,project,ratio){
   let last=-100;
   function renderFX(now){
     const elapsed=(now-started)/1000;
-    if(!reduceMotion.matches && (!shock||elapsed<1.55) && !document.hidden && (!volcano||age<=9))
+    const animate=observationMode||interval&&!stepEffects;
+    if(animate && !reduceMotion.matches && (!shock||elapsed<1.55) && !document.hidden &&
+       (items.length||volcano) && (!volcano||age<=9))
       animation=requestAnimationFrame(renderFX);
-    if(now-last<40)return;
+    if(now-last<(count<=2?80:40))return;
     last=now;
-    const t=reduceMotion.matches?.45:elapsed;
+    const t=(reduceMotion.matches||!animate) ? .45 : elapsed;
     ink.clearRect(0,0,w,h);
     if(wind){
       // 随局地风场移动的雨带，风眼附近自然留出低密度区。
       ink.globalAlpha=eye?.035:.14;ink.fillStyle='#152831';ink.fillRect(0,0,w,h);
-      for(const {a,x,y,u,v} of items){
+      for(const {a,x,y,u,v} of windItems){
         if(random(a.i,a.j,64)>.07)continue;
         const phase=t*.95+a.seed*6.28;
         const k=Math.min(1,Math.max(0,a.wind-.16))*(eye?.28:1);
@@ -2036,7 +2213,7 @@ function atmosphere(cam,project,ratio){
           a.seed<.5?'#354b52':'#758889',k*.72);
       }
     }
-    for(const {a,x,y,u,v} of items){
+    for(const {a,x,y,u,v} of (wind&&!shock?windItems:items)){
       const r=a.seed;
       if(wind){
         const k=Math.min(1,a.wind),dx=u*25,dy=v*11+15;
@@ -2099,7 +2276,10 @@ function atmosphere(cam,project,ratio){
   }
   renderFX(performance.now());
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)cancelAnimationFrame(animation);
+  else draw();
+});
 
 function overlay(cam,ratio){
   const {w,h,s,c,rise,lift,scale,focusX,focusY}=cam;
@@ -2179,9 +2359,14 @@ function update(){
   draw();
 }
 function refresh(){deferred=false;paint();update()}
+// 自动播放只在上一帧已提交后推进。忙时略过定时回调，恢复后不追赶墙钟。
+function autoTick(){
+  if(!interval||document.hidden||busy||queued||dirty||rebuild||pointers.size)return;
+  tick();
+}
 function tick(){
   advance();
-  // 连续推演照常计时，拖动结束后统一重建体素。
+  // 手动单步仍立即结算，拖动结束后统一重建体素。
   if(pointers.size)deferred=true;
   else refresh();
 }
@@ -2199,8 +2384,10 @@ $('play').onclick=()=>{
   startScene();
 };
 $('auto').onclick=()=>{
-  if(interval){clearInterval(interval);interval=null}
-  else interval=setInterval(tick,1400);
+  if(interval){
+    clearInterval(interval);interval=null;
+    cancelAnimationFrame(animation);shakeAnimation?.cancel();
+  }else interval=setInterval(autoTick,playbackMs);
   update();
 };
 $('step').onclick=tick;
@@ -2839,6 +3026,8 @@ function regionalGrid(source,region,random,calendar,options){
     $('stopRun').disabled=!busy;
   }
   function switchMode(natural){
+    // 自然演变和跨区回放由独立 Worker 驱动，特效不依赖手动试演的计时器。
+    observationMode=natural;
     activeStorm=null;
     worker?.terminate();worker=null;
     for(const e of manual)e.style.display=natural?'none':'';

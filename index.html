@@ -163,7 +163,7 @@ async function choose(id){
  if(!current)lastButton=document.querySelector('[data-id="'+id+'"]');
  statusLine.textContent='正在下载 '+label+'…';
  try{
-  runtime??=read('runtime.txt?v=7a3a2b942a96').catch(e=>{runtime=null;throw e});
+  runtime??=read('runtime.txt?v=6ee9483b538d').catch(e=>{runtime=null;throw e});
   const [template,pack,profile]=await Promise.all([runtime,read(url).then(JSON.parse),climate(zone,source)]);
   pack.climate=JSON.stringify({[zone]:profile});
   if(turn!==token)return;
