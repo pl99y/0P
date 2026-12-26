@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://149.118.130.74:25566; base-uri 'none'; form-action 'none'">
 <title>0P · 珠海机群观察站</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23142629'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23f4bb65'/%3E%3C/svg%3E">
 <style>
@@ -88,6 +88,21 @@ dialog{color:var(--ink);width:min(455px,91vw);padding:26px}dialog::backdrop{back
 }
 @media(max-width:400px){.head-right{flex-direction:column;gap:2px}#help{min-height:20px}#chapter,#clips{width:100%;max-width:none}.controls{justify-content:space-between}.map-top{gap:5px}.key{font-size:10px}#roster{grid-template-columns:repeat(6,1fr)}.site-title{font-size:14px}}
 @media(min-width:761px){.track{margin-top:var(--gap);margin-bottom:var(--gap)}}@media(max-width:760px){.road{min-height:var(--height)}}
+#worldPanel{margin-top:12px;border-top:1px solid var(--line);padding-top:11px}
+.sync{display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap}
+#worldState{font-weight:600;color:var(--mint)}
+#countdown{font-size:13px}.sync small{margin-left:auto}
+#freeze:enabled{border-color:#46685f;color:var(--mint)}#freeze[aria-pressed=true]{color:var(--gold);border-color:#8d6b42}
+#retry{padding:3px 8px;min-height:27px;color:var(--gold)}
+.sync+.sync{margin-top:10px}.sync select{margin-left:5px}
+@media(max-width:760px){
+  .sync{gap:6px 10px;font-size:13px}
+  .sync small{width:100%;margin-left:0;font-size:12px}
+  #worldPanel{margin-top:8px;padding-top:8px}
+}
+@media(max-width:400px){
+  .bar:has(#freeze:not([hidden])) #chapter{width:auto;flex:1}
+}
 
 </style>
 </head>
@@ -359,13 +374,24 @@ dialog{color:var(--ink);width:min(455px,91vw);padding:26px}dialog::backdrop{back
   <div class="bar">
     <div class="date"><strong id="date"></strong><span id="tick"></span></div>
     <label id="chapter"><select id="clips" aria-label="切换观测片段"></select></label>
-    <div class="controls"><button id="prev" title="上一刻" aria-label="上一刻"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M1 2h2v12H1zM14 2 4 8l10 6z" fill="currentColor"/></svg></button>
+    <div class="controls" id="transport"><button id="prev" title="上一刻" aria-label="上一刻"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M1 2h2v12H1zM14 2 4 8l10 6z" fill="currentColor"/></svg></button>
       <button id="play" class="primary">▶ 播放</button>
       <button id="next" title="下一刻" aria-label="下一刻"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M13 2h2v12h-2zM2 2l10 6L2 14z" fill="currentColor"/></svg></button>
       <select id="speed" aria-label="速度"><option value="2000">0.5×</option><option value="1000" selected>1×</option><option value="500">2×</option><option value="250">4×</option><option value="125">8×</option></select>
     </div>
+    <button id="freeze" hidden>冻结本页</button>
   </div>
   <div id="strip"><div class="scrub"><span id="first"></span><input type="range" id="seek" min="0" max="1" aria-label="查看指定刻"><span id="last"></span></div><div id="markers"></div></div>
+  <div id="worldPanel" hidden>
+  <div class="sync">
+    <b id="worldState"></b>
+    <span id="countdown"></span>
+    <small id="connected"></small>
+    <button id="retry" hidden>重新连接</button>
+  </div>
+  
+</div>
+
   <div id="liveNote" hidden>每次推进 2 游戏小时 · 仅本次调试进程有效 · 暂停后可单步推进</div>
 </section>
 <section class="panel map" aria-label="三地道路示意">
@@ -392,7 +418,7 @@ dialog{color:var(--ink);width:min(455px,91vw);padding:26px}dialog::backdrop{back
 </main>
 <dialog id="info"><h2>怎样读这张图</h2>
 <p id="explain"></p>
-<p>每刻代表两小时。上方时钟是该刻结束时刻，事件也按结束刻排列。1× 每秒请求一刻，暂停或离开标签页就停止连续播放。</p>
+<p id="timing">每刻代表两小时。上方时钟是该刻结束时刻，事件也按结束刻排列。1× 每秒请求一刻，暂停或离开标签页就停止连续播放。</p>
 <p>地标图只标示地点。在场机器没有精确的校内坐标。路上编号按距离排列，重叠时上下错开。菱形是停靠点。两端入口、天气和路上库存都会影响出行。</p>
 <p>库房数字是本地可用件数，集水以升计。工位可用不代表有机器正在加工。健康按剩余标准刻数计算，换件后可以增加。</p>
 <p>事件只显示已经发生的记录。点击编号查看这台机器的经历。界面会标出断电、失效和封路等异常，事件先后不等于因果。</p>
@@ -411,6 +437,170 @@ const source={
   }
 }
 
+// 只显示服务端提交过的读数。倒计时归零也需等到下次成功同步才更新刻号。
+function checkWorld({frame:f,recent,clock:c}){
+  const numbers=(...xs)=>xs.every(Number.isFinite)
+  const event=e=>typeof e.text==='string'&&typeof e.kind==='string'
+  if(!Number.isSafeInteger(f.tick)||f.tick<0||!f.events.every(event)||
+    !Array.isArray(recent)||recent.length>500||recent.some(e=>!event(e)||!Number.isSafeInteger(e.tick)||e.tick>f.tick)||
+    f.sites.length!==3||f.sites.some((s,i)=>s.id!==Object.keys(names)[i]||
+      !numbers(s.stock,s.water,s.rain,s.wind,s.access??0))||
+    f.roads.length!==2||f.roads.some((r,i)=>r.id!==Object.keys(roads)[i]||!numbers(r.length,r.stock)||
+      !(r.length>0)||!Object.hasOwn(labels,r.status)||typeof r.reason!=='string')||
+    f.units.length!==18||f.units.some((u,i)=>u.id!==i||!numbers(u.energy,u.health)||
+      !['死亡','断电','途中停留','途中','在场'].includes(u.state)||
+      !(u.site===null?Object.hasOwn(roads,u.road)&&numbers(u.meters)&&Object.hasOwn(names,u.toward)
+        :Object.hasOwn(names,u.site)&&u.road===null))||
+    typeof c.revision!=='string'||typeof c.paused!=='boolean'||!numbers(c.speed)||
+    (!c.paused&&!numbers(c.remainingMs)))throw Error('世界读数不完整')
+}
+
+source.resident=async function(){
+  const origin="https://149.118.130.74:25566"
+  const panels=document.querySelectorAll('.map,.lower')
+  const timing=el('timing').textContent,explain=el('explain').textContent,foot=el('foot').textContent
+  const chooser=el('clips')
+  let state,deadline,tag,request,alarm,seconds,frozen=false,online=false,lastSync
+  const clear=()=>{
+    clearTimeout(alarm)
+    clearInterval(seconds)
+    request?.abort()
+    request=null
+  }
+  function countdown(){
+    if(!state||frozen||!online)return
+    const n=Math.max(0,Math.ceil((deadline-performance.now())/1000))
+    el('countdown').textContent=state.clock.paused?'等待继续':n?
+      '距下一刻约 '+(n>=60?Math.floor(n/60)+' 分 ':'')+number(n%60)+' 秒':'等待下一刻'
+  }
+  function status(){
+    const c=state?.clock
+    el('freeze').disabled=!c
+    el('freeze').textContent=frozen?'恢复同步':'冻结本页'
+    el('freeze').setAttribute('aria-pressed',String(frozen))
+    el('retry').hidden=online||frozen||!!request
+    el('mode').textContent=frozen?'本页冻结':online?'实时同步':request?'正在连接':'连接中断'
+    el('mode').classList.toggle('slow',frozen||!online)
+    el('worldState').textContent=c?(!online||frozen?'上次读数 · ':'')+(c.paused?'世界已暂停':'世界运行中')+' · '+c.speed+'×':'等待世界读数'
+    el('worldState').classList.toggle('slow',!!c?.paused||frozen||!online)
+    el('connected').textContent=frozen?'仅冻结本页，世界时钟不受影响':online?'同步于 '+lastSync:
+      request?'正在读取世界状态…':'连接失败，5 秒后重试。仍可查看回放。'
+    el('countdown').textContent=c?'上次同步于 '+lastSync:''
+    countdown()
+    source.settings?.(c,online&&!frozen)
+  }
+  function apply(data){
+    checkWorld(data)
+    const changed=!state||data.frame.tick!==frame.tick
+    state=data
+    deadline=performance.now()+(data.clock.remainingMs??0)
+    if(changed){
+      frame=data.frame;historyRows=data.recent
+      render()
+      for(const p of panels)p.hidden=false
+    }
+  }
+  async function sync(){
+    if(!realtime||frozen||request||document.hidden)return
+    const channel=request=new AbortController()
+    const timeout=setTimeout(()=>channel.abort(),9000)
+    if(!online)status()
+    try{
+      const response=await fetch(origin+'/v1/world',{signal:channel.signal,cache:'no-store',credentials:'omit',
+        redirect:'error',referrerPolicy:'no-referrer',headers:tag?{'If-None-Match':tag}:{}})
+      if(response.status===304&&state){
+        if(channel!==request)return
+      }else{
+        if(!response.ok)throw Error()
+        const data=await response.json()
+        if(channel!==request)return
+        apply(data)
+        tag=response.headers.get('ETag')
+      }
+      online=true
+      lastSync=new Date().toLocaleTimeString('zh-CN',{hour12:false})
+    }catch{
+      if(channel===request){online=false;tag=null}
+    }finally{
+      clearTimeout(timeout)
+      if(channel===request){
+        request=null
+        status()
+        const ms=online&&!state.clock.paused?Math.min(5000,Math.max(1000,deadline-performance.now()+100)):5000
+        alarm=setTimeout(sync,ms)
+      }
+    }
+  }
+  function follow(){
+    clear()
+    if(!realtime||document.hidden)return
+    if(!frozen){
+      seconds=setInterval(countdown,500)
+      sync()
+    }else status()
+  }
+  function switchTo(){
+    pause();clear()
+    realtime=chooser.value==='world'
+    el('transport').hidden=el('strip').hidden=realtime
+    el('worldPanel').hidden=el('freeze').hidden=!realtime
+    el('mode').classList.remove('slow')
+    el('mode').textContent=realtime?'正在连接':'只读回放'
+    el('timing').textContent=realtime?'世界 1× 时，每 5 分钟走一刻，每刻两游戏小时。倒计时仅作估计，以收到的世界读数为准。':timing
+    el('explain').textContent=realtime?'这是常驻实验世界。冻结本页、查看回放、切到后台和离开网页均不会改变世界时钟。恢复同步后直接显示最新状态。高速时可能跨过多刻，事件列表保留最近 500 条供查阅。':explain
+    el('foot').textContent=realtime?'0P · 珠海三地常驻实验 · '+(source.settings?'管理端':'只读观察'):foot
+    for(const p of panels)p.hidden=realtime
+    if(!realtime)return selectClip(+chooser.value)
+    state=null;tag=null;frozen=false;online=false
+    selected=1;limit=16
+    el('filter').value='high'
+    el('history').scrollTop=0
+    el('date').textContent='珠海三地'
+    el('tick').textContent='同步中'
+    status();follow()
+  }
+  source.bindSettings?.({
+    begin(){clear();el('freeze').disabled=chooser.disabled=true},
+    finish(data){
+      el('freeze').disabled=chooser.disabled=false
+      tag=null
+      if(data){
+        apply(data)
+        lastSync=new Date().toLocaleTimeString('zh-CN',{hour12:false})
+      }else online=false
+      status();follow()
+    }
+  })
+  el('retry').onclick=follow
+  el('freeze').onclick=()=>{
+    frozen=!frozen
+    if(!frozen){online=false;tag=null}
+    follow()
+  }
+  chooser.onchange=switchTo
+  chooser.add(new Option('实时世界','world'))
+  chooser.value='world'
+  el('app').hidden=false
+  switchTo()
+  document.addEventListener('visibilitychange',()=>{
+    if(!realtime||chooser.disabled)return
+    if(document.hidden)clear()
+    else{
+      if(!frozen){online=false;tag=null}
+      follow()
+    }
+  })
+  try{
+    clips=await source.init()
+    clips.forEach((c,i)=>chooser.add(new Option('回放 · '+c.title,i)))
+  }catch{
+    const unavailable=new Option('此浏览器无法解压回放')
+    unavailable.disabled=true
+    chooser.add(unavailable)
+  }
+}
+
+
 const el=id=>document.getElementById(id)
 const names={erzhong:'珠海二中',xiangzhou:'紫荆中学',yueli:'日月贝'}
 const labels={open:'畅通',slow:'减速',closed:'受阻'}
@@ -423,7 +613,7 @@ const bookmarks=[
   [[0,'开局'],[46,'出发'],[128,'抵达']],
   [[2924,'雨前'],[2933,'封路'],[2935,'减速'],[2938,'恢复通行']]
 ]
-let clips,clip,frame,historyRows=[],selected=16,limit=16,playing=false,busy=false,timer
+let clips,clip,frame,historyRows=[],selected=16,limit=16,playing=false,busy=false,timer,realtime=false
 const live=source.live
 const fmt=n=>n.toLocaleString('zh-CN')
 const number=n=>String(n).padStart(2,'0')
@@ -505,14 +695,15 @@ function showLog(){
   const rows=historyRows.filter(matches)
   const list=el('history')
   const html=rows.slice(0,limit).map(e=>{
-    const tag=live?'div':'button'
+    const tag=live||realtime?'div':'button'
     return '<'+tag+' class="record '+(e.tick===frame.tick?'current':'')+'" data-at="'+e.tick+'"><time>'+e.tick+' 刻</time><span>'+escapeText(e.text)+'</span></'+tag+'>'
   }).join('')||'<p class="hint">当前范围内还没有这类记录。</p>'
   if(list.innerHTML!==html)list.innerHTML=html
-  el('hint').textContent=(live?'本页近 500 条内':'片段内至当前刻')+' · '+rows.length+' 条'+(live?'':' · 点击定位')
+  el('hint').textContent=(live?'本页近 500 条内':realtime?'世界最近 500 条内':'片段内至当前刻')+' · '+rows.length+' 条'+(live||realtime?'':' · 点击定位')
   el('more').hidden=rows.length<=limit
 }
 function buttons(){
+  if(realtime)return
   el('play').textContent=playing?'Ⅱ 暂停':!live&&frame.tick===clip.to?'↻ 重播':'▶ '+(live?'运行':'播放')
   el('prev').hidden=live
   el('prev').disabled=!live&&frame.tick===clip.from
@@ -521,7 +712,7 @@ function buttons(){
 function render(){
   el('date').textContent=date(frame.tick)
   el('tick').textContent='第 '+fmt(frame.tick)+' 刻'
-  if(!live){
+  if(!live&&!realtime){
     el('seek').value=frame.tick
     for(const b of el('markers').children)b.classList.toggle('active',+b.dataset.at===frame.tick)
   }
@@ -534,8 +725,8 @@ function render(){
 }
 function eventsOf(f){return f.events.map(e=>({...e,tick:f.tick})).reverse()}
 function selectClip(index){
-  pause()
   clip=clips[index]
+  pause()
   selected=clip.actor??1
   limit=16
   el('history').scrollTop=0
@@ -549,7 +740,7 @@ function selectClip(index){
   seek(clip.focus)
 }
 function seek(tick){
-  if(live||tick<clip.from||tick>clip.to)return
+  if(live||realtime||tick<clip.from||tick>clip.to)return
   frame=clip.frames[tick-clip.from]
   render()
 }
@@ -615,6 +806,7 @@ async function start(){
   el('liveNote').hidden=!live
   el('explain').textContent=live?'本机内存试验，由页面请求后端逐刻推进。暂停不撤回已经请求的一刻，刷新会清空本页记录。关闭进程后世界消失。':'三个独立片段取自同一次后端演算，打开时暂停在关键事件。拖动时间轴或选择事件可回看已有读数。这里没有实时世界控制权。'
   el('foot').textContent=live?'0P · 本机独立演算 · 无存档':'0P · 珠海三地调试版 · 后端演算片段'
+  if(source.resident)return source.resident()
   const data=await source.init()
   if(live){
     frame=data;selected=1;historyRows=eventsOf(frame);el('filter').value='high';render()
