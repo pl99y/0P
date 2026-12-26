@@ -325,7 +325,7 @@ function tree(x,y,z,r){
   }
   canopy(x+lean,y,z+h+2,r,autumn);
 }
-// 普通楼只占原锚点。在同一个结构裁切内生成楼板、屋顶设备和攀藤。
+// 普通楼只占原锚点。在同一个结构裁切内生成楼板、窗带和屋顶设备。
 @@models@@
 function structure(c,x,y,z,r,h,model){
   const hp=c.integrity;
@@ -444,7 +444,6 @@ function shanghaiEdge(c,x,y,z){
     }
     for(let k=-5;k<5;k++){
       const dz=h+3-floor(abs(k)*.6);
-      if(seed>.85&&k>0)continue;
       cuboid(x-5,y+k,z+dz,10,1,1,k===0?alloy:group>.55?patina:34);
     }
     if(seed>.93)cuboid(x+2,y-4,z,2,2,22,brick);
@@ -684,7 +683,7 @@ function drawModels(tiles,models){
         const floors=tall?6+Math.floor(random(y,x,9)*5):east?2+Number(pick>.55):c.distance<90?4:2+Number(pick>.64);
         structure(c,x,y,base,6,floors*5,()=>riverside(x,y,base,floors,east,pick));
       }
-    }else if(seed>.32 && c.depth<.8 && c.distance>=low && !c.road && !port){
+    }else if(c.damaged && seed>.32 && c.depth<.8 && c.distance>=low && !c.road && !port){
       for(let k=0;k<10;k++){
         const a=x+Math.floor(random(x,k)*9)-4,b=y+Math.floor(random(y,k+37)*9)-4;
         cuboid(a,b,base+1,2,1,1+k%3,k%3===0?13:15);
@@ -1752,6 +1751,9 @@ for(const c of cells){
 gradeTerrain(cells,preset?.basin);
 const sites=points.map((p,k)=>cells.find(c=>c.site===k));
 function log(message){
+  // 灾害沿用存档中的地标键，界面与当前观察点使用同一个名称。
+  const point=observations.find(({cell,name})=>cell.name && cell.name!==name && message.startsWith(cell.name));
+  if(point)message=point.name+message.slice(point.cell.name.length);
   records.unshift([hour,message,minute]);
   records.length=Math.min(6,records.length);
 }
@@ -1878,8 +1880,21 @@ const hazards=siteEvents(cells,region,random);
 const observationPlans=@@observations@@;
 // END OBSERVATIONS
 // 观察顺序与体素模型编号分离，直接引用原地块，灾后仍可选中。
+// 第零年沿用旧地标键，画面按原址显示。双城的建格点表供旧档复核，不改其字段。
+const landmarkTitles={
+  '毡房旧址':'坡地毡房','高架断口':'滨江高架','剥顶仓库':'临江仓库','破顶天井':'里弄天井','断轨':'江侧轨梁',
+  '搁浅货轮':'闸室货轮','堤边残亭':'堤边小亭','东侧折臂岸桥':'东侧岸桥','断塔基座':'风机塔基',
+  '亚皆老街断楼':'亚皆老街楼群','栈道残端':'栈道末端','朽木步道':'杉林步道','断桥':'钢拱桥','栈道断口':'林间栈道'
+};
+const riverNotes=areaId==='tokyo'?[
+  '双层桥面斜跨内湾，两座白色门架托起弧形主索。','银色球形展望室嵌在格构和连廊之间。',
+  '岸桥沿青海埠头排列，箱区之间留有车道。','第三台场的石垣包围着炮座和树林，窄堤伸向岸边。'
+]:areaId==='shanghai'?[
+  '外滩连续的石材柱廊上方，钟面朝向江岸。','东方明珠的球体与退台、梯形开口、扭转幕墙三座高楼相望。',
+  '门机吊钩悬在江面一侧，堆场沿水岸延伸。','高架桥面从成排桥墩上方穿过，两侧设有护栏。'
+]:null;
 const observations=observationPlans[areaId].map(spec=>{
-  if(Number.isInteger(spec))return {anchor:spec,cell:sites[spec],name:points[spec][0],note:points[spec][4]};
+  if(Number.isInteger(spec))return {anchor:spec,cell:sites[spec],name:landmarkTitles[points[spec][0]]??points[spec][0],note:riverNotes?.[spec]??points[spec][4]};
   // 保留旧研究记录使用的点名，勘误时只替换显示名。
   const [keyName,i,j,feature,note,name=keyName]=spec;
   const cell=byKey.get(key(i,j));
