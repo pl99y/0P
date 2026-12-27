@@ -1,352 +1,143 @@
 <!doctype html>
-<html lang="zh-CN">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light">
-<title>工位旁 · 一刻手记</title>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>看见、听说、再核实</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#f4f3eb;color:#193e3a;font:16px/1.65 system-ui,sans-serif}
-main{max-width:910px;margin:auto;padding:32px 20px 48px}
-header,.row,nav,footer{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-header{border-top:4px solid;padding-top:14px}
-h1,h2,h3,p{margin:0}
-h1{font:700 34px/1.35 serif;letter-spacing:.08em}
-h2{font-size:21px}h3{font-size:16px}
-p,small,footer{color:#48635d}
-small,footer,.tag{font-size:14px}
-.tag{letter-spacing:.08em;color:#965019;font-weight:700}
-button,select{cursor:pointer;color:inherit;border:1px solid #93aba1;border-radius:7px;background:none;font:inherit;min-height:44px;padding:7px 15px}
-select{background:#fffef9}
-button:hover:not(:disabled),label:hover{background:#e1ebe2}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ce742b;outline-offset:3px}
-button:disabled{cursor:default;color:#596761;border-color:#bcc8c3}
-button[aria-pressed=true]{border-color:#19534e;color:#124640;background:#dbeae3;font-weight:700}
-nav{margin:24px 0 14px;gap:8px}
-nav button{flex:1}
-section{background:#fffef9;padding:20px 24px;border:1px solid #d4d9cf;border-radius:12px;margin-bottom:18px}
-section p{margin:6px 0 12px}
-#slots{display:flex;gap:6px;margin:14px 0}
-#slots button{flex:1;padding:6px 2px;font-variant-numeric:tabular-nums}
-#go:enabled{background:#13594f;color:white;border-color:#13594f;font-weight:650}
-#go:enabled:hover{background:#083e37}
-#arrange{padding-top:15px;margin-top:14px;border-top:1px solid #d8ded6}
-fieldset{border:none;padding:0;margin:12px 0}
-label{display:inline-flex;align-items:center;gap:6px;margin-right:12px;min-height:44px}
-input{accent-color:#155c51;width:18px;height:18px}
-[hidden]{display:none!important}
-article{margin:12px 0 20px;padding:14px 0;border-top:2px solid #9db5a8}
-article>p{margin:6px 0}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:10px 0}
-.grid div,blockquote{background:#fffef9;border-left:3px solid #628c80;padding:10px 14px;margin:0}
-.grid div:nth-child(2){border-color:#ae7036}
-.grid div:nth-child(3){border-color:#748094}
-blockquote{margin:8px 0;border-color:#ae7036}
-details{margin-top:10px;color:#48635d;font-size:15px}
-summary{cursor:pointer;min-height:36px}
-footer{margin-top:24px;border-top:1px solid #c3cfc5;padding-top:12px}
-#warning{color:#98451b}
-@media(max-width:580px){
- main{padding:16px 14px}h1{font-size:28px}section{padding:15px}nav button{padding:7px 0}
- .grid{grid-template-columns:1fr;gap:6px}.grid div{padding:8px 12px}
- #go{width:100%}header{gap:8px}select{padding:6px}.tag{letter-spacing:0}
-}
+*{box-sizing:border-box}body{background:#f2f2e9;color:#183f3c;font:16px/1.65 system-ui,sans-serif;margin:0}
+main{max-width:760px;margin:auto;padding:24px 16px}h1{font:700 clamp(25px,5vw,36px) serif;border-top:4px solid;padding-top:12px}
+h2,h3{font-size:17px;margin:10px 0}p{margin:6px 0}small{display:block;color:#47615f;font-size:14px}
+section,article{background:#fffef8;border-radius:9px;padding:14px 18px;margin:14px 0}
+nav,#buttons{display:flex;flex-wrap:wrap;gap:8px}
+button,select{min-height:44px;border:1px solid #8fa59c;border-radius:7px;background:white;color:inherit;padding:8px;font:inherit;cursor:pointer}
+button{background:#17564d;color:white;flex:1 1 240px}button:disabled{background:#666}
+button:hover{background:#214b44}button:focus-visible,select:focus-visible{outline:3px solid #d57725}
+b{color:#995018}article p{border-left:3px solid #64978a;padding-left:10px}
+#reset{background:none;color:#21504b}summary{cursor:pointer}
 </style>
 <main>
-  <header>
-    <div><div class="tag">一刻手记　/　离线研究</div><h1>工位旁</h1></div>
-    <select id="site" aria-label="地点"><option value="shamian">沙面</option><option value="textile">广州纺机厂</option><option value="yueli">日月贝</option></select>
-  </header>
-  <nav aria-label="独立试验">
-    <button id="patrol">现场巡查一轮</button><button id="talk">和它聊一会儿</button>
-  </nav>
-  <section>
-    <div class="tag" id="source"></div>
-    <h2 id="title"></h2>
-    <p id="intro"></p>
-    <div id="origins" class="row">
-      <label>试验起点　<select id="origin"><option value="entrance">入口出发 · 第 10 分钟到</option><option value="desk">已在工位 · 刻初驻守</option></select></label>
-      <small>两个起点各有独立手记</small>
-    </div>
-    <div id="slots" aria-label="按顺序取样，已查的刻可免费回看"></div>
-    <p id="plan"></p>
-    <fieldset id="spare">
-      <legend id="fallback">提前结束后</legend>
-      <label><input type="radio" name="after" value="watch" checked>留在附近观察</label>
-      <label><input type="radio" name="after" value="rest">原地休整</label>
-    </fieldset>
-    <div class="row" id="arrange"><span id="fee"></span><button id="go"></button></div>
-    <p id="warning" role="alert"></p>
-  </section>
-  <div aria-live="polite" id="notes"></div>
-  <footer><span>仅本机保存 · 单人离线副本 · 工时和电费为设例</span><button id="read">重读回执</button></footer>
+<h1>看见、听说、再核实</h1>
+<nav><select id="site" aria-label="地点"><option value="yueli">日月贝</option><option value="textile">广州纺机厂</option><option value="shamian">沙面</option></select>
+<select id="group" aria-label="机群副本"><option>甲组</option><option>乙组</option><option>丙组</option></select>
+<select id="source" aria-label="证据来源"><option>联验 · 示例读数</option><option>对照 · 封信</option><option>首年实录</option></select></nav>
+<small>切换条件会打开新副本。行动按钮只安排你自己。</small>
+<p id="boundary"></p>
+<section>
+<h2 id="title"></h2><p id="hint"></p>
+<div id="buttons"></div><small>一次安排 120 游戏分钟。手记免费回看。每项费用为本次活动总用电，均为假设。</small>
+</section>
+<div id="notes" aria-live="polite"></div>
+<details><summary>能确认到哪一步？</summary>
+<p>看见测量，读数仍然未知。交回记录也不能证明谁收到了消息。现场听见的谈话只代表当时的转述。机器公开说的打算不保证执行，也不证明改变的原因。</p>
+<p>一格的读数不能证明整条路通行，设施线索不代表实物可取。记录自采样刻起 12 刻过期。各副本独立，关页不存档。</p></details>
+<button id="reset">另开本组副本</button>
 </main>
 <script>
 'use strict'
-const observer = (() => { const module = {}
+const {initial,act,plans,status}=(()=>{const module={}
 'use strict'
 
-// 输入必须先由现场裁剪。这里只翻译公开动作，不接收机群档案或跨刻推断。
-const places = { yueli: '日月贝', textile: '广州纺机厂', shamian: '沙面' }
-const actions = {
-  walk: '在场内移动', read: '在清点位读数', file: '交回记录', claim: '领到巡检单',
-  haul: '搬运物件', wash: '清洗物件', finish: '完成加工', service: '清障',
-  depart: '动身', blocked: '受阻', resume: '继续作业', project: '在做日常工作', rest: '休整',
-  install: '换装零件', compare: '比对记录',
-  relief: '交岗', relay: '转交记录', demonstrate: '做了示范', respond: '出动援助'
+const plans = {
+  desk:['在工位守听一轮',1], field:['去清点位巡看一轮',2],
+  late:['从入口走 10 分钟再守听',1.25], rest:['在工位休整一轮',0.25]
 }
-const numbered = n => Number.isSafeInteger(n) && n >= 0
+const initial = () => ({energy:6, entries:[]})
 
-function describe(event) {
-  const { kind, actor, target } = event ?? {}
-  if (!numbered(actor) || typeof kind !== 'string') return
-  const who = actor + ' 号'
-  const peer = numbered(target) && target !== actor ? target + ' 号' : ''
-  // walk 的目的地是点位。reply 没有公开决定，也不证明回信送达。
-  switch (kind) {
-    case 'send': return who + (peer ? '联系了 ' + peer : '发起联络')
-    case 'message': return '有信号到达 ' + who
-    case 'reply': return who + (peer ? '回应了 ' + peer : '作了回应')
-    case 'order': return who + (peer ? '向 ' + peer : '') + '发出工单'
-    default: if (Object.hasOwn(actions, kind)) return who + actions[kind]
-  }
+function describe(s) {
+  return [s.depthM == null ? '水深未知' : '积水约 '+Math.round(s.depthM*100)+' 厘米',
+    s.obstruction || '受阻原因未核', s.passable === true ? '当时本格能通过' :
+      s.passable === false ? '当时本格不能通过' : '能否通过未知', s.clue].filter(Boolean).join('。')
 }
 
-function observe({ site, tick, local, yard, events }) {
-  if (!Number.isSafeInteger(tick) || tick < 1) throw new RangeError('现场刻号从 1 起')
-  const bench = local === true ? '工位可用' : local === false ? '工位不可用' : '工位情况未知'
-  const route = yard === 0 ? '未见场内往返路线'
-    : Number.isFinite(yard) && yard > 0 ? '场内往返 ' + yard + ' 米' : '往返距离未知'
-  return {
-    site: typeof site === 'string' && Object.hasOwn(places, site) ? places[site] : '本地',
-    tick,
-    ground: bench + '，' + route + '。',
-    seen: Array.isArray(events) ? events.map(describe).filter(Boolean) : []
-  }
-}
-
-module.exports = { observe }
-
-return module.exports })()
-const { open: startBook, preview, settle, exercise } = (() => {
-const module = {}, require = () => observer
-'use strict'
-const { observe } = require('../joint.cjs')
-
-// 整数毫电。费率、路程用时、练习中的过路者与对应现场均为交互假设。
-const windowMinutes = 120
-const exercise = {
-  yueli: {
-    until: 80, response: 'talk', recollection: '我经过靠海的石阶，最下一级还湿着。',
-    when: '早上八点多。后来我没再走那条路。', view: '从入口看，石阶下端被护栏挡住。'
-  },
-  textile: {
-    until: 12, response: 'decline', view: '装卸口前有一排路锥，里面看不清。'
-  },
-  shamian: {
-    until: 45, response: 'talk', recollection: '我来的时候，树下那段路能走。',
-    when: '是九点。', view: '只看清近处的树荫，远端拐角仍被挡住。'
-  }
-}
-
-function preview(kind, after, stationed = false) {
-  if (!['watch', 'rest'].includes(after)) throw Error('请选择余时安排')
-  if (kind === 'patrol') return { title: '现场巡查一轮', limit: stationed ? 1950 : 2000 }
-  if (kind === 'talk') return { title: '和它聊一会儿', limit: after === 'watch' ? 1800 : 1320 }
-  throw Error('没有这项活动')
-}
-
-function open(site, energy = 12000) {
-  return { site, energy, receipts: [] }
-}
-
-// 一份记录代表一个独立副本。frame 和相遇脚本由场景提供，不从玩家请求取值。
-function settle(book, request, frame, contact = null) {
-  const { id, tick, kind, after } = request
-  if (typeof id !== 'string' || !id || Object.keys(request).some(k => !['id','tick','kind','after'].includes(k)))
-    throw Error('请求只能安排本人活动')
-  const prior = book.receipts.find(r => r.id === id)
+// world 只含工位或清点位可见的片段，不能传原日志。一个副本每刻只有一个本人安排。
+function act(book, intent, world) {
+  const { tick, plan } = intent
+  if (Object.keys(intent).some(k=>!['tick','plan'].includes(k)) || !Object.hasOwn(plans,plan))
+    throw Error('只可安排本人的活动')
+  const prior = book.entries.find(e=>e.tick===tick)
   if (prior) {
-    if (prior.tick !== tick || prior.kind !== kind || prior.after !== after) throw Error('请求号已用于另一安排')
+    if (prior.plan !== plan) throw Error('这刻已有安排')
     return book
   }
-  if (tick <= (book.receipts.at(-1)?.tick ?? 0)) throw Error('该时段已结算')
-  if (frame.site !== book.site || tick !== frame.tick || !Number.isSafeInteger(tick)) throw Error('现场或时段不符')
-  const stationed = frame.stationed === true
-  const plan = preview(kind, after, stationed)
-  if (book.energy < plan.limit) throw Error('预留电量不足，未启动')
-  const receipt = { id, tick, kind, after, steps: [], heard: [], cost: 0, position: '入口' }
-  let minute = 0
-  function spend(label, end, rate) {
-    if (end <= minute) return
-    const cost = (end - minute) * rate
-    receipt.steps.push({ label, start: minute, end, cost })
-    receipt.cost += cost
-    minute = end
-  }
-  if (kind === 'patrol') {
-    if (stationed) receipt.position = '工位旁'
-    else spend('沿入口接近工位', 10, 20)
-    if (frame.local === true && (stationed || !frame.approachBlocked)) {
-      receipt.position = '工位旁'
-      receipt.arrival = minute
-      const events = (Array.isArray(frame.events) ? frame.events : []).filter(e => e && Number.isInteger(e.start) && Number.isInteger(e.end)
-        && e.start >= minute && e.start <= e.end && e.end <= windowMinutes
-        && ['send','reply','claim','walk','file'].includes(e.kind))
-      spend('在工位旁巡看', 90, 15)
-      spend('留守复看并记下见闻', 120, 20)
-      // 工位视角不测场内往返距离。按已裁剪的时段逐条写入，空白不补全。
-      receipt.note = observe({ ...frame, yard: null, events: [] })
-      for (const e of events) {
-        const [line] = observe({ ...frame, events: [e] }).seen
-        if (!line) continue
-        const time = e.start === e.end ? e.start : e.start + '–' + e.end
-        // 裁剪时确有端点依据才标方向。普通 observe 输入中没有此信息。
-        const detail = e.kind !== 'walk' ? line
-          : e.edge === 'arrive' ? e.actor + ' 号到达工位'
-          : e.edge === 'leave' ? e.actor + ' 号离开工位' : line
-        receipt.note.seen.push(time + ' 分 · ' + detail)
-      }
-      receipt.result = '巡查完成'
-    } else {
-      receipt.result = '未能完成巡查，留在' + receipt.position
+  const f = world[book.entries.length]
+  if (!f || tick !== f.tick) throw Error('时段不符')
+  const cost = plans[plan][1]
+  if (book.energy < cost) throw Error('余电不足')
+  const field = plan === 'field', travel = f.minutes
+  const arrival = field ? travel : plan === 'late' ? 10 : 0
+  const until = field ? 120-travel : 120
+  const notes = []
+  if (plan === 'rest') notes.push({minute:120,label:'休整',text:'没有新增见闻。'})
+  else if (field && !(travel > 0 && travel <= 45))
+    notes.push({minute:10,label:'未抵达',text:'没有可用的往返路线，留在入口观察。'})
+  else {
+    for (const e of field ? f.field : f.desk) {
+      if (!(arrival <= e.start && e.start <= e.end && e.end <= until)) continue
+      if (!e.sample) notes.push({minute:e.end,label:'亲见',text:e.text})
+      else notes.push({minute:e.end,label:e.by==='本人'?'亲见 · 复测示例':'听说 · 公开复述示例',
+        text:describe(e.sample), source:{by:e.by,tick:e.sample.tick,minute:e.at,
+          cell:e.sample.at.join(','),expires:e.expires}})
     }
-  } else {
-    spend('走到接洽处', 6, 20)
-    receipt.position = '接洽处'
-    if (!contact || contact.until <= minute || contact.channel === false) {
-      receipt.result = '未能接洽'
-    } else {
-      spend('打招呼', Math.min(contact.until, 10), 20)
-      if (minute < 10) receipt.result = '没赶上'
-      else if (contact.response === 'decline') receipt.result = '对方谢绝了'
-      else if (contact.response === 'talk') {
-        for (const [question, end, answer] of [
-          ['问沿途所见', 30, contact.recollection], ['追问经过时间', 60, contact.when]
-        ]) {
-          spend(question, Math.min(contact.until, end), 20)
-          if (minute < end || !answer) break
-          receipt.heard.push({ minute, question, from: '过路者', text: answer })
-        }
-        receipt.result = minute < 60 ? '对方离开，交谈中断' : '交谈结束'
-      } else receipt.result = '没有收到回应'
-    }
+    if (!notes.length) notes.push({minute:until,label:'未知',text:'在场期间没有可辨的片段。'})
   }
-  if (minute < windowMinutes) {
-    if (after === 'watch') {
-      spend('留在可达处观察', windowMinutes, 10)
-      receipt.view = kind === 'talk' ? contact?.view ?? '没有看清。'
-        : frame.approachBlocked ? '入口受阻，工位情况未知。' : '工位不可用。'
-    } else spend('原地休整', windowMinutes, 2)
-  }
-  return { site: book.site, energy: book.energy - receipt.cost, receipts: [...book.receipts, receipt] }
+  const window = plan==='rest' ? '休整 120 分钟' : field && !travel ? '未抵达' :
+    (field?'清点位':'工位')+' · 第 '+arrival+'–'+until+' 分钟'+(field?'，随后返回':'')
+  return {energy:book.energy-cost, entries:[...book.entries,{tick,plan,cost,window,notes}]}
 }
+const status = (source, nowTick) => nowTick >= source.expires ?
+  '已过期，仅作历史记录' : '仅限采样时这一格，第 '+source.expires+' 刻起过期'
+module.exports = {plans,initial,act,status}
 
-module.exports = { open, preview, settle, exercise }
-
-return module.exports })()
-const frames = {"shamian":{"entrance":[[{"site":"shamian","tick":5,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":2,"start":59,"end":59,"edge":"arrive"},{"kind":"file","actor":2,"start":59,"end":64}]},{"site":"shamian","tick":73,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"shamian","tick":185,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":59,"end":59,"edge":"arrive"},{"kind":"file","actor":4,"start":59,"end":64}]},{"site":"shamian","tick":205,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"shamian","tick":725,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":59,"end":59,"edge":"arrive"},{"kind":"file","actor":4,"start":59,"end":64}]}],[{"site":"shamian","tick":5,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":60,"end":60,"edge":"arrive"},{"kind":"file","actor":4,"start":60,"end":65}]},{"site":"shamian","tick":73,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"shamian","tick":185,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":5,"start":60,"end":60,"edge":"arrive"},{"kind":"file","actor":5,"start":60,"end":65}]},{"site":"shamian","tick":205,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"shamian","tick":725,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":1,"start":63,"end":63,"edge":"arrive"},{"kind":"file","actor":1,"start":63,"end":68}]}],[{"site":"shamian","tick":5,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"shamian","tick":73,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":1,"start":57,"end":57,"edge":"arrive"},{"kind":"file","actor":1,"start":57,"end":62}]},{"site":"shamian","tick":185,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"shamian","tick":205,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":0,"start":57,"end":57,"edge":"arrive"},{"kind":"walk","actor":1,"start":57,"end":57,"edge":"arrive"},{"kind":"file","actor":0,"start":57,"end":62},{"kind":"file","actor":1,"start":57,"end":62}]},{"site":"shamian","tick":725,"local":true,"yard":null,"stationed":false,"events":[]}]],"desk":[[{"site":"shamian","tick":5,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":2,"start":0,"end":2},{"kind":"walk","actor":2,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":2,"start":59,"end":59,"edge":"arrive"},{"kind":"file","actor":2,"start":59,"end":64}]},{"site":"shamian","tick":73,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"shamian","tick":185,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":4,"start":0,"end":2},{"kind":"walk","actor":4,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":4,"start":59,"end":59,"edge":"arrive"},{"kind":"file","actor":4,"start":59,"end":64}]},{"site":"shamian","tick":205,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"shamian","tick":725,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":4,"start":0,"end":2},{"kind":"walk","actor":4,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":4,"start":59,"end":59,"edge":"arrive"},{"kind":"file","actor":4,"start":59,"end":64}]}],[{"site":"shamian","tick":5,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":4},{"kind":"reply","actor":4,"start":1,"end":3,"target":0},{"kind":"walk","actor":4,"start":3,"end":3,"edge":"leave"},{"kind":"walk","actor":4,"start":60,"end":60,"edge":"arrive"},{"kind":"file","actor":4,"start":60,"end":65}]},{"site":"shamian","tick":73,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"shamian","tick":185,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":5},{"kind":"reply","actor":5,"start":1,"end":3,"target":0},{"kind":"walk","actor":5,"start":3,"end":3,"edge":"leave"},{"kind":"walk","actor":5,"start":60,"end":60,"edge":"arrive"},{"kind":"file","actor":5,"start":60,"end":65}]},{"site":"shamian","tick":205,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"shamian","tick":725,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":4},{"kind":"reply","actor":4,"start":1,"end":3,"target":0},{"kind":"send","actor":0,"start":3,"end":4,"target":1},{"kind":"reply","actor":1,"start":4,"end":6,"target":0},{"kind":"walk","actor":1,"start":6,"end":6,"edge":"leave"},{"kind":"walk","actor":1,"start":63,"end":63,"edge":"arrive"},{"kind":"file","actor":1,"start":63,"end":68}]}],[{"site":"shamian","tick":5,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"shamian","tick":73,"local":true,"yard":null,"stationed":true,"events":[{"kind":"walk","actor":1,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":1,"start":57,"end":57,"edge":"arrive"},{"kind":"file","actor":1,"start":57,"end":62}]},{"site":"shamian","tick":185,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"shamian","tick":205,"local":true,"yard":null,"stationed":true,"events":[{"kind":"walk","actor":0,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":1,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":0,"start":57,"end":57,"edge":"arrive"},{"kind":"walk","actor":1,"start":57,"end":57,"edge":"arrive"},{"kind":"file","actor":0,"start":57,"end":62},{"kind":"file","actor":1,"start":57,"end":62}]},{"site":"shamian","tick":725,"local":true,"yard":null,"stationed":true,"events":[]}]]},"textile":{"entrance":[[{"site":"textile","tick":5,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":2,"start":49,"end":49,"edge":"arrive"},{"kind":"file","actor":2,"start":49,"end":54}]},{"site":"textile","tick":73,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"textile","tick":185,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":49,"end":49,"edge":"arrive"},{"kind":"file","actor":4,"start":49,"end":54}]},{"site":"textile","tick":205,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"textile","tick":725,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":49,"end":49,"edge":"arrive"},{"kind":"file","actor":4,"start":49,"end":54}]}],[{"site":"textile","tick":5,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":50,"end":50,"edge":"arrive"},{"kind":"file","actor":4,"start":50,"end":55}]},{"site":"textile","tick":73,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"textile","tick":185,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":5,"start":50,"end":50,"edge":"arrive"},{"kind":"file","actor":5,"start":50,"end":55}]},{"site":"textile","tick":205,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"textile","tick":725,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":1,"start":53,"end":53,"edge":"arrive"},{"kind":"file","actor":1,"start":53,"end":58}]}],[{"site":"textile","tick":5,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"textile","tick":73,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":1,"start":47,"end":47,"edge":"arrive"},{"kind":"file","actor":1,"start":47,"end":52}]},{"site":"textile","tick":185,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"textile","tick":205,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":0,"start":47,"end":47,"edge":"arrive"},{"kind":"walk","actor":1,"start":47,"end":47,"edge":"arrive"},{"kind":"file","actor":0,"start":47,"end":52},{"kind":"file","actor":1,"start":47,"end":52}]},{"site":"textile","tick":725,"local":true,"yard":null,"stationed":false,"events":[]}]],"desk":[[{"site":"textile","tick":5,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":2,"start":0,"end":2},{"kind":"walk","actor":2,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":2,"start":49,"end":49,"edge":"arrive"},{"kind":"file","actor":2,"start":49,"end":54}]},{"site":"textile","tick":73,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"textile","tick":185,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":4,"start":0,"end":2},{"kind":"walk","actor":4,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":4,"start":49,"end":49,"edge":"arrive"},{"kind":"file","actor":4,"start":49,"end":54}]},{"site":"textile","tick":205,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"textile","tick":725,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":4,"start":0,"end":2},{"kind":"walk","actor":4,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":4,"start":49,"end":49,"edge":"arrive"},{"kind":"file","actor":4,"start":49,"end":54}]}],[{"site":"textile","tick":5,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":4},{"kind":"reply","actor":4,"start":1,"end":3,"target":0},{"kind":"walk","actor":4,"start":3,"end":3,"edge":"leave"},{"kind":"walk","actor":4,"start":50,"end":50,"edge":"arrive"},{"kind":"file","actor":4,"start":50,"end":55}]},{"site":"textile","tick":73,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"textile","tick":185,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":5},{"kind":"reply","actor":5,"start":1,"end":3,"target":0},{"kind":"walk","actor":5,"start":3,"end":3,"edge":"leave"},{"kind":"walk","actor":5,"start":50,"end":50,"edge":"arrive"},{"kind":"file","actor":5,"start":50,"end":55}]},{"site":"textile","tick":205,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"textile","tick":725,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":4},{"kind":"reply","actor":4,"start":1,"end":3,"target":0},{"kind":"send","actor":0,"start":3,"end":4,"target":1},{"kind":"reply","actor":1,"start":4,"end":6,"target":0},{"kind":"walk","actor":1,"start":6,"end":6,"edge":"leave"},{"kind":"walk","actor":1,"start":53,"end":53,"edge":"arrive"},{"kind":"file","actor":1,"start":53,"end":58}]}],[{"site":"textile","tick":5,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"textile","tick":73,"local":true,"yard":null,"stationed":true,"events":[{"kind":"walk","actor":1,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":1,"start":47,"end":47,"edge":"arrive"},{"kind":"file","actor":1,"start":47,"end":52}]},{"site":"textile","tick":185,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"textile","tick":205,"local":true,"yard":null,"stationed":true,"events":[{"kind":"walk","actor":0,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":1,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":0,"start":47,"end":47,"edge":"arrive"},{"kind":"walk","actor":1,"start":47,"end":47,"edge":"arrive"},{"kind":"file","actor":0,"start":47,"end":52},{"kind":"file","actor":1,"start":47,"end":52}]},{"site":"textile","tick":725,"local":true,"yard":null,"stationed":true,"events":[]}]]},"yueli":{"entrance":[[{"site":"yueli","tick":5,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":2,"start":71,"end":71,"edge":"arrive"},{"kind":"file","actor":2,"start":71,"end":76}]},{"site":"yueli","tick":73,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"yueli","tick":185,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":71,"end":71,"edge":"arrive"},{"kind":"file","actor":4,"start":71,"end":76}]},{"site":"yueli","tick":205,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"yueli","tick":725,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":71,"end":71,"edge":"arrive"},{"kind":"file","actor":4,"start":71,"end":76}]}],[{"site":"yueli","tick":5,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":72,"end":72,"edge":"arrive"},{"kind":"file","actor":4,"start":72,"end":77}]},{"site":"yueli","tick":73,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"yueli","tick":185,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":5,"start":72,"end":72,"edge":"arrive"},{"kind":"file","actor":5,"start":72,"end":77}]},{"site":"yueli","tick":205,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"yueli","tick":725,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":1,"start":75,"end":75,"edge":"arrive"},{"kind":"file","actor":1,"start":75,"end":80}]}],[{"site":"yueli","tick":5,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"yueli","tick":73,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":1,"start":69,"end":69,"edge":"arrive"},{"kind":"file","actor":1,"start":69,"end":74}]},{"site":"yueli","tick":185,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"yueli","tick":205,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":0,"start":69,"end":69,"edge":"arrive"},{"kind":"walk","actor":1,"start":69,"end":69,"edge":"arrive"},{"kind":"file","actor":0,"start":69,"end":74},{"kind":"file","actor":1,"start":69,"end":74}]},{"site":"yueli","tick":725,"local":true,"yard":null,"stationed":false,"events":[]}]],"desk":[[{"site":"yueli","tick":5,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":2,"start":0,"end":2},{"kind":"walk","actor":2,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":2,"start":71,"end":71,"edge":"arrive"},{"kind":"file","actor":2,"start":71,"end":76}]},{"site":"yueli","tick":73,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"yueli","tick":185,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":4,"start":0,"end":2},{"kind":"walk","actor":4,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":4,"start":71,"end":71,"edge":"arrive"},{"kind":"file","actor":4,"start":71,"end":76}]},{"site":"yueli","tick":205,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"yueli","tick":725,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":4,"start":0,"end":2},{"kind":"walk","actor":4,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":4,"start":71,"end":71,"edge":"arrive"},{"kind":"file","actor":4,"start":71,"end":76}]}],[{"site":"yueli","tick":5,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":4},{"kind":"reply","actor":4,"start":1,"end":3,"target":0},{"kind":"walk","actor":4,"start":3,"end":3,"edge":"leave"},{"kind":"walk","actor":4,"start":72,"end":72,"edge":"arrive"},{"kind":"file","actor":4,"start":72,"end":77}]},{"site":"yueli","tick":73,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"yueli","tick":185,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":5},{"kind":"reply","actor":5,"start":1,"end":3,"target":0},{"kind":"walk","actor":5,"start":3,"end":3,"edge":"leave"},{"kind":"walk","actor":5,"start":72,"end":72,"edge":"arrive"},{"kind":"file","actor":5,"start":72,"end":77}]},{"site":"yueli","tick":205,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"yueli","tick":725,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":4},{"kind":"reply","actor":4,"start":1,"end":3,"target":0},{"kind":"send","actor":0,"start":3,"end":4,"target":1},{"kind":"reply","actor":1,"start":4,"end":6,"target":0},{"kind":"walk","actor":1,"start":6,"end":6,"edge":"leave"},{"kind":"walk","actor":1,"start":75,"end":75,"edge":"arrive"},{"kind":"file","actor":1,"start":75,"end":80}]}],[{"site":"yueli","tick":5,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"yueli","tick":73,"local":true,"yard":null,"stationed":true,"events":[{"kind":"walk","actor":1,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":1,"start":69,"end":69,"edge":"arrive"},{"kind":"file","actor":1,"start":69,"end":74}]},{"site":"yueli","tick":185,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"yueli","tick":205,"local":true,"yard":null,"stationed":true,"events":[{"kind":"walk","actor":0,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":1,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":0,"start":69,"end":69,"edge":"arrive"},{"kind":"walk","actor":1,"start":69,"end":69,"edge":"arrive"},{"kind":"file","actor":0,"start":69,"end":74},{"kind":"file","actor":1,"start":69,"end":74}]},{"site":"yueli","tick":725,"local":true,"yard":null,"stationed":true,"events":[]}]]}}
-const $ = id => document.getElementById(id)
-const text = (id, value) => { $(id).textContent = value }
-const add = (parent, tag, value) => {
-  const node = document.createElement(tag)
-  if (value !== undefined) node.textContent = value
-  parent.append(node)
-  return node
+return module.exports})()
+const data={"yueli":[[[{"tick":73,"minutes":12,"desk":[{"start":0,"end":0,"text":"1 号离开工位。"},{"start":69,"end":69,"text":"1 号到达工位。"},{"start":69,"end":74,"text":"1 号交回记录。仅凭交档不知内容。"}],"field":[{"start":12,"end":57,"text":"1 号正在测量，读数未知。"},{"start":57,"end":57,"text":"1 号从清点位动身，是否抵达未知。"}]},{"tick":74,"minutes":12,"desk":[{"start":0,"end":0,"text":"1 号与 2 号接洽，内容未知。"},{"start":1,"end":6,"by":"1 号向 2 号交接后公开复述","sample":{"site":"yueli","tick":73,"at":[25,16],"depthM":0.11,"obstruction":null,"passable":true,"clue":null},"at":57,"expires":85}],"field":[]},{"tick":75,"minutes":12,"desk":[{"start":0,"end":0,"text":"2 号离开工位。"},{"start":69,"end":69,"text":"2 号到达工位。"},{"start":69,"end":74,"text":"2 号交回记录。仅凭交档不知内容。"}],"field":[{"start":12,"end":57,"text":"2 号正在测量，读数未知。"},{"start":57,"end":57,"text":"2 号从清点位动身，是否抵达未知。"},{"start":60,"end":75,"by":"本人","sample":{"site":"yueli","tick":75,"at":[25,16],"depthM":0.04,"obstruction":null,"passable":true,"clue":null},"at":75,"expires":87}]}],[{"tick":73,"minutes":12,"desk":[{"start":0,"end":0,"text":"1 号离开工位。"},{"start":69,"end":69,"text":"1 号到达工位。"},{"start":69,"end":74,"text":"1 号交回记录。仅凭交档不知内容。"}],"field":[{"start":12,"end":57,"text":"1 号正在测量，读数未知。"},{"start":57,"end":57,"text":"1 号从清点位动身，是否抵达未知。"}]},{"tick":74,"minutes":12,"desk":[{"start":0,"end":0,"text":"1 号与 2 号接洽，内容未知。"}],"field":[]},{"tick":75,"minutes":12,"desk":[],"field":[{"start":60,"end":75,"by":"本人","sample":{"site":"yueli","tick":75,"at":[25,16],"depthM":0.04,"obstruction":null,"passable":true,"clue":null},"at":75,"expires":87}]}],[{"tick":73,"minutes":12,"desk":[{"start":0,"end":0,"text":"1 号离开工位。"},{"start":69,"end":69,"text":"1 号到达工位。"},{"start":69,"end":74,"text":"1 号交回记录。仅凭交档不知内容。"}],"field":[{"start":12,"end":57,"text":"1 号正在测量，读数未知。"},{"start":57,"end":57,"text":"1 号从清点位动身，是否抵达未知。"}]},{"tick":74,"minutes":12,"desk":[],"field":[]},{"tick":75,"minutes":12,"desk":[],"field":[]}]],[[{"tick":5,"minutes":12,"desk":[{"start":2,"end":2,"text":"2 号离开工位。"},{"start":71,"end":71,"text":"2 号到达工位。"},{"start":71,"end":76,"text":"2 号交回记录。仅凭交档不知内容。"}],"field":[{"start":14,"end":59,"text":"2 号正在测量，读数未知。"},{"start":59,"end":59,"text":"2 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":12,"desk":[{"start":0,"end":0,"text":"2 号与 5 号接洽，内容未知。"},{"start":1,"end":6,"by":"2 号向 5 号交接后公开复述","sample":{"site":"yueli","tick":5,"at":[25,16],"depthM":0.11,"obstruction":null,"passable":true,"clue":null},"at":59,"expires":17}],"field":[]},{"tick":7,"minutes":12,"desk":[{"start":0,"end":0,"text":"5 号离开工位。"},{"start":69,"end":69,"text":"5 号到达工位。"},{"start":69,"end":74,"text":"5 号交回记录。仅凭交档不知内容。"}],"field":[{"start":12,"end":57,"text":"5 号正在测量，读数未知。"},{"start":57,"end":57,"text":"5 号从清点位动身，是否抵达未知。"},{"start":60,"end":75,"by":"本人","sample":{"site":"yueli","tick":7,"at":[25,16],"depthM":0.04,"obstruction":null,"passable":true,"clue":null},"at":75,"expires":19}]}],[{"tick":5,"minutes":12,"desk":[{"start":2,"end":2,"text":"2 号离开工位。"},{"start":71,"end":71,"text":"2 号到达工位。"},{"start":71,"end":76,"text":"2 号交回记录。仅凭交档不知内容。"}],"field":[{"start":14,"end":59,"text":"2 号正在测量，读数未知。"},{"start":59,"end":59,"text":"2 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":12,"desk":[{"start":0,"end":0,"text":"2 号与 5 号接洽，内容未知。"}],"field":[]},{"tick":7,"minutes":12,"desk":[],"field":[{"start":60,"end":75,"by":"本人","sample":{"site":"yueli","tick":7,"at":[25,16],"depthM":0.04,"obstruction":null,"passable":true,"clue":null},"at":75,"expires":19}]}],[{"tick":5,"minutes":12,"desk":[{"start":2,"end":2,"text":"2 号离开工位。"},{"start":71,"end":71,"text":"2 号到达工位。"},{"start":71,"end":76,"text":"2 号交回记录。仅凭交档不知内容。"}],"field":[{"start":14,"end":59,"text":"2 号正在测量，读数未知。"},{"start":59,"end":59,"text":"2 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":12,"desk":[],"field":[]},{"tick":7,"minutes":12,"desk":[],"field":[]}]],[[{"tick":5,"minutes":12,"desk":[{"start":3,"end":3,"text":"4 号离开工位。"},{"start":72,"end":72,"text":"4 号到达工位。"},{"start":72,"end":77,"text":"4 号交回记录。仅凭交档不知内容。"}],"field":[{"start":15,"end":60,"text":"4 号正在测量，读数未知。"},{"start":60,"end":60,"text":"4 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":12,"desk":[{"start":0,"end":0,"text":"4 号与 5 号接洽，内容未知。"},{"start":1,"end":6,"by":"4 号向 5 号交接后公开复述","sample":{"site":"yueli","tick":5,"at":[25,16],"depthM":0.11,"obstruction":null,"passable":true,"clue":null},"at":60,"expires":17}],"field":[]},{"tick":7,"minutes":12,"desk":[{"start":0,"end":0,"text":"5 号离开工位。"},{"start":69,"end":69,"text":"5 号到达工位。"},{"start":69,"end":74,"text":"5 号交回记录。仅凭交档不知内容。"}],"field":[{"start":12,"end":57,"text":"5 号正在测量，读数未知。"},{"start":57,"end":57,"text":"5 号从清点位动身，是否抵达未知。"},{"start":60,"end":75,"by":"本人","sample":{"site":"yueli","tick":7,"at":[25,16],"depthM":0.04,"obstruction":null,"passable":true,"clue":null},"at":75,"expires":19}]}],[{"tick":5,"minutes":12,"desk":[{"start":3,"end":3,"text":"4 号离开工位。"},{"start":72,"end":72,"text":"4 号到达工位。"},{"start":72,"end":77,"text":"4 号交回记录。仅凭交档不知内容。"}],"field":[{"start":15,"end":60,"text":"4 号正在测量，读数未知。"},{"start":60,"end":60,"text":"4 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":12,"desk":[{"start":0,"end":0,"text":"4 号与 5 号接洽，内容未知。"}],"field":[]},{"tick":7,"minutes":12,"desk":[],"field":[{"start":60,"end":75,"by":"本人","sample":{"site":"yueli","tick":7,"at":[25,16],"depthM":0.04,"obstruction":null,"passable":true,"clue":null},"at":75,"expires":19}]}],[{"tick":5,"minutes":12,"desk":[{"start":3,"end":3,"text":"4 号离开工位。"},{"start":72,"end":72,"text":"4 号到达工位。"},{"start":72,"end":77,"text":"4 号交回记录。仅凭交档不知内容。"}],"field":[{"start":15,"end":60,"text":"4 号正在测量，读数未知。"},{"start":60,"end":60,"text":"4 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":12,"desk":[],"field":[]},{"tick":7,"minutes":12,"desk":[],"field":[]}]]],"textile":[[[{"tick":73,"minutes":1,"desk":[{"start":0,"end":0,"text":"1 号离开工位。"},{"start":47,"end":47,"text":"1 号到达工位。"},{"start":47,"end":52,"text":"1 号交回记录。仅凭交档不知内容。"}],"field":[{"start":1,"end":46,"text":"1 号正在测量，读数未知。"},{"start":46,"end":46,"text":"1 号从清点位动身，是否抵达未知。"}]},{"tick":74,"minutes":1,"desk":[{"start":0,"end":0,"text":"1 号与 2 号接洽，内容未知。"},{"start":1,"end":6,"by":"1 号向 2 号交接后公开复述","sample":{"site":"textile","tick":73,"at":[19,17],"depthM":null,"obstruction":null,"passable":true,"clue":"厂街靠近展机区，设备状态未核"},"at":46,"expires":85}],"field":[]},{"tick":75,"minutes":1,"desk":[{"start":0,"end":0,"text":"2 号离开工位。"},{"start":47,"end":47,"text":"2 号到达工位。"},{"start":47,"end":52,"text":"2 号交回记录。仅凭交档不知内容。"}],"field":[{"start":1,"end":46,"text":"2 号正在测量，读数未知。"},{"start":46,"end":46,"text":"2 号从清点位动身，是否抵达未知。"},{"start":60,"end":75,"by":"本人","sample":{"site":"textile","tick":75,"at":[19,17],"depthM":null,"obstruction":null,"passable":true,"clue":"通道边看见机座，能否拆取未知"},"at":75,"expires":87}]}],[{"tick":73,"minutes":1,"desk":[{"start":0,"end":0,"text":"1 号离开工位。"},{"start":47,"end":47,"text":"1 号到达工位。"},{"start":47,"end":52,"text":"1 号交回记录。仅凭交档不知内容。"}],"field":[{"start":1,"end":46,"text":"1 号正在测量，读数未知。"},{"start":46,"end":46,"text":"1 号从清点位动身，是否抵达未知。"}]},{"tick":74,"minutes":1,"desk":[{"start":0,"end":0,"text":"1 号与 2 号接洽，内容未知。"}],"field":[]},{"tick":75,"minutes":1,"desk":[],"field":[{"start":60,"end":75,"by":"本人","sample":{"site":"textile","tick":75,"at":[19,17],"depthM":null,"obstruction":null,"passable":true,"clue":"通道边看见机座，能否拆取未知"},"at":75,"expires":87}]}],[{"tick":73,"minutes":1,"desk":[{"start":0,"end":0,"text":"1 号离开工位。"},{"start":47,"end":47,"text":"1 号到达工位。"},{"start":47,"end":52,"text":"1 号交回记录。仅凭交档不知内容。"}],"field":[{"start":1,"end":46,"text":"1 号正在测量，读数未知。"},{"start":46,"end":46,"text":"1 号从清点位动身，是否抵达未知。"}]},{"tick":74,"minutes":1,"desk":[],"field":[]},{"tick":75,"minutes":1,"desk":[],"field":[]}]],[[{"tick":5,"minutes":1,"desk":[{"start":2,"end":2,"text":"2 号离开工位。"},{"start":49,"end":49,"text":"2 号到达工位。"},{"start":49,"end":54,"text":"2 号交回记录。仅凭交档不知内容。"}],"field":[{"start":3,"end":48,"text":"2 号正在测量，读数未知。"},{"start":48,"end":48,"text":"2 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":1,"desk":[{"start":0,"end":0,"text":"2 号与 5 号接洽，内容未知。"},{"start":1,"end":6,"by":"2 号向 5 号交接后公开复述","sample":{"site":"textile","tick":5,"at":[19,17],"depthM":null,"obstruction":null,"passable":true,"clue":"厂街靠近展机区，设备状态未核"},"at":48,"expires":17}],"field":[]},{"tick":7,"minutes":1,"desk":[{"start":0,"end":0,"text":"5 号离开工位。"},{"start":47,"end":47,"text":"5 号到达工位。"},{"start":47,"end":52,"text":"5 号交回记录。仅凭交档不知内容。"}],"field":[{"start":1,"end":46,"text":"5 号正在测量，读数未知。"},{"start":46,"end":46,"text":"5 号从清点位动身，是否抵达未知。"},{"start":60,"end":75,"by":"本人","sample":{"site":"textile","tick":7,"at":[19,17],"depthM":null,"obstruction":null,"passable":true,"clue":"通道边看见机座，能否拆取未知"},"at":75,"expires":19}]}],[{"tick":5,"minutes":1,"desk":[{"start":2,"end":2,"text":"2 号离开工位。"},{"start":49,"end":49,"text":"2 号到达工位。"},{"start":49,"end":54,"text":"2 号交回记录。仅凭交档不知内容。"}],"field":[{"start":3,"end":48,"text":"2 号正在测量，读数未知。"},{"start":48,"end":48,"text":"2 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":1,"desk":[{"start":0,"end":0,"text":"2 号与 5 号接洽，内容未知。"}],"field":[]},{"tick":7,"minutes":1,"desk":[],"field":[{"start":60,"end":75,"by":"本人","sample":{"site":"textile","tick":7,"at":[19,17],"depthM":null,"obstruction":null,"passable":true,"clue":"通道边看见机座，能否拆取未知"},"at":75,"expires":19}]}],[{"tick":5,"minutes":1,"desk":[{"start":2,"end":2,"text":"2 号离开工位。"},{"start":49,"end":49,"text":"2 号到达工位。"},{"start":49,"end":54,"text":"2 号交回记录。仅凭交档不知内容。"}],"field":[{"start":3,"end":48,"text":"2 号正在测量，读数未知。"},{"start":48,"end":48,"text":"2 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":1,"desk":[],"field":[]},{"tick":7,"minutes":1,"desk":[],"field":[]}]],[[{"tick":5,"minutes":1,"desk":[{"start":3,"end":3,"text":"4 号离开工位。"},{"start":50,"end":50,"text":"4 号到达工位。"},{"start":50,"end":55,"text":"4 号交回记录。仅凭交档不知内容。"}],"field":[{"start":4,"end":49,"text":"4 号正在测量，读数未知。"},{"start":49,"end":49,"text":"4 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":1,"desk":[{"start":0,"end":0,"text":"4 号与 5 号接洽，内容未知。"},{"start":1,"end":6,"by":"4 号向 5 号交接后公开复述","sample":{"site":"textile","tick":5,"at":[19,17],"depthM":null,"obstruction":null,"passable":true,"clue":"厂街靠近展机区，设备状态未核"},"at":49,"expires":17}],"field":[]},{"tick":7,"minutes":1,"desk":[{"start":0,"end":0,"text":"5 号离开工位。"},{"start":47,"end":47,"text":"5 号到达工位。"},{"start":47,"end":52,"text":"5 号交回记录。仅凭交档不知内容。"}],"field":[{"start":1,"end":46,"text":"5 号正在测量，读数未知。"},{"start":46,"end":46,"text":"5 号从清点位动身，是否抵达未知。"},{"start":60,"end":75,"by":"本人","sample":{"site":"textile","tick":7,"at":[19,17],"depthM":null,"obstruction":null,"passable":true,"clue":"通道边看见机座，能否拆取未知"},"at":75,"expires":19}]}],[{"tick":5,"minutes":1,"desk":[{"start":3,"end":3,"text":"4 号离开工位。"},{"start":50,"end":50,"text":"4 号到达工位。"},{"start":50,"end":55,"text":"4 号交回记录。仅凭交档不知内容。"}],"field":[{"start":4,"end":49,"text":"4 号正在测量，读数未知。"},{"start":49,"end":49,"text":"4 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":1,"desk":[{"start":0,"end":0,"text":"4 号与 5 号接洽，内容未知。"}],"field":[]},{"tick":7,"minutes":1,"desk":[],"field":[{"start":60,"end":75,"by":"本人","sample":{"site":"textile","tick":7,"at":[19,17],"depthM":null,"obstruction":null,"passable":true,"clue":"通道边看见机座，能否拆取未知"},"at":75,"expires":19}]}],[{"tick":5,"minutes":1,"desk":[{"start":3,"end":3,"text":"4 号离开工位。"},{"start":50,"end":50,"text":"4 号到达工位。"},{"start":50,"end":55,"text":"4 号交回记录。仅凭交档不知内容。"}],"field":[{"start":4,"end":49,"text":"4 号正在测量，读数未知。"},{"start":49,"end":49,"text":"4 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":1,"desk":[],"field":[]},{"tick":7,"minutes":1,"desk":[],"field":[]}]]],"shamian":[[[{"tick":73,"minutes":6,"desk":[{"start":0,"end":0,"text":"1 号离开工位。"},{"start":57,"end":57,"text":"1 号到达工位。"},{"start":57,"end":62,"text":"1 号交回记录。仅凭交档不知内容。"}],"field":[{"start":6,"end":51,"text":"1 号正在测量，读数未知。"},{"start":51,"end":51,"text":"1 号从清点位动身，是否抵达未知。"}]},{"tick":74,"minutes":6,"desk":[{"start":0,"end":0,"text":"1 号与 2 号接洽，内容未知。"},{"start":1,"end":6,"by":"1 号向 2 号交接后公开复述","sample":{"site":"shamian","tick":73,"at":[25,23],"depthM":null,"obstruction":"风后街边有碎屑","passable":null,"clue":null},"at":51,"expires":85}],"field":[]},{"tick":75,"minutes":6,"desk":[{"start":0,"end":0,"text":"2 号离开工位。"},{"start":57,"end":57,"text":"2 号到达工位。"},{"start":57,"end":62,"text":"2 号交回记录。仅凭交档不知内容。"}],"field":[{"start":6,"end":51,"text":"2 号正在测量，读数未知。"},{"start":51,"end":51,"text":"2 号从清点位动身，是否抵达未知。"},{"start":60,"end":75,"by":"本人","sample":{"site":"shamian","tick":75,"at":[25,23],"depthM":null,"obstruction":null,"passable":true,"clue":null},"at":75,"expires":87}]}],[{"tick":73,"minutes":6,"desk":[{"start":0,"end":0,"text":"1 号离开工位。"},{"start":57,"end":57,"text":"1 号到达工位。"},{"start":57,"end":62,"text":"1 号交回记录。仅凭交档不知内容。"}],"field":[{"start":6,"end":51,"text":"1 号正在测量，读数未知。"},{"start":51,"end":51,"text":"1 号从清点位动身，是否抵达未知。"}]},{"tick":74,"minutes":6,"desk":[{"start":0,"end":0,"text":"1 号与 2 号接洽，内容未知。"}],"field":[]},{"tick":75,"minutes":6,"desk":[],"field":[{"start":60,"end":75,"by":"本人","sample":{"site":"shamian","tick":75,"at":[25,23],"depthM":null,"obstruction":null,"passable":true,"clue":null},"at":75,"expires":87}]}],[{"tick":73,"minutes":6,"desk":[{"start":0,"end":0,"text":"1 号离开工位。"},{"start":57,"end":57,"text":"1 号到达工位。"},{"start":57,"end":62,"text":"1 号交回记录。仅凭交档不知内容。"}],"field":[{"start":6,"end":51,"text":"1 号正在测量，读数未知。"},{"start":51,"end":51,"text":"1 号从清点位动身，是否抵达未知。"}]},{"tick":74,"minutes":6,"desk":[],"field":[]},{"tick":75,"minutes":6,"desk":[],"field":[]}]],[[{"tick":5,"minutes":6,"desk":[{"start":2,"end":2,"text":"2 号离开工位。"},{"start":59,"end":59,"text":"2 号到达工位。"},{"start":59,"end":64,"text":"2 号交回记录。仅凭交档不知内容。"}],"field":[{"start":8,"end":53,"text":"2 号正在测量，读数未知。"},{"start":53,"end":53,"text":"2 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":6,"desk":[{"start":0,"end":0,"text":"2 号与 5 号接洽，内容未知。"},{"start":1,"end":6,"by":"2 号向 5 号交接后公开复述","sample":{"site":"shamian","tick":5,"at":[25,23],"depthM":null,"obstruction":"风后街边有碎屑","passable":null,"clue":null},"at":53,"expires":17}],"field":[]},{"tick":7,"minutes":6,"desk":[{"start":0,"end":0,"text":"5 号离开工位。"},{"start":57,"end":57,"text":"5 号到达工位。"},{"start":57,"end":62,"text":"5 号交回记录。仅凭交档不知内容。"}],"field":[{"start":6,"end":51,"text":"5 号正在测量，读数未知。"},{"start":51,"end":51,"text":"5 号从清点位动身，是否抵达未知。"},{"start":60,"end":75,"by":"本人","sample":{"site":"shamian","tick":7,"at":[25,23],"depthM":null,"obstruction":null,"passable":true,"clue":null},"at":75,"expires":19}]}],[{"tick":5,"minutes":6,"desk":[{"start":2,"end":2,"text":"2 号离开工位。"},{"start":59,"end":59,"text":"2 号到达工位。"},{"start":59,"end":64,"text":"2 号交回记录。仅凭交档不知内容。"}],"field":[{"start":8,"end":53,"text":"2 号正在测量，读数未知。"},{"start":53,"end":53,"text":"2 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":6,"desk":[{"start":0,"end":0,"text":"2 号与 5 号接洽，内容未知。"}],"field":[]},{"tick":7,"minutes":6,"desk":[],"field":[{"start":60,"end":75,"by":"本人","sample":{"site":"shamian","tick":7,"at":[25,23],"depthM":null,"obstruction":null,"passable":true,"clue":null},"at":75,"expires":19}]}],[{"tick":5,"minutes":6,"desk":[{"start":2,"end":2,"text":"2 号离开工位。"},{"start":59,"end":59,"text":"2 号到达工位。"},{"start":59,"end":64,"text":"2 号交回记录。仅凭交档不知内容。"}],"field":[{"start":8,"end":53,"text":"2 号正在测量，读数未知。"},{"start":53,"end":53,"text":"2 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":6,"desk":[],"field":[]},{"tick":7,"minutes":6,"desk":[],"field":[]}]],[[{"tick":5,"minutes":6,"desk":[{"start":3,"end":3,"text":"4 号离开工位。"},{"start":60,"end":60,"text":"4 号到达工位。"},{"start":60,"end":65,"text":"4 号交回记录。仅凭交档不知内容。"}],"field":[{"start":9,"end":54,"text":"4 号正在测量，读数未知。"},{"start":54,"end":54,"text":"4 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":6,"desk":[{"start":0,"end":0,"text":"4 号与 5 号接洽，内容未知。"},{"start":1,"end":6,"by":"4 号向 5 号交接后公开复述","sample":{"site":"shamian","tick":5,"at":[25,23],"depthM":null,"obstruction":"风后街边有碎屑","passable":null,"clue":null},"at":54,"expires":17}],"field":[]},{"tick":7,"minutes":6,"desk":[{"start":0,"end":0,"text":"5 号离开工位。"},{"start":57,"end":57,"text":"5 号到达工位。"},{"start":57,"end":62,"text":"5 号交回记录。仅凭交档不知内容。"}],"field":[{"start":6,"end":51,"text":"5 号正在测量，读数未知。"},{"start":51,"end":51,"text":"5 号从清点位动身，是否抵达未知。"},{"start":60,"end":75,"by":"本人","sample":{"site":"shamian","tick":7,"at":[25,23],"depthM":null,"obstruction":null,"passable":true,"clue":null},"at":75,"expires":19}]}],[{"tick":5,"minutes":6,"desk":[{"start":3,"end":3,"text":"4 号离开工位。"},{"start":60,"end":60,"text":"4 号到达工位。"},{"start":60,"end":65,"text":"4 号交回记录。仅凭交档不知内容。"}],"field":[{"start":9,"end":54,"text":"4 号正在测量，读数未知。"},{"start":54,"end":54,"text":"4 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":6,"desk":[{"start":0,"end":0,"text":"4 号与 5 号接洽，内容未知。"}],"field":[]},{"tick":7,"minutes":6,"desk":[],"field":[{"start":60,"end":75,"by":"本人","sample":{"site":"shamian","tick":7,"at":[25,23],"depthM":null,"obstruction":null,"passable":true,"clue":null},"at":75,"expires":19}]}],[{"tick":5,"minutes":6,"desk":[{"start":3,"end":3,"text":"4 号离开工位。"},{"start":60,"end":60,"text":"4 号到达工位。"},{"start":60,"end":65,"text":"4 号交回记录。仅凭交档不知内容。"}],"field":[{"start":9,"end":54,"text":"4 号正在测量，读数未知。"},{"start":54,"end":54,"text":"4 号从清点位动身，是否抵达未知。"}]},{"tick":6,"minutes":6,"desk":[],"field":[]},{"tick":7,"minutes":6,"desk":[],"field":[]}]]]}
+const $=id=>document.getElementById(id)
+function add(parent,tag,text) {
+  const el=document.createElement(tag)
+  if(text) el.textContent=text
+  parent.append(el)
+  return el
 }
-const power = value => Number((value / 1000).toFixed(3))
-let mode = 'patrol', site = $('site').value, selected = 0, books
-const memory = new Map()
-const isPatrol = () => mode === 'patrol'
-const key = () => 'player-visit-v2/' + site + '/' + (isPatrol() ? $('origin').value : mode)
-const after = () => document.querySelector('input[name=after]:checked').value
-const samples = () => isPatrol() ? frames[site][$('origin').value] : [[{site, tick:6}]]
-function load() {
-  let saved = memory.get(key())
-  try { saved ??= JSON.parse(localStorage.getItem(key())) } catch {}
-  books = saved || samples().map(() => startBook(site))
-  const count = books[0].receipts.length
-  selected = Math.min(count, samples()[0].length - 1)
+let world,book,later
+function openCase() {
+  const trace=data[$('site').value][$('group').selectedIndex]
+  const variant=$('source').selectedIndex
+  world=trace[variant]
+  book=initial()
+  later=false
+  $('boundary').textContent=['离线联验 · 机群自行行动。清点读数和额外的公开复述为示例。','封信对照 · 保留交接成本，收件者拿不到正文。玩家复测仍用相同示例。','首年实录 · 只呈现原有机群动作，没有读数正文。'][variant]
   draw()
 }
-function showReceipt(i) {
-  const r = books[0].receipts[i]
-  const card = add($('notes'), 'article')
-  const at = m => (10 + Math.floor(m / 60)) + '点' + (m % 60 ? m % 60 + '分' : '')
-  add(card, 'h3', (isPatrol() ? '第 ' + r.tick + ' 刻' : '相遇练习') + ' · ' + r.result + '　耗电 ' + power(r.cost))
-  if (isPatrol() && r.note) {
-    add(card, 'p', r.note.site + ' · ' + r.note.ground)
-    add(card, 'small', '工位旁亲见 · 刻内第 ' + r.arrival + '–120 分钟。只看工位一端，未跟到清点位。')
-    const grid = add(card, 'div')
-    grid.className = 'grid'
-    books.forEach((book, n) => {
-      const col = add(grid, 'div')
-      add(col, 'h3', '甲乙丙'[n])
-      const lines = book.receipts[i].note.seen
-      for (const line of lines) add(col, 'p', line)
-      if (!lines.length) add(col, 'p', '没看见可辨的动作')
-    })
-    add(card, 'small', (r.arrival ? '到场前的接洽未知。' : '听不清交谈内容。') + '空白不能证明无人行动，回应也不能证明答应。')
-  } else {
-    for (const m of r.heard)
-      add(card, 'blockquote', at(m.minute) + ' · ' + m.question + '｜' + m.from + '说「' + m.text + '」')
-    if (r.heard.length) add(card, 'p', '这是转述，尚未核实。消息时间与路况发生时间可能不同。')
-    else if (!isPatrol()) add(card, 'p', '未收到路况答复。')
-    add(card, 'p', r.view ? '余时亲见 · ' + r.view : '余时休整，没有新增观察。')
-  }
-  const detail = add(card, 'details')
-  add(detail, 'summary', '位置 · ' + r.position + '　查看 120 分钟用电明细')
-  for (const step of r.steps) add(detail, 'p', step.start + '–' + step.end + ' 分钟　' + step.label + '　耗电 ' + power(step.cost))
-}
 function draw() {
-  const patrol = isPatrol(), sequence = samples()[0], count = books[0].receipts.length
-  const stationed = $('origin').value === 'desk'
-  const done = selected < count, plan = preview(mode, after(), stationed)
-  for (const k of ['patrol','talk']) $(k).setAttribute('aria-pressed', k === mode)
-  text('source', patrol ? '同刻地表与机群联跑　/　三份独立副本' : '虚构相遇练习　/　与机群记录无关')
-  text('title', patrol ? '谁先动身，谁来交回记录？' : '入口有位过路者，试着打听沿途路况')
-  text('intro', patrol ? '在甲、乙、丙三个副本做同一趟巡查。按刻号依次回访，比较每次留下的线索。费用按每个副本单列。' :
-    '接近、打招呼，若对方愿意，再问路况和经过时间。地点决定练习情境，对方可能谢绝或中途离开。')
-  $('origins').hidden = $('slots').hidden = !patrol
-  $('slots').replaceChildren()
-  if (patrol) sequence.forEach(({tick}, i) => {
-    const b = add($('slots'), 'button', tick + (i < count ? ' ✓' : ''))
-    b.setAttribute('aria-label', '第 ' + tick + ' 刻' + (i < count ? '，已查' : ''))
-    b.setAttribute('aria-pressed', i === selected)
-    b.disabled = i > count
-    b.onclick = () => { selected = i; draw() }
-  })
-  text('plan', patrol ? (stationed ? '从刻初起在工位巡看 90 分钟' : '用 10 分钟抵近工位，巡看 80 分钟') +
-    '，再留守复看 30 分钟。每次从所选起点开始，间隔不模拟玩家行动。' :
-    '10 点至 12 点，交谈结束后按预选安排用完余下时间。所有对话、现场和费用均为示例。')
-  text('fallback', patrol ? '遇阻时' : '提前结束后')
-  $('spare').hidden = done
-  text('fee', '余电 ' + power(books[0].energy) + (done ? '　查看免费' : '　预计最多耗电 ' + power(plan.limit)))
-  $('go').disabled = done
-  text('go', done ? (count < sequence.length ? '已完成 · 选下一刻回访' : '本组已完成') :
-    patrol ? '巡查第 ' + sequence[selected].tick + ' 刻' : '上前聊一会儿')
-  $('read').disabled = count === 0
+  const i=book.entries.length, frame=world[i], now=later ? world[0].tick+14 : book.entries.at(-1)?.tick
+  $('title').textContent=(frame ? '第 '+frame.tick+' 刻' : '三刻结束')+'　余电 '+book.energy
+  $('hint').textContent=['一台机器外出巡查。去清点位看测量，或在工位等它回来。','工位可能有人交接。错过的谈话不会补发。','在工位看谁动身，或到清点位亲自复核。',later ? '第 '+now+' 刻的手记预览。只检查过期状态，不推演新事件。':'比较各条记录的来源和时间。'][i]
+  $('buttons').replaceChildren()
+  if(!frame) add($('buttons'),'button',later?'回到原手记':'预览日后手记').onclick=()=>{later=!later;draw()}
+  if(frame) for(const key of i===1 ? ['desk','late','rest'] : ['field','desk','late','rest']) {
+    const [name,cost]=plans[key]
+    const button=add($('buttons'),'button',name+' · '+cost+' 电')
+    button.id=key
+    button.disabled=cost>book.energy
+    button.onclick=event=>{
+      if(event.detail>1)return
+      book=act(book,{tick:frame.tick,plan:key},world)
+      draw()
+    }
+  }
   $('notes').replaceChildren()
-  if (done) showReceipt(selected)
-  for (let i = count - 1; i >= 0; i--) if (i !== selected) showReceipt(i)
+  for(const e of [...book.entries].reverse()) {
+    const card=add($('notes'),'article')
+    add(card,'h3','第 '+e.tick+' 刻 · '+plans[e.plan][0]+'　耗电 '+e.cost)
+    add(card,'small',e.window)
+    for(const n of e.notes) {
+      const p=add(card,'p')
+      add(p,'small','第 '+n.minute+' 分钟 · '+n.label)
+      const s=n.source
+      if(s) add(p,'b',s.by+'｜第 '+s.tick+' 刻第 '+s.minute+' 分钟 · 格 ['+s.cell+']')
+      add(p,'span',(s?'　':'')+n.text)
+      if(s) add(p,'small',status(s,now)+'。不能据此判断整条路或物资可用性。')
+    }
+  }
 }
-$('go').onclick = () => {
-  const tick = samples()[0][selected].tick
-  const request = { id: key() + '/' + tick, tick, kind: mode, after: after() }
-  try {
-    const next = books.map((book, i) => settle(book, request, samples()[i][selected], isPatrol() ? null : exercise[site]))
-    books = next
-    memory.set(key(), books)
-    try { localStorage.setItem(key(), JSON.stringify(books)) }
-    catch { text('warning','本地存储不可用，仅在本次打开期间保留。') }
-    draw()
-  } catch (err) { text('warning', err.message) }
-}
-$('read').onclick = () => { selected = books[0].receipts.length - 1; draw(); $('notes').scrollIntoView() }
-$('site').onchange = () => { site = $('site').value; load() }
-$('origin').onchange = load
-$('spare').onchange = draw
-for (const k of ['patrol','talk']) $(k).onclick = () => { mode = k; load() }
-load()
-</script>
-</html>
+for (const id of ['site','source','group']) $(id).onchange=openCase
+$('reset').onclick=openCase
+openCase()
+</script></html>
