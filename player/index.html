@@ -1,886 +1,352 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#fcfbf5">
-  <title>桥头的水线 · 珠海日月贝</title>
-  <style>/* 桥头的水线。场景、指示点和行动面板共用同一张本地画面。 */
-:root {
-  --ink:#153b37;
-  --muted:#506a65;
-  --jade:#096255;
-  --soft:#e4f0e9;
-  --paper:#fffdf7;
-  --rule:#d8e2da;
-  --sun:#ffcf60;
-  --serif:"Songti SC","Noto Serif CJK SC","Source Han Serif SC",serif;
-  font-family:"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
-  color:var(--ink);
-  background:#eef3eb;
-  font-size:16px;
-  font-synthesis:none;
-}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>工位旁 · 一刻手记</title>
+<style>
 *{box-sizing:border-box}
-body,h1,h2,h3,p{margin:0}
-body{min-height:100svh;display:flex;flex-direction:column}
+body{margin:0;background:#f4f3eb;color:#193e3a;font:16px/1.65 system-ui,sans-serif}
+main{max-width:910px;margin:auto;padding:32px 20px 48px}
+header,.row,nav,footer{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{border-top:4px solid;padding-top:14px}
+h1,h2,h3,p{margin:0}
+h1{font:700 34px/1.35 serif;letter-spacing:.08em}
+h2{font-size:21px}h3{font-size:16px}
+p,small,footer{color:#48635d}
+small,footer,.tag{font-size:14px}
+.tag{letter-spacing:.08em;color:#965019;font-weight:700}
+button,select{cursor:pointer;color:inherit;border:1px solid #93aba1;border-radius:7px;background:none;font:inherit;min-height:44px;padding:7px 15px}
+select{background:#fffef9}
+button:hover:not(:disabled),label:hover{background:#e1ebe2}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ce742b;outline-offset:3px}
+button:disabled{cursor:default;color:#596761;border-color:#bcc8c3}
+button[aria-pressed=true]{border-color:#19534e;color:#124640;background:#dbeae3;font-weight:700}
+nav{margin:24px 0 14px;gap:8px}
+nav button{flex:1}
+section{background:#fffef9;padding:20px 24px;border:1px solid #d4d9cf;border-radius:12px;margin-bottom:18px}
+section p{margin:6px 0 12px}
+#slots{display:flex;gap:6px;margin:14px 0}
+#slots button{flex:1;padding:6px 2px;font-variant-numeric:tabular-nums}
+#go:enabled{background:#13594f;color:white;border-color:#13594f;font-weight:650}
+#go:enabled:hover{background:#083e37}
+#arrange{padding-top:15px;margin-top:14px;border-top:1px solid #d8ded6}
+fieldset{border:none;padding:0;margin:12px 0}
+label{display:inline-flex;align-items:center;gap:6px;margin-right:12px;min-height:44px}
+input{accent-color:#155c51;width:18px;height:18px}
 [hidden]{display:none!important}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation;padding:0;-webkit-tap-highlight-color:transparent}
-button:disabled{cursor:default}
-button:focus-visible{outline:3px solid #cf601b;outline-offset:3px}
-.icon{height:1.3em;width:1.3em;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;vertical-align:middle;pointer-events:none}
-.symbols{width:0;height:0;position:absolute}
-header,.identity,.instruments,nav,nav button,.instruments>span,.map-caption,#here>span,
-.sheet-head,.button,.action,.cost,.cost span,.section-title,.tag,.title,.notice-title,.pin-label,.badge,.receipt{
-  display:flex;
-  align-items:center;
+article{margin:12px 0 20px;padding:14px 0;border-top:2px solid #9db5a8}
+article>p{margin:6px 0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:10px 0}
+.grid div,blockquote{background:#fffef9;border-left:3px solid #628c80;padding:10px 14px;margin:0}
+.grid div:nth-child(2){border-color:#ae7036}
+.grid div:nth-child(3){border-color:#748094}
+blockquote{margin:8px 0;border-color:#ae7036}
+details{margin-top:10px;color:#48635d;font-size:15px}
+summary{cursor:pointer;min-height:36px}
+footer{margin-top:24px;border-top:1px solid #c3cfc5;padding-top:12px}
+#warning{color:#98451b}
+@media(max-width:580px){
+ main{padding:16px 14px}h1{font-size:28px}section{padding:15px}nav button{padding:7px 0}
+ .grid{grid-template-columns:1fr;gap:6px}.grid div{padding:8px 12px}
+ #go{width:100%}header{gap:8px}select{padding:6px}.tag{letter-spacing:0}
 }
-header{
-  background:var(--paper);
-  padding:0 clamp(20px,3vw,64px);
-  gap:clamp(22px,3.2vw,60px);
-  height:78px;
-  border-bottom:1px solid var(--rule);
-  position:relative;z-index:1;
-}
-.identity{gap:14px;margin-right:auto}
-.emblem{width:43px;height:43px}
-h1,h2{font-family:var(--serif);letter-spacing:.04em;line-height:1.4;font-weight:900}
-h1{font-size:clamp(22px,2vw,30px)}
-.instruments{font-size:15px;white-space:nowrap;gap:26px;font-variant-numeric:tabular-nums}
-.instruments>span{gap:8px}
-.instruments b{font-weight:700;font-family:inherit;font-size:17px}
-.instruments .icon{color:#d58514;width:24px;height:24px}
-.instruments .night{color:#4b6b96}
-#energy{gap:6px}
-#energy .icon{color:var(--jade);width:20px}
-.battery{height:12px;position:relative;width:68px;background:#dce5dd;border-radius:3px;overflow:hidden}
-.battery::after{content:"";display:block;position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),var(--paper) calc(25% - 2px) 25%)}
-.battery i{display:block;height:100%;background:var(--jade);transition:width .2s}
-.low{color:#a04020}
-.low .battery i{background:currentColor}
-nav{gap:14px}
-nav button,#dismiss{height:44px;min-width:44px;justify-content:center;border-radius:13px}
-#journal{padding:0 15px;background:var(--soft);gap:7px;font-weight:650;color:var(--jade)}
-#guide .icon{width:25px;height:25px}
-#count{min-width:21px;font-size:12px;padding:2px 5px;background:var(--jade);color:white;border-radius:12px}
-#warning{padding:10px;font-size:14px;text-align:center;background:#ffe6bc;color:#813d10}
-main{
-  flex:1;
-  display:grid;
-  grid-template-columns:minmax(0,1fr) clamp(370px,31vw,495px);
-  min-height:calc(100svh - 78px);
-  max-width:2000px;
-  width:100%;
-  margin:auto;
-}
-.map{background:#7ccacf;position:relative;overflow:hidden;isolation:isolate;min-height:540px;container-type:size}
-.atlas{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:max(100%,125cqh);aspect-ratio:5/4}
-.atlas>img,.path,#points{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none}
-.atlas>img{transition:filter .5s}
-.map.night .atlas>img{filter:brightness(.57) saturate(.7) hue-rotate(25deg)}
-nav button:disabled{opacity:.5}
-.path{pointer-events:none;fill:none}
-.path path{stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-dasharray:2 10}
-.path .line{stroke:white;stroke-width:4}
-.path .under{stroke:#286a5e99;stroke-width:7}
-.map-caption,#here{position:absolute;left:clamp(16px,2.2vw,38px);pointer-events:none}
-.map-caption{top:25px;gap:7px;font-size:15px;font-weight:700}
-.map-caption,#here>span{
-  background:#fffef4f2;box-shadow:0 3px 20px #06302b1f;
-  padding:11px 16px;
-  border-radius:24px;
-}
-.map-caption small{padding-left:11px;border-left:1px solid #bbcdc6;font-size:12px;color:var(--muted);font-weight:500;margin-left:3px}
-#here{bottom:26px;display:flex;flex-wrap:wrap;gap:8px;max-width:95%}
-#here>span{font-size:14px;gap:8px}
-#here .icon{color:var(--jade)}
-.pin{
-  position:absolute;transform:translate(-50%,-100%);
-  display:grid;justify-items:center;padding:6px 4px 3px;min-height:68px;
-  transition:filter .2s;
-}
-.pin-label{
-  font-size:16px;font-weight:700;padding:11px 16px;
-  border-radius:11px;gap:7px;background:var(--paper);white-space:nowrap;
-  box-shadow:0 4px 13px #103f3f36,0 1px 2px #173e365e;
-  transition:transform .15s;
-}
-.pin-label::after{content:"";position:absolute;left:50%;top:calc(100% - 2px);margin-left:-7px;border:7px solid transparent;border-top-color:inherit}
-.pin-label{position:relative;border-color:var(--paper)}
-.pin[aria-pressed=true]{z-index:2}
-.pin[aria-pressed=true] .pin-label{background:var(--sun);border-color:var(--sun);color:#293b26}
-.pin.local:not([aria-pressed=true]) .pin-label{background:var(--jade);border-color:var(--jade);color:white}
-.pin .dot{width:14px;height:14px;margin:14px 0 -10px;border:3px solid white;border-radius:50%;background:#296e65;box-shadow:0 0 0 2px #2f534566}
-.pin[aria-pressed=true] .dot{background:#e78818;box-shadow:0 0 0 8px #ffdc675e,0 0 0 10px #ffe69aad}
-.pin.local .dot{background:#0f6f60;box-shadow:0 0 0 6px #e4ffff77,0 0 0 8px #06745d73}
-.pin.local .dot::after{content:"";display:block;border:2px solid #fff;border-radius:50%;width:26px;height:26px;margin:-11px;animation:ring 2.8s ease-out infinite}
-@keyframes ring{from{transform:scale(.55);opacity:.95}to{transform:scale(1.7);opacity:0}}
-.paper{background:var(--paper);padding:clamp(23px,2.7vw,48px) clamp(22px,2.3vw,44px) 22px;display:flex;flex-direction:column;box-shadow:-1px 0 0 #103f3f16;z-index:1}
-.title{gap:12px;justify-content:space-between}
-.title h2{font-size:clamp(27px,2.4vw,38px)}
-.tag,.badge{color:var(--jade);font-size:13px;font-weight:650;gap:6px}
-.tag{background:var(--soft);border-radius:24px;padding:6px 11px;white-space:nowrap}
-.tag .icon{width:15px;height:15px}
-#detail>p{margin-top:12px;color:var(--muted);line-height:1.8;font-size:15px}
-#feedback{margin-top:20px}
-.notice{border-left:3px solid #378574;padding:13px 15px 14px;background:#ebf3ed;border-radius:0 10px 10px 0}
-.notice-title{gap:7px;justify-content:space-between;font-size:14px;font-weight:700;color:var(--jade)}
-.notice p{margin-top:6px;font-size:14px;line-height:1.7}
-.notice-title small,.muted{color:var(--muted);font-weight:500;font-size:13px}
-.notice.old,.notice.failure,.notice.cancelled{background:#fcf0db;border-color:#ce893c;color:#6c441f}
-.notice.old .notice-title,.notice.failure .notice-title,.notice.cancelled .notice-title{color:#874400}
-.notice .link{font-size:14px;text-decoration:underline;text-underline-offset:4px;margin-top:6px;color:var(--jade);font-weight:700;min-height:32px}
-#actions{margin:24px 0 22px}
-.section-title{font-size:14px;letter-spacing:.08em;font-weight:700;gap:12px;margin-bottom:12px}
-.section-title::after{content:"";height:1px;background:var(--rule);flex:1}
-.action{
-  display:grid;grid-template-columns:30px 1fr auto;gap:4px 10px;
-  padding:16px 16px;text-align:left;border-radius:14px;width:100%;
-  border:1px solid #bfcfc6;
-  transition:transform .15s,background .15s;
-}
-.action+.action{margin-top:10px}
-.arrival{margin:16px 0 8px}
-.action strong{font-size:17px;line-height:1.45}
-.action p{font-size:13px;line-height:1.65;color:var(--muted);grid-column:2/-1}
-.action>.icon{width:24px;height:24px}
-.cost{font-size:13px;gap:9px;font-weight:600;white-space:nowrap;letter-spacing:0}
-.cost span{gap:3px}
-.cost .icon{width:15px;height:15px}
-.action.primary,.button.primary{background:var(--jade);border-color:var(--jade);color:white}
-.action.primary p{color:#e0f2ed}
-.action:disabled{background:#f3f4ed;color:#55645c;border-color:transparent;padding-block:11px}
-.action:disabled p{color:#596960}
-.action:disabled .icon{width:18px}
-#general{margin-top:auto;border-top:1px solid var(--rule);padding-top:18px;display:flex;align-items:stretch;gap:8px}
-#general:empty,#actions:empty,#feedback:empty,#detail:empty{display:none}
-.utility{border:1px solid var(--rule);border-radius:12px;padding:10px 2px;flex:1;line-height:1.5;min-height:48px}
-.utility .icon{margin-right:6px;vertical-align:-.27em}
-.utility b{font-size:15px}
-.utility small{display:block;font-size:12px;color:var(--muted)}
-.utility:disabled{color:#687b71;background:#ecefe9}
-.button{justify-content:center;width:100%;min-height:48px;padding:10px 16px;border-radius:11px;gap:10px;border:1px solid #bacbc2;font-weight:650}
-.button+.button{margin-top:10px}
-.button.danger{color:#993e20;background:#fff2e7}
-progress{display:block;accent-color:var(--jade);width:100%;margin:12px 0;height:9px}
-#feedback .button{margin-top:14px;background:white}
-@media(hover:hover){
-  button:not(:disabled):is(.utility,.button,nav button,#dismiss):hover{background:#e2eee7;color:var(--ink)}
-  .action:not(:disabled):hover{transform:translateY(-2px);border-color:var(--jade);background:#eff6f0}
-  .action.primary:hover,.button.primary:hover{background:#064c43!important;color:white!important}
-  .pin:enabled:hover .pin-label{transform:translateY(-4px)}
-}
-dialog{width:min(490px,94vw);border:0;border-radius:22px;background:var(--paper);color:var(--ink);padding:0;max-height:85svh;box-shadow:0 25px 80px #04262233;overscroll-behavior:contain}
-dialog::backdrop{background:#082d2b73;backdrop-filter:blur(4px)}
-.sheet-head{position:sticky;top:0;z-index:2;padding:18px 24px 11px;background:var(--paper);border-bottom:1px solid var(--rule);justify-content:space-between}
-.sheet-head h2{font-size:24px}
-#contents{padding:16px 25px 24px}
-#contents p,#contents li{font-size:15px;line-height:1.8;margin-bottom:12px}
-#contents h3{font-size:16px;margin:13px 0 5px}
-#contents .button{margin-top:12px}
-.entry+.entry{border-top:1px solid var(--rule);padding-top:12px}
-.entry .badge{justify-content:space-between}
-.entry.old .badge{color:#8a5327}
-.entry .badge small{font-size:12px;font-weight:500}
-.delivery{font-size:13px;line-height:1.6;margin:0 0 14px;color:var(--muted)}
-.entry p{margin-top:4px}
-.graph{background:#e8f2ee;padding:12px 14px;border-radius:12px;margin:0 0 16px}
-.graph small{color:var(--muted);font-size:12px}
-.bars{position:relative;display:flex;gap:5px;align-items:end;height:126px;margin:3px 0 6px;font-size:12px}
-.bars::before{position:absolute;left:0;right:0;bottom:61px;content:"";border-top:1px dashed #688c82}
-.bar{display:grid;text-align:center;justify-items:center;align-items:end;flex:1;z-index:1}
-.bar i{background:#258678;width:60%;border-radius:4px 4px 0 0;min-height:2px}
-.bar i.high{background:#b56635}
-.bar span{line-height:19px}
-@media(min-width:901px) and (min-aspect-ratio:17/10){
-  header{height:66px}
-  main{min-height:calc(100svh - 66px)}
-  .paper{padding-block:20px}
-  #actions{margin-block:16px}
-  .action{padding-block:11px}
-  #feedback{margin-top:14px}
-}
-@media(max-width:900px){
-  header{height:65px;gap:14px;padding:0 18px}
-  .identity{gap:9px}
-  .emblem{width:34px;height:34px}
-  .instruments{gap:14px;font-size:13px}
-  .instruments b{font-size:15px}
-  .instruments>span{gap:4px}
-  .battery{display:none}
-  nav{gap:4px}
-  #journal{padding:0 10px}
-  main{grid-template-columns:minmax(0,1fr) 340px;min-height:calc(100svh - 65px)}
-  .paper{padding:22px 16px 14px}
-  .pin-label{font-size:14px;padding:10px 12px}
-}
-@media(min-width:801px) and (min-aspect-ratio:6/5){
-  main{flex:none;height:calc(100svh - 78px);min-height:540px}
-  .paper{overflow:auto;scrollbar-width:thin;scrollbar-color:#bbcfc3 transparent}
-  .atlas{top:min(0px,100cqh - 58.4cqw - 110px);transform:translateX(-50%)}
-}
-@media(min-width:901px) and (min-aspect-ratio:17/10){
-  main{height:calc(100svh - 66px)}
-}
-@media(min-width:801px) and (max-width:900px) and (min-aspect-ratio:6/5){
-  main{height:calc(100svh - 65px)}
-}
-@media(max-width:800px),(max-aspect-ratio:6/5){
-  main{display:flex;flex-direction:column;min-height:0;height:auto}
-  .map{aspect-ratio:5/4;min-height:0;width:100%;max-height:56svh}
-  .paper{flex:1;padding:20px clamp(17px,5vw,38px) max(15px,env(safe-area-inset-bottom));border-radius:20px 20px 0 0;margin-top:-15px}
-  .map-caption{top:14px;font-size:13px;gap:4px}
-  .map-caption small{font-size:11px;padding-left:6px}
-  #here{bottom:27px;gap:5px}
-  .map-caption,#here>span{padding:6px 10px}
-  #here>span{font-size:12px;gap:4px}
-  .title h2{font-size:25px}
-  #detail>p{margin-top:6px;line-height:1.6;font-size:14px}
-  #feedback{margin-top:12px}
-  .notice{padding:10px 12px}
-  .notice p{margin-top:4px}
-  #actions{margin:16px 0}
-  .action{padding:12px 14px;gap:3px 6px}
-  .action strong{font-size:16px}
-  .action p{font-size:13px}
-  .section-title{margin-bottom:9px;font-size:13px}
-  .action+.action{margin-top:8px}
-  #general{padding:9px 0 max(9px,env(safe-area-inset-bottom));position:sticky;bottom:0;background:var(--paper);z-index:1}
-  .paper{padding-bottom:0}
-  .utility{padding:7px 0}
-  .pin{min-height:54px}
-  .pin .dot{margin-top:10px}
-}
-@media(max-width:600px){
-  header{height:58px;gap:6px;padding:0 10px;position:sticky;top:0;z-index:5}
-  h1{font-size:17px;letter-spacing:0}
-  .identity{gap:6px}
-  .emblem{width:29px;height:29px}
-  .instruments{gap:6px;font-size:12px}
-  .instruments .icon{width:18px;height:18px}
-  #energy .icon{width:16px}
-  .instruments b{font-size:13px}
-  #energy{gap:1px}
-  #journal span,.max{display:none}
-  #time{display:grid;gap:0 3px;text-align:center;line-height:1.3}
-  #time .icon{grid-row:1/3;grid-column:1}
-  #time .day,#time b{grid-column:2}
-  nav{gap:0}
-  #journal{position:relative;padding:0;background:transparent}
-  #count{position:absolute;right:0;top:1px;padding:1px 4px;min-width:16px;font-size:10px}
-  #guide .icon{height:22px;width:22px}
-  .pin-label{font-size:13px;gap:4px;padding:8px 9px}
-  .pin .dot{height:12px;width:12px}
-  .pin.local .dot::after{margin:-12px}
-  .pin.local[aria-pressed=true] .dot{box-shadow:0 0 0 6px #ffe88c88}
-  .sheet-head{padding:10px 16px}
-  #contents{padding:13px 17px}
-  .paper{padding-top:14px}
-  #actions{margin:11px 0}
-  #feedback{margin-top:9px}
-  .action{padding-block:10px}
-  .action:disabled{padding-block:8px}
-  .notice{padding:8px 12px}
-  #general{padding-top:7px}
-  .utility{padding:5px 0}
-  .map{aspect-ratio:1.32}
-  #here{bottom:22px}
-}
-@media(max-width:800px) and (max-height:760px){
-  #general{position:static}
-}
-@media(max-width:368px){
-  .emblem{display:none}
-  .action{grid-template-columns:22px 1fr auto;padding-inline:9px}
-  .cost{font-size:12px;gap:4px}
-  .cost .icon{width:13px}
-  .pin-label{padding:8px}
-  #here>span{font-size:11px}
-}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-
 </style>
-  
-  
-</head>
-<body>
-  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <symbol id="wave" viewBox="0 0 24 24"><path d="M2 8q4-4 10 0t10 0M2 13q4-4 10 0t10 0M2 18q4-4 10 0t10 0"/></symbol>
-      <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></symbol>
-      <symbol id="moon" viewBox="0 0 24 24"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z"/></symbol>
-      <symbol id="bolt" viewBox="0 0 24 24"><path d="m14 2-11 12h8l-1 8 11-12h-8z" fill="currentColor" stroke-width="1"/></symbol>
-      <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
-      <symbol id="book" viewBox="0 0 24 24"><path d="M5 19V5a3 3 0 0 1 3-3h11v15H7a2 2 0 0 0 0 4h12m-1-4v4M9 6v7m4-7h3"/></symbol>
-      <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.8 2.4C12.5 12.3 12 12.5 12 14m0 3v.2"/></symbol>
-      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
-      <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
-      <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
-      <symbol id="bridge" viewBox="0 0 24 24"><path d="M2 14h20M5 18V5m14 13V5M2 11l3-5q7 9 14 0l3 5M9 10v4m6-4v4M2 20q2-1 5 0t5 0 5 0 5 0"/></symbol>
-      <symbol id="shore" viewBox="0 0 24 24"><path d="m2 10 5-6h10l5 6zM7 10v10m10-10v10m-13 0h16M11 4l-1 6m3-6 1 6"/></symbol>
-      <symbol id="gauge" viewBox="0 0 24 24"><path d="M6 14V3h9v11M11 6h4m-3 4h3M2 17q2-1 5 0t5 0 5 0 5 0M2 21q2-1 5 0t5 0 5 0 5 0"/></symbol>
-      <symbol id="device" viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="15" rx="2"/><path d="M16 6V2M8 10h8v4H8zm1 7h1m4 0h1"/></symbol>
-      <symbol id="look" viewBox="0 0 24 24"><circle cx="6" cy="15" r="4.5"/><circle cx="18" cy="15" r="4.5"/><path d="M2 13l3-8h4l1 7m4 0 1-7h4l3 8M10 14h4M10 10h4"/></symbol>
-      <symbol id="move" viewBox="0 0 24 24"><path d="m3 10 18-7-7 18-3-8z"/></symbol>
-      <symbol id="inspect" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6m-14-11h6m-3-3v6"/></symbol>
-      <symbol id="rest" viewBox="0 0 24 24"><path d="M3 13h15v2a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zm15 0h1a3 3 0 0 1 0 6h-2M8 9C5 6 10 6 8 3m5 6c-3-3 2-3 0-6"/></symbol>
-      <symbol id="leave" viewBox="0 0 24 24"><path d="M11 4H4v16h7m-2-8h13m-5-5 5 5-5 5"/></symbol>
-      <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
-      <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
-      <symbol id="flag" viewBox="0 0 24 24"><path d="M5 22V4q4-2 8 0t7 0v10q-3 2-7 0t-8 0"/></symbol>
-    </defs>
-  </svg>
+<main>
   <header>
-    <div class="identity">
-      <svg class="emblem" viewBox="0 0 44 44" aria-hidden="true">
-        <circle cx="22" cy="22" r="22" fill="#115b54"/>
-        <path fill="#ffd466" d="M12 21a10 10 0 0 1 20 0Z"/>
-        <path d="M7 25q6-4 15 0t15 0M11 31q5-3 11 0t11 0" stroke="#edfff5" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-      </svg>
-      <h1>桥头的水线</h1>
-    </div>
-    <div class="instruments" aria-label="我的状态">
-      <span id="time"></span>
-      <span id="energy"></span>
-    </div>
-    <nav aria-label="查阅">
-      <button id="journal" aria-label="现场手记"><svg class="icon"><use href="#book"/></svg><span>手记</span><b id="count" hidden></b></button>
-      <button id="guide" aria-label="怎么玩" title="怎么玩"><svg class="icon"><use href="#help"/></svg></button>
-    </nav>
+    <div><div class="tag">一刻手记　/　离线研究</div><h1>工位旁</h1></div>
+    <select id="site" aria-label="地点"><option value="shamian">沙面</option><option value="textile">广州纺机厂</option><option value="yueli">日月贝</option></select>
   </header>
-  <p id="warning" role="alert" hidden></p>
-  <main>
-    <section class="map" aria-label="点选地物">
-      <div class="atlas">
-        <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB3aWR0aD0iMTIwMCIgaGVpZ2h0PSI5NjAiIHZpZXdCb3g9IjAgMCAxMjAwIDk2MCI+CjxkZWZzPgogIDxmaWx0ZXIgaWQ9ImdyYWluIiB4PSIwIiB5PSIwIiB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBjb2xvci1pbnRlcnBvbGF0aW9uLWZpbHRlcnM9InNSR0IiPgogICAgPGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9Ii41MyIgbnVtT2N0YXZlcz0iMiIgc3RpdGNoVGlsZXM9InN0aXRjaCIvPgogICAgPGZlQ29sb3JNYXRyaXggdHlwZT0ic2F0dXJhdGUiIHZhbHVlcz0iMCIvPgogIDwvZmlsdGVyPgogIDxwYXR0ZXJuIGlkPSJwYXBlciIgd2lkdGg9IjE3MCIgaGVpZ2h0PSIxNjYiIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgPHJlY3Qgd2lkdGg9IjE3MCIgaGVpZ2h0PSIxNjYiIGZpbGw9IiNhOWE0OTIiIGZpbHRlcj0idXJsKCNncmFpbikiLz4KICA8L3BhdHRlcm4+CiAgPGcgaWQ9ImJsb29tIj4KICAgIDxwYXRoIGQ9Ik0wIDBsLTctMzAgMTQgMTggMS0zMCA5IDI3IDEwLTE1LTggMjIgMTUtNy0xMCAxMy0xOCA4LTE2LTMtMTItMjB6IiBmaWxsPSIjMzk3MjU2Ii8+CiAgICA8cGF0aCBkPSJNMTQtM2w1LTE4IDQgMTYgMTEtMTEtMyAxNCAxMy01LTggOC0yMSA1LTEwLTYtMTEtMTN6IiBmaWxsPSIjOTRiNjQ5Ii8+CiAgICA8cGF0aCBkPSJNLTEyLTE3bDQtMTAgMTAgMSAzLTEwIDktMyA3IDktNCA4LTgtMy04IDEwek0yMi0xNGw5LTggNyA3LTQgNy02IDF6IiBmaWxsPSIjZWQ3ODUxIi8+CiAgICA8cGF0aCBkPSJNLTctMTlsNC00IDMgNnpNOS0zMmg1djRIOXptMTkgMTcgNC00IDIgNXoiIGZpbGw9IiNmZmUzOTEiLz4KICA8L2c+CiAgPGcgaWQ9ImdyYXNzIj4KICAgIDxwYXRoIGQ9Ik0tMzEtNWwxNSAzLTYtMTFMLTgtMSAwLTIxIDQtNWw2LTQgMiA4IDE3LTQtMjAgOS0yNy0xWiIgZmlsbD0iIzk5YzI0ZSIvPgogICAgPHBhdGggZD0iTS0yMi01bDExIDMtNS0xMCAxMiAxMCA1LTcgMyA3TDE5LTMgOCAxLTkgMVoiIGZpbGw9IiNlN2RmODAiLz4KICA8L2c+CiAgPGxpbmVhckdyYWRpZW50IGlkPSJza3kiIHgyPSIwIiB5Mj0iMSI+CiAgICA8c3RvcCBzdG9wLWNvbG9yPSIjN2NjYWRlIi8+PHN0b3Agb2Zmc2V0PSIuNjIiIHN0b3AtY29sb3I9IiNkYWVlZTIiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmZmU0YjgiLz4KICA8L2xpbmVhckdyYWRpZW50PgogIDxsaW5lYXJHcmFkaWVudCBpZD0iYmF5IiB4MT0iLjQ4IiB5MT0iMCIgeDI9Ii41OSIgeTI9IjEiPgogICAgPHN0b3Agc3RvcC1jb2xvcj0iIzhkY2JkNSIvPjxzdG9wIG9mZnNldD0iLjE3IiBzdG9wLWNvbG9yPSIjNjFiY2M3Ii8+PHN0b3Agb2Zmc2V0PSIuMzgiIHN0b3AtY29sb3I9IiMyZTllYjMiLz4KICAgIDxzdG9wIG9mZnNldD0iLjciIHN0b3AtY29sb3I9IiM0MmI5YjYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNDdiOTkiLz4KICA8L2xpbmVhckdyYWRpZW50PgogIDxsaW5lYXJHcmFkaWVudCBpZD0icmVmIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+CiAgICA8c3RvcCBzdG9wLWNvbG9yPSIjMjU3ZDkyIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNjBjNGM2IiBzdG9wLW9wYWNpdHk9IjAiLz4KICA8L2xpbmVhckdyYWRpZW50PgogIDxsaW5lYXJHcmFkaWVudCBpZD0iZmFjZSIgeDE9Ii4yMyIgeTE9IjAiIHgyPSIuOCIgeTI9IjEiPgogICAgPHN0b3Agc3RvcC1jb2xvcj0iI2ZmZmVmMCIvPjxzdG9wIG9mZnNldD0iLjUzIiBzdG9wLWNvbG9yPSIjZjNmNGU2Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjOTdiZWNhIi8+CiAgPC9saW5lYXJHcmFkaWVudD4KICA8bGluZWFyR3JhZGllbnQgaWQ9InJvYWQiIHgxPSIwIiB5MT0iMCIgeDI9Ii4yNiIgeTI9IjEiPgogICAgPHN0b3Agc3RvcC1jb2xvcj0iI2Y1ZDhhNSIvPjxzdG9wIG9mZnNldD0iLjUiIHN0b3AtY29sb3I9IiNmYWViYzUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNlYWQ1YWMiLz4KICA8L2xpbmVhckdyYWRpZW50PgogIDxsaW5lYXJHcmFkaWVudCBpZD0ibGVhZiIgeDI9Ii4zIiB5Mj0iMSI+CiAgICA8c3RvcCBzdG9wLWNvbG9yPSIjYzlkYjcyIi8+PHN0b3Agb2Zmc2V0PSIuNDYiIHN0b3AtY29sb3I9IiM4NmI5NjIiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0MTg4NmEiLz4KICA8L2xpbmVhckdyYWRpZW50PgogIDxyYWRpYWxHcmFkaWVudCBpZD0iZ2xlYW0iPgogICAgPHN0b3Agc3RvcC1jb2xvcj0iI2ZmZjdjMyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2ZmZWZjMSIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgPC9yYWRpYWxHcmFkaWVudD4KICA8cGF0dGVybiBpZD0icmlwcGxlcyIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgd2lkdGg9IjMxNyIgaGVpZ2h0PSIxMTgiIHBhdHRlcm5UcmFuc2Zvcm09InJvdGF0ZSgtMykiPgogICAgPHBhdGggZD0iTTMgMTdxMjctNSA2OS0xbC0zMiAyLTEwIDItNS0yek0yMDYgOTVsMTMtMyAzNyAxLTIzIDEtOCAyek05MSA0MWw5LTIgNDggMS0zOSAyek00MiA4MWwxNi0xLTYgMnpNMTcxIDY2bDI3LTMgNyAyIDUwLTEtMzMgMi0xNCAzLTExLTJ6TTE0OCAxMmgyNGwtMTIgMnpNMjcyIDM4aDI1bC0xNiAyek05NyA5OWw5LTIgNDcgMi0zMiAxeiIgZmlsbD0iI2UwZmZlZiIgb3BhY2l0eT0iLjQ4Ii8+CiAgICA8cGF0aCBkPSJNMzAgNTRsNDMtNCAyNSAzLTQxIDF6TTQgMTA1bDI4LTQgNDIgMy0yOS0xLTEzIDN6TTIzMCAyOGw0NS00IDE2IDN6TTEwMiA2OGwyNi0yIDE2IDJ6TTI0NCAxMDdsNDUtNCAxMyAyek0xNDEgMzNsMjgtMSAxNyAyeiIgZmlsbD0iIzE1NWM4NCIgb3BhY2l0eT0iLjIyIi8+CiAgICA8cGF0aCBkPSJNOSAyMWgyM20xMyA1N2gxN203Ny03MmgxM202MyA4OGgxMW0yNy01NGgzMm0tOTItNDBoMThtLTc5IDEwOGgxMyIgc3Ryb2tlPSIjZWRmZmYzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41IiBvcGFjaXR5PSIuODUiLz4KICA8L3BhdHRlcm4+CiAgPHBhdHRlcm4gaWQ9IndpbmRvd3MiIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiIHdpZHRoPSI2IiBoZWlnaHQ9IjUiPgogICAgPHBhdGggZD0iTTAgMGg0djJIMHoiIGZpbGw9IiM2NzhmYTYiLz4KICA8L3BhdHRlcm4+CiAgPGcgaWQ9InRvd2VyIj4KICAgIDxwYXRoIGQ9Ik0wIDB2LTc1bDI1LTRWMCIgZmlsbD0iI2U2ZTNkNCIvPgogICAgPHBhdGggZD0iTTI1IDB2LTc5bDEzIDRWMCIgZmlsbD0iIzg3YWFiZCIvPgogICAgPHBhdGggZD0iTTMtNzJoMTlWMEgzeiIgZmlsbD0idXJsKCN3aW5kb3dzKSIgb3BhY2l0eT0iLjYzIi8+CiAgICA8cGF0aCBkPSJNNi03NnYtNWgxNXYyIiBmaWxsPSIjYTFiYmJmIi8+CiAgPC9nPgogIDxnIGlkPSJibG9jayI+CiAgICA8dXNlIHhsaW5rOmhyZWY9IiN0b3dlciIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoOCkgc2NhbGUoLjY0IC42KSIvPgogICAgPHVzZSB4bGluazpocmVmPSIjdG93ZXIiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ2KSBzY2FsZSguODYgMSkiLz4KICAgIDx1c2UgeGxpbms6aHJlZj0iI3Rvd2VyIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg3OSkgc2NhbGUoLjY3IC45NikiLz4KICAgIDx1c2UgeGxpbms6aHJlZj0iI3Rvd2VyIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyNCkgc2NhbGUoLjc3IC40NSkiLz4KICAgIDx1c2UgeGxpbms6aHJlZj0iI3Rvd2VyIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2MCkgc2NhbGUoLjg1IC41MikiLz4KICAgIDx1c2UgeGxpbms6aHJlZj0iI3Rvd2VyIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDApIHNjYWxlKC42OSAuMzUpIi8+CiAgPC9nPgogIDxnIGlkPSJzaGVsbCI+CiAgICA8cGF0aCBkPSJNLTk2IDRDLTE1Ny05Ni02MS0xOTIgNDctMTcwIDEyNC0xNTMgMTUxLTYzIDEwNSAxWiIgZmlsbD0iI2ZmZjlkYyIvPgogICAgPHBhdGggZD0iTS04OSA0Qy0xNTQtOTAtNjAtMTg4IDUwLTE2MCAxMTctMTQyIDEzNy01MiAxMDIgMFoiIGZpbGw9IiM2MDkzYTkiLz4KICAgIDxwYXRoIGQ9Ik0tODMgNEMtMTYzLTEwMy00Mi0yMDUgNjUtMTM3IDExMC0xMDggMTI4LTUxIDkyIDRaIiBmaWxsPSJ1cmwoI2ZhY2UpIiBzdHJva2U9IiNmZmZmZWYiIHN0cm9rZS13aWR0aD0iNCIvPgogICAgPHBhdGggZD0iTS0xMDEtMjZRLTE2LTYgNzYgM00tMTA4LTUxUS0xNC0yNyA3NiAzTS0xMDYtNzRRLTgtNTAgNzYgM00tOTUtOTlRMi02OSA3NiAzTS03OC0xMjJRMTEtODkgNzYgM00tNTYtMTQwUTMwLTEwMyA3NiAzTS0yNC0xNTJRNDEtMTE5IDc2IDNNOC0xNTNRNjEtMTI1IDc2IDNNMzctMTQ4UTgxLTExMyA3NiAzTTYxLTEzN1E5NC0xMDEgNzYgM004NS0xMTJRMTA3LTg0IDc2IDNNOTktODVRMTA2LTUwIDc2IDNNMTAzLTU5UTk5LTIxIDc2IDMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzllYmZjYiIgc3Ryb2tlLXdpZHRoPSIxLjUiIG9wYWNpdHk9Ii44Ii8+CiAgICA8cGF0aCBkPSJNLTkwLTE3US00NS0yNyA4NSAyTC04NCA1WiIgZmlsbD0iIzVkOGRhMCIvPgogICAgPHBhdGggZD0iTS03Ny0xN1YybTktMjBWMW04LTE5VjNtOC0yMVYwbTktMTdWM204LTE5VjJtOS0xNlYwbTgtMTNWMG05LTEyVjFtOS0xMVYybTktMTFWMSIgc3Ryb2tlPSIjZWNlZGUzIiBzdHJva2Utd2lkdGg9IjIiLz4KICA8L2c+CiAgPGcgaWQ9ImJ1c2giPgogICAgPHBhdGggZD0iTS02MCA0US02Ny05LTUzLTE1cS00LTE1IDE0LTE3IDgtMTkgMzAtMTQgMjEtMTEgMzIgMSAyNS0yIDI2IDE3IDIxIDkgMTIgMjctOCAxMy0yMyAxMC0yNCAxNS00MyA3LTE5IDgtMzQtNFEtNTIgMTQtNjAgNCIgZmlsbD0iIzIzNjY2MSIvPgogICAgPHBhdGggZD0iTS02Mi0zcS00LTE1IDExLTE5LTEtMTggMTMtMTcgOS0yMCAzNC0xNyA5LTcgMjYgNCAyMi00IDI1IDE5IDEzIDkgMyAxNi05IDAtMTEgNy0xMi00LTE0IDQtMTUgMTAtMjcgNC0xNCA5LTIzIDEtMjYgMTEtMzctMiIgZmlsbD0idXJsKCNsZWFmKSIvPgogICAgPHBhdGggZD0iTS01OS0xMnE0LTEwIDE0LTEwLTItMTQgMTMtMTQgNS0xOSAyNC0xNSA3LTYgMTYtMWwtMTAgNy0xNSAxLTYgOS0xMSAyIDEgNi05IDEtNSAxMHptNDktMTMgMTItOSAxOCAxIDQgNy05LTMtNyA1LTEwLTJ6bTMwLTE4IDEwLTEgNiA1LTEyIDF6IiBmaWxsPSIjZTVlNzg3IiBvcGFjaXR5PSIuODQiLz4KICAgIDxwYXRoIGQ9Ik0tNTUtMmwxMi05IDEwIDUgNi03IDUgNG0yNiA4IDEzLTEyIDExIDQgMi04IDExLTNNLTI4IDVsMTctOCA1IDQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzMyODI2NyIgc3Ryb2tlLXdpZHRoPSI1Ii8+CiAgPC9nPgogIDxnIGlkPSJncm92ZSI+CiAgICA8dXNlIHhsaW5rOmhyZWY9IiNidXNoIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtNDIgLTgpIHNjYWxlKC44NykiLz4KICAgIDx1c2UgeGxpbms6aHJlZj0iI2J1c2giIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM2IC0xNikgc2NhbGUoMS4yKSIvPgogICAgPHVzZSB4bGluazpocmVmPSIjYnVzaCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoLTEwIDEyKSBzY2FsZSguNzgpIi8+CiAgICA8dXNlIHhsaW5rOmhyZWY9IiNidXNoIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg3MCA1KSBzY2FsZSguNjgpIi8+CiAgPC9nPgogIDxnIGlkPSJwYWxtIj4KICAgIDxwYXRoIGQ9Ik0tNyAxUTEwLTY0LTgtMTIzTC0zLTEyNFExNi02OSA2IDBaIiBmaWxsPSIjNjk0ZjQyIi8+CiAgICA8cGF0aCBkPSJNLTYtNFE3LTYxLTktMTIyIiBmaWxsPSJub25lIiBzdHJva2U9IiNkNGE4NjkiIHN0cm9rZS13aWR0aD0iNSIvPgogICAgPHBhdGggZD0iTS01LTExN3EtNjMtMjYtOTIgNDJsMTctMTEgMS01IDMgNSA5LTEwIDQgMXEyOC0yMCA1OC0xOVEzNS0xMTMgNDctNTlsNS0xOCAyLTEyIDcgOXEtMS0zNi02Ni0zN00tNS0xMTdRLTQ0LTk5LTQwLTU1bDktMTEgMi05IDMgM3EtMS0xMyAyMS00NSIgZmlsbD0iIzE2NTk1NyIvPgogICAgPHBhdGggZD0iTS01LTExN1EtNTItMTcyLTEwMi0xMjdsMjItMyAxMi02LTIgNSAyMS0yIDExIDcgNy0yek0tNi0xMTZRMjktMTY1IDg3LTEyNWwtMjUtMy02LTUtMyA0LTE0LTQtOSA1ek0tNS0xMTVRLTE0LTE1OCAyOC0xNzdsLTcgMTUtNiAyLTIgMTN6IiBmaWxsPSIjMzA3ZDVmIi8+CiAgICA8cGF0aCBkPSJNLTUtMTE2cS0xNC01NS01Ny01MGwxNCA4IDkgMTEgNyAxIDIgOXpNLTUtMTE3cTUwLTE4IDg5IDI5bC0yMy02LTctOC03IDItMTItOXptMCAwcS00OC01LTYxIDQwbDExLTkgNCAyIDktMTV6IiBmaWxsPSIjODRiNDUxIi8+CiAgICA8cGF0aCBkPSJNLTYtMTE1cS00MS00MS04Ni0xNm04NiAxNXEzNi00MCA4My0xM20tODIgMTJxLTMtMzEgMjktNTZtLTI5IDU2cS05LTQxLTUwLTQ4bTUwIDQ4cTQ2LTggODAgMjRtLTgwLTI0cS0zNiAwLTU4IDM0IiBmaWxsPSJub25lIiBzdHJva2U9IiNkOGRiNzMiIHN0cm9rZS13aWR0aD0iMi41Ii8+CiAgPC9nPgogIDxnIGlkPSJsYW1wIj4KICAgIDxwYXRoIGQ9Ik0wIDB2LTUycTAtMTctMTktMTYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzUxN2M4MCIgc3Ryb2tlLXdpZHRoPSI1Ii8+CiAgICA8cGF0aCBkPSJNLTEgMHYtNTJxMC0xNy0xOS0xNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmNGQ5IiBzdHJva2Utd2lkdGg9IjMiLz4KICAgIDxwYXRoIGQ9Ik0tMzMtNjZxNS04IDE4LTRsLTIgNXpNLTUgMXYtMTJoOVYxWiIgZmlsbD0iIzQ1NzU3OSIvPgogICAgPHBhdGggZD0iTS0zMi02NmwxNS0xIiBzdHJva2U9IiNmZmQ4OTEiIHN0cm9rZS13aWR0aD0iMyIvPgogIDwvZz4KICA8ZyBpZD0iZ2xpbnQiIGZpbGw9IiNmZmZmZGQiPgogICAgPHBhdGggZD0iTTAtMTBMMi0yIDE0IDAgMiAyIDAgMTAtMiAyLTE1IDAtMi0yWiIvPgogIDwvZz4KICA8ZyBpZD0ic3BhcmtsZSI+CiAgICA8cGF0aCBkPSJNLTE3IDEwSDNtLTM0IDdoOG03LTE4SDMxbS04LTdoOW0tMjgtMTRoMTdtMzUgMTBoNW0tNDAgMThoMTdtLTQ4IDIwaDI0bS03OC0xMmg5bTE0IDVoOG0tNTMtMTloMjMiIHN0cm9rZT0iI2ZmZjhjYyIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICAgIDx1c2UgeGxpbms6aHJlZj0iI2dsaW50Ii8+PHVzZSB4bGluazpocmVmPSIjZ2xpbnQiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC00MyAxNykgc2NhbGUoLjU1KSIvPgogIDwvZz4KICA8ZyBpZD0icm9jayI+CiAgICA8cGF0aCBkPSJNLTI3IDRMLTE4LTEyIDctMTkgMjMtMTIgMzAgNCAxNCAxMi0xNyAxMVoiIGZpbGw9IiM0NjY5NmMiLz4KICAgIDxwYXRoIGQ9Ik0tMjcgNEwtMTgtMTIgNy0xOSAyMy0xMiA1IDItMTggOVoiIGZpbGw9IiNiMmE3ODgiLz4KICAgIDxwYXRoIGQ9Ik0tMTgtMTJMNy0xOSAyMy0xMiAxLTEwLTI0IDFaIiBmaWxsPSIjZTlkM2E2Ii8+CiAgICA8cGF0aCBkPSJNLTE4IDlMNSAyIDIzLTEyIDE2IDEgMyA5WiIgZmlsbD0iIzdmODg3NSIvPgogIDwvZz4KICA8ZyBpZD0ic3RvbmVzIj4KICAgIDx1c2UgeGxpbms6aHJlZj0iI3JvY2siIHRyYW5zZm9ybT0idHJhbnNsYXRlKC01MyA5KSBzY2FsZSguODUpIi8+CiAgICA8dXNlIHhsaW5rOmhyZWY9IiNyb2NrIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtMTMgLTIpIHNjYWxlKDEuMikiLz4KICAgIDx1c2UgeGxpbms6aHJlZj0iI3JvY2siIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM3IC0xMSkgc2NhbGUoLjk4KSIvPgogICAgPHVzZSB4bGluazpocmVmPSIjcm9jayIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTYgNikgc2NhbGUoLjYzKSIvPgogICAgPHVzZSB4bGluazpocmVmPSIjcm9jayIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjAgLTUpIHNjYWxlKC41MikiLz4KICA8L2c+CiAgPGcgaWQ9InBpZXIiPgogICAgPHBhdGggZD0iTS02NyA0bC01LTc0IDEwMSA1TDIyIDEyWiIgZmlsbD0iIzIzNjU3OCIgb3BhY2l0eT0iLjUiLz4KICAgIDxwYXRoIGQ9Ik0tNjIgMnYtNjlMMTktNjkgMTUgMTJaIiBmaWxsPSIjNjQ4OTk0Ii8+CiAgICA8cGF0aCBkPSJNLTIzLTYxSDIyVjhMLTIxIDE0WiIgZmlsbD0iI2I2YzZiZCIvPgogICAgPHBhdGggZD0iTS0yNC02MWg5VjlsLTkgM3oiIGZpbGw9IiNmNmUyYjYiLz4KICAgIDxwYXRoIGQ9Ik0tNjggMGw0OCA5IDQ3LTV2MTJsLTQ2IDYtNDktMTBaIiBmaWxsPSIjM2I2YTc0Ii8+CiAgICA8cGF0aCBkPSJNLTE5IDlsNDYtNXYxMWwtNDYgNloiIGZpbGw9IiM3Yjk5OTEiLz4KICAgIDxwYXRoIGQ9Ik0tODEgMTRsMjggNS0xMCAxbTQxIDUgNDctNi02IDJtLTEwIDVoMTQiIHN0cm9rZT0iI2NhZjNkNSIgc3Ryb2tlLXdpZHRoPSIzIiBmaWxsPSJub25lIi8+CiAgPC9nPgo8L2RlZnM+CjwhLS0g5aSp5YWJ5LiO5pen5rivIC0tPgo8cmVjdCB3aWR0aD0iMTIwMCIgaGVpZ2h0PSIyMzYiIGZpbGw9InVybCgjc2t5KSIvPgo8ZWxsaXBzZSBjeD0iMzY0IiBjeT0iMTMyIiByeD0iNDEwIiByeT0iMjAyIiBmaWxsPSJ1cmwoI2dsZWFtKSIgb3BhY2l0eT0iLjg0Ii8+CjxnIGZpbGw9IiNmZmZlZWQiPgogIDxjaXJjbGUgY3g9IjM1OCIgY3k9IjEwNSIgcj0iNDMiLz4KICA8cGF0aCBkPSJNLTIwIDgwSDEwNXEyOCAwIDc2LTZsNzItMXEtNjQtMTItMTMwLTEwLTIwLTExLTM0LTlRNzQgMzAgNDggMzcgMzEgMTktMjAgMjJaIiBvcGFjaXR5PSIuODUiLz4KICA8cGF0aCBkPSJNMjQgODZsMTQxLTMgNTggMy05NyAxek0xODMgMTAybDgyLTUgNzcgMy03MiA1ek0zODggNzBsMTIzLTUgMzIgMy02NiA0ek01NTAgOTBsMTg5LTggNDkgNS0xMDYgNXoiLz4KICA8cGF0aCBkPSJNNTEyIDYycTQ5LTIgNjMtOCAxNi04IDM5LTUgMTEtMTkgNDItMTIgMjEtMjIgNDYtOCAxOCAxMCAzMSAzMGw2MiA2LTEzMy01LTY2IDV6IiBvcGFjaXR5PSIuOCIvPgogIDxwYXRoIGQ9Ik0xMDM4IDg2cTQxLTcgNjMtNiAxNi0yMyA0Ni0yMSAzMS0zMiA3NC0zNXY3MWwtMTI3LTV6TTEwMDQgMTAxbDc4LTcgNTEgNC01MCA0eiIgb3BhY2l0eT0iLjg1Ii8+CjwvZz4KPHBhdGggZD0iTS00MCAxMzRRMTIgMTAwIDY4IDk4QzEyNiAxMDMgMTk1IDgzIDIyOSAxMDdMMjgxIDExNVEzNTcgMTE1IDQyMSAxNDJRNDYxIDE0MiA0OTIgMTIyUTUyNSA5MSA1NjYgMTA5TDY0MiAxMThRNzA1IDEzNyA3ODMgMTU0TDg0OCAxNjRROTgzIDEyMCAxMDQ3IDEyM0wxMTYyIDExOCAxMjE0IDk4VjIxOEgtNDBaIiBmaWxsPSIjYThjYmNiIi8+CjxwYXRoIGQ9Ik0tNDUgNzdRLTE0IDc3IDM4IDk4TDExNSAxMTFRMTI1IDExMyAxNzggMTQzTDMwOSAxNjMgMzYzIDE0NiA0NDQgMTUwUTUxMyAxNTMgNTY3IDEzMlQ2NjUgMTQ3TDg1MyAxNzkgMTIwOSAxMzYgMTIxMCAyMzJILTQ1WiIgZmlsbD0iIzczYThhZCIvPgo8ZyBvcGFjaXR5PSIuODgiPgogIDx1c2UgeGxpbms6aHJlZj0iI2Jsb2NrIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtMzAgMTg3KSBzY2FsZSguOTQgMS4yNikiLz4KICA8dXNlIHhsaW5rOmhyZWY9IiNibG9jayIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTQgMTkwKSBzY2FsZSgxLjEyIC44NSkiLz4KICA8dXNlIHhsaW5rOmhyZWY9IiN0b3dlciIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTQyIDE4Nykgc2NhbGUoLjggMS4zMikiLz4KICA8dXNlIHhsaW5rOmhyZWY9IiNibG9jayIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTY3IDE4Nykgc2NhbGUoLjgyIC42MikiLz4KICA8dXNlIHhsaW5rOmhyZWY9IiNibG9jayIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjU3IDE5MCkgc2NhbGUoLjYxIC40NikiLz4KICA8dXNlIHhsaW5rOmhyZWY9IiNibG9jayIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzI0IDE5MCkgc2NhbGUoLjg1IC43MikiLz4KICA8dXNlIHhsaW5rOmhyZWY9IiN0b3dlciIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzkzIDE5MCkgc2NhbGUoLjQ1IDEuMDgpIi8+CiAgPHVzZSB4bGluazpocmVmPSIjYmxvY2siIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM4NiAxOTApIHNjYWxlKC42MSAuNjYpIi8+CiAgPHVzZSB4bGluazpocmVmPSIjYmxvY2siIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQzNiAxOTApIHNjYWxlKC41NyAuNTkpIi8+CiAgPHVzZSB4bGluazpocmVmPSIjYmxvY2siIHRyYW5zZm9ybT0idHJhbnNsYXRlKDUxMyAxOTApIHNjYWxlKC43MSAuMzYpIi8+CiAgPHVzZSB4bGluazpocmVmPSIjYmxvY2siIHRyYW5zZm9ybT0idHJhbnNsYXRlKDU4NSAxOTApIHNjYWxlKC43MyAuNjEpIi8+CjwvZz4KPHBhdGggZD0iTTAgMTcxbDQxLTUgNDQgMTMgNTktNSAzMiA0IDcwLTYgNDEgMTIgMzEtNSA3Mi0yIDU0IDEgNDItOCAzMSA3IDQ1LTQgNzcgNSAyNC02IDU4IDggNDEgMTJIMFoiIGZpbGw9IiM2MThkODUiLz4KPHBhdGggZD0iTTAgMTg3SDgwMCIgc3Ryb2tlPSIjZmNlZGM5IiBzdHJva2Utd2lkdGg9IjUiLz4KPHJlY3QgeT0iMTkwIiB3aWR0aD0iMTIwMCIgaGVpZ2h0PSI3NzAiIGZpbGw9InVybCgjYmF5KSIvPgo8cGF0aCBkPSJNMCAxOTBINzE2VjIzN0w2NDkgMjE3IDU4NiAyMjkgNTM4IDIyNSA0OTkgMjU1IDQ0MSAyNDcgMzkxIDI1NCAzMzEgMjQ1IDMwNyAyMTAgMjIwIDIyNyAxNDcgMjU5IDg4IDI1NyA3MSAyNzkgMCAyODBaIiBmaWxsPSJ1cmwoI3JlZikiIG9wYWNpdHk9Ii4zOCIvPgo8cGF0aCBkPSJNNjU3IDIzNUw3NjMgMzI4IDgzOCAzMTQgODYxIDM3NSA5NDUgMzQ0IDk5OSAzMDcgMTA3NiAzNTEgMTIxMSAzMjdWMjE3WiIgZmlsbD0idXJsKCNyZWYpIiBvcGFjaXR5PSIuODUiLz4KPGVsbGlwc2UgY3g9IjM3NSIgY3k9IjI1OSIgcng9IjI5MSIgcnk9IjExNyIgZmlsbD0idXJsKCNnbGVhbSkiIG9wYWNpdHk9Ii44NSIvPgo8ZWxsaXBzZSBjeD0iMzYwIiBjeT0iMzA0IiByeD0iMTM0IiByeT0iOTEiIGZpbGw9InVybCgjZ2xlYW0pIiBvcGFjaXR5PSIuNjUiLz4KPHJlY3QgeT0iMTkwIiB3aWR0aD0iMTIwMCIgaGVpZ2h0PSIxMzkiIGZpbGw9InVybCgjcmlwcGxlcykiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAgOTUpIHNjYWxlKDEgLjUpIi8+CjxnIGZpbGw9IiNmZmY2ZDYiPgogIDxwYXRoIGQ9Ik0wIDIxOUwyMjUgMjEzIDI4OSAyMTYgMzIwIDIxMyA0MzQgMjE1IDMzNyAyMTggMjk0IDIyMyAyMjcgMjIxIDAgMjI1WiIvPgogIDxwYXRoIGQ9Ik0wIDIyNXY4bDI5MS03IDE5LTQtOTQgMXoiIGZpbGw9IiM0NjdmODgiLz4KICA8cGF0aCBkPSJNMjE2IDIxNmw4LTI5aDEybDYgMjlaIi8+PHBhdGggZD0iTTIxOSAyMDNsNC03aDE0bDEgN3pNMjIyIDE4OHYtNmgxNXY2ek0yMjEgMTgxbDktNyA5IDd6IiBmaWxsPSIjZDM2YTQ3Ii8+CiAgPHBhdGggZD0iTTIyNSAxODd2LTVoMTB2NSIgc3Ryb2tlPSIjNDg2OTc5IiBzdHJva2Utd2lkdGg9IjIiLz4KICA8cGF0aCBkPSJNMCAyMjJ2LTI1bDIxLTUgODQgMiAxOCA4djE4eiIgZmlsbD0iIzY5OTI5YSIvPgogIDxwYXRoIGQ9Ik0wIDE5OGwxMC04aDkzbDI4IDEwem0yMyAxMWg4NHY0SDIzeiIvPgogIDxwYXRoIGQ9Ik01MyAxOTR2LTIwbDQ1LTEyIDE3IDktNTQgOHYxNnoiIGZpbGw9IiNiZDdjNGQiLz4KPC9nPgo8ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYyY2IiIHN0cm9rZS13aWR0aD0iMiI+CiAgPHBhdGggZD0iTTEwNSAxNzB2MTlNODUgMjE4aDEzM00zMyAyMzZsMTg2LTVNMCAyNDRsOTMtM00yMTggMjMzbDQyLTJNMTA2IDI0OWw1Ny0yIi8+CjwvZz4KPGcgb3BhY2l0eT0iLjgyIj4KICA8dXNlIHhsaW5rOmhyZWY9IiNzcGFya2xlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzNjIgMTk3KSBzY2FsZSgxLjMgLjM0KSIvPgogIDx1c2UgeGxpbms6aHJlZj0iI3NwYXJrbGUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM2MCAyMTYpIHNjYWxlKDEuNTggLjQzKSIvPgogIDx1c2UgeGxpbms6aHJlZj0iI3NwYXJrbGUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM4NyAyNDYpIHNjYWxlKDEuODMgLjY3KSIvPgogIDx1c2UgeGxpbms6aHJlZj0iI3NwYXJrbGUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDMwOSAyNjcpIHNjYWxlKDEuNTYgLjUxKSIvPgogIDx1c2UgeGxpbms6aHJlZj0iI3NwYXJrbGUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQxNyAyODYpIHNjYWxlKDEuNCAuNzMpIi8+CiAgPHVzZSB4bGluazpocmVmPSIjc3BhcmtsZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzQ0IDMwOCkgc2NhbGUoMS4xMyAuNjEpIi8+CiAgPHVzZSB4bGluazpocmVmPSIjc3BhcmtsZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjcxIDMzNykgc2NhbGUoMS4xIC43MikiLz4KICA8dXNlIHhsaW5rOmhyZWY9IiNzcGFya2xlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzOTAgMzcwKSBzY2FsZSgxLjI1IC44NykiLz4KICA8dXNlIHhsaW5rOmhyZWY9IiNzcGFya2xlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyMTkgMzk1KSBzY2FsZSguNzEgLjc1KSIvPgogIDx1c2UgeGxpbms6aHJlZj0iI3NwYXJrbGUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDUyNyAzMjUpIHNjYWxlKC42OCAuNikiLz4KICA8dXNlIHhsaW5rOmhyZWY9IiNzcGFya2xlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg4MyAyODUpIHNjYWxlKC43NSAuNzEpIi8+CjwvZz4KPCEtLSDph47ni7jlspvkuI7lj4zotJ0gLS0+CjxwYXRoIGQ9Ik02NjAgMjIwUTcxOCAxOTAgODQwIDE5M0w5ODkgMTc1IDEwNTEgMTYxIDExNzkgMTU5IDEyMTkgMTY0VjI0NEwxMDkyIDI1NyA5MjMgMjU4IDY5OCAyMzZaIiBmaWxsPSIjNzZhODhkIi8+CjxwYXRoIGQ9Ik02MjIgMjIyTDc5OCAyMDYgOTgzIDE5NiAxMTM5IDIxNCAxMDk4IDI1OCA4NDUgMjUxIDY1OSAyMzdaIiBmaWxsPSIjZTRkOWIyIi8+CjxwYXRoIGQ9Ik02NzQgMjE3bDQ2LTI5IDE4NC0xNCAxMTYgMTAgNTYgMzktMTAwIDEwWiIgZmlsbD0iIzkxYWViNSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNzaGVsbCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoOTQ3IDIwNykgc2NhbGUoMS4wNCAxLjAzKSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNzaGVsbCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzY1IDIxMykgc2tld1goLTQpIHNjYWxlKC42OSAuNjUpIi8+CjxwYXRoIGQ9Ik03ODIgMjExbDY5LTExIDkyIDEwIDc3IDQtMjAgMTUtMTk5LTh6IiBmaWxsPSIjZjllZGNkIi8+CjxwYXRoIGQ9Ik03OTIgMjA5bDU5LTUgMTIzIDEwIDEyIDktMTU4LTR6IiBmaWxsPSIjNjg5MzljIi8+CjxwYXRoIGQ9Ik04MDYgMjEwbDE3MCA5TTgyNCAyMDl2MTFtMTEtMTF2MTFtMTItMTF2MTFtMTMtMTB2MTBtMTQtMTB2MTFtMTQtMTB2MTBtMTQtOXYxMG0xNC05djltMTQtOXYxMG0xNC05djltMTQtOHY5bTE0LTh2OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZlZmQ0IiBzdHJva2Utd2lkdGg9IjMiLz4KPHBhdGggZD0iTTcxMiAyMjZsODEtMTIgMTE5IDYgNTQgMTEtMTgxLTl6IiBmaWxsPSIjZmZmYmRkIi8+CjxwYXRoIGQ9Ik0xMjA0IDEwM1ExMTQ1IDEwOCAxMDkyIDE2MEwxMDQyIDE4MSAxMDExIDIxNSAxMDY4IDI0MEgxMjA0WiIgZmlsbD0iIzQ3N2U3MSIvPgo8cGF0aCBkPSJNMTIwNCAxMDZxLTY0IDE0LTExNyA3M2w1Ni0yNS0xMiAyMyA0OS0yNiAyNCA5eiIgZmlsbD0iIzkyYWY2YSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNncm92ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTEyNSAyMTYpIHNjYWxlKC42MikiLz4KPHVzZSB4bGluazpocmVmPSIjZ3JvdmUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDExOTkgMjIwKSBzY2FsZSguNjkpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDQ3IDIxMykgc2NhbGUoLjMxKSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNncm92ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjc5IDIyMCkgc2NhbGUoLjMyKSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNncm92ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzM4IDIyNCkgc2NhbGUoLjI3KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNncm92ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoODEyIDIyOSkgc2NhbGUoLjQpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg4NzggMjM1KSBzY2FsZSguMjcpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg5NDMgMjM2KSBzY2FsZSguMzEpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI3BhbG0iIHRyYW5zZm9ybT0idHJhbnNsYXRlKDg3MyAyMjgpIHNjYWxlKC4yMykiLz4KPHVzZSB4bGluazpocmVmPSIjcGFsbSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoODk3IDIyNykgc2NhbGUoLS4xNyAuMTcpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI3BhbG0iIHRyYW5zZm9ybT0idHJhbnNsYXRlKDk1NSAyMzEpIHNjYWxlKC0uMjIgLjIyKSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNncm92ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTE3MSAyNDMpIHNjYWxlKC40NykiLz4KPHBhdGggZD0iTTYxNyAyMjJMODEwIDI0MSA5NTIgMjQ4IDEwNTEgMjQ2IDEyMDggMjQ5VjI1OUw5MDYgMjU3IDc4NiAyNDkgNjE3IDIyOFoiIGZpbGw9IiM1MjdjODIiLz4KPHBhdGggZD0iTTYxNyAyMjJMODEwIDI0MSA5NTIgMjQ4IDEwNTEgMjQ2IDEyMDggMjQ5IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmY5ZDYiIHN0cm9rZS13aWR0aD0iNCIvPgo8IS0tIOahpeW9seS4jua1t+mdoiAtLT4KPHBhdGggZD0iTTU0MiA1NThRNjg4IDUxNCA5MDcgNDM3QzEwODMgMzc1IDExMzAgMzIxIDEwMzkgMjY1TDExMDkgMjYyUTEyNjMgMzc1IDEwOTUgNDUwQzk3NiA1MDYgODM4IDU1MSA3MDUgNjEzWiIgZmlsbD0iIzEyNmI4NSIgb3BhY2l0eT0iLjgiLz4KPHBhdGggZD0iTS0xNSA1MThMNTM4IDQ2NCA3NDAgNTQ0IDc5NyA2MDQgODU5IDU5MyA5ODEgNjYzIDk0NSA2OTIgOTM4IDcyNyA4MjcgNzYzIDc4NiA4MTkgNjQ4IDg3MiA0NjUgOTQyIDQ0NyA5NzZILTE1WiIgZmlsbD0iIzhjZTBjMCIgb3BhY2l0eT0iLjYyIi8+CjxwYXRoIGQ9Ik04ODIgNjcybDEwMiAyMS00MSAzNC0xNzggODEtOTUgNDgtOTMgMjMtMzIgMjItMTMwIDQ2LTUzIDI0TDAgOTY5VjUwMEw1ODMgNDU1WiIgZmlsbD0iIzE5N2Y4OSIgb3BhY2l0eT0iLjgiLz4KPHJlY3QgeT0iMzEyIiB3aWR0aD0iMTQ0MCIgaGVpZ2h0PSI3NDQiIGZpbGw9InVybCgjcmlwcGxlcykiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAgMzUpIHNjYWxlKC45IC43MykiLz4KPHJlY3QgeT0iNjA2IiB3aWR0aD0iMTIwMCIgaGVpZ2h0PSIzNjEiIGZpbGw9InVybCgjcmlwcGxlcykiLz4KPHVzZSB4bGluazpocmVmPSIjc3BhcmtsZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTA0MSA3NjkpIHNjYWxlKC44NSkiLz4KPHVzZSB4bGluazpocmVmPSIjc3BhcmtsZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoOTc1IDgzNykgc2NhbGUoMS4wOCkiLz4KPHVzZSB4bGluazpocmVmPSIjc3BhcmtsZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoODA4IDkwOSkgc2NhbGUoLjg3KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNzcGFya2xlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMTU4IDU4Mykgc2NhbGUoLjc0KSIvPgo8IS0tIOaWsOaciOahpeS4u+i3qCAtLT4KPHVzZSB4bGluazpocmVmPSIjcGllciIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTA4OSAzMjEpIHNjYWxlKC41MSAuNjgpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI3BpZXIiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwOTAgMzY1KSBzY2FsZSguNTggLjc2KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNwaWVyIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDMyIDQxNikgc2NhbGUoLjcgLjgzKSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNwaWVyIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg5MjMgNDgzKSBzY2FsZSguODQgLjk3KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNwaWVyIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg3ODUgNTQ3KSBzY2FsZSgxIDEuMTMpIi8+CjxwYXRoIGQ9Ik01NDUgNDgzUTY4NCA0MTAgODc2IDM0N0M5NzEgMzE0IDEwNDcgMjgxIDk5NyAyNDNMMTA1MiAyMzhDMTIxMCAzMzEgOTM2IDQxMyA3MTMgNTYyTDU4MiA1NDBaIiBmaWxsPSIjNGM3NjgyIi8+CjxwYXRoIGQ9Ik01NDMgNDcwUTY4NCAzOTcgODc2IDMzNEM5NzEgMzAxIDEwNDcgMjY4IDk5NyAyMzRMMTA1MSAyMzFDMTIxMSAzMTIgOTI5IDQwMiA3MDQgNTUxTDU3OSA1MjZaIiBmaWxsPSIjZDBkNmMyIi8+CjxwYXRoIGQ9Ik01NDIgNDYzUTY4MCAzODYgODczIDMyM0M5NzQgMjkwIDEwNDQgMjU5IDk5NyAyMzJMMTA1MCAyMzBDMTIxMSAzMDggOTIzIDM4NiA2OTYgNTM2TDU2NCA1MTFaIiBmaWxsPSJ1cmwoI3JvYWQpIi8+CjxwYXRoIGQ9Ik01NjYgNDc0UTcyMiAzOTMgODc3IDM0MEM5ODYgMzAxIDEwNzMgMjY0IDEwMTYgMjMyTDEwNDAgMjMxQzExNDEgMjc5IDk1MiAzNDEgODc1IDM4MVE3MjAgNDU4IDY0MSA1MDhaIiBmaWxsPSIjN2Q5NTk2Ii8+CjxnIGZpbGw9Im5vbmUiPgogIDxwYXRoIGQ9Ik02MDIgNDg5UTczNSA0MTIgODgxIDM1NkM5OTIgMzExIDExMDUgMjY3IDEwMjkgMjMyIiBzdHJva2U9IiNmZmYwYzUiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWRhc2hhcnJheT0iMjggMTcgMjMgMTUgMjEgMTQgMTkgMTMgMTggMTMgMTcgMTIgMTYgMTEgMTYgMTAgMTUgOSAxMyA5IDEyIDggMTEgNyAxMCA2IDkgNSA4IDUgNyA0IDYgNCIvPgogIDxwYXRoIGQ9Ik01NDkgNDY2UTY4NCAzOTAgODc3IDMyOEM5NzcgMjk0IDEwNDkgMjYwIDk5OSAyMzIiIHN0cm9rZT0iI2ZmZmNlNCIgc3Ryb2tlLXdpZHRoPSI3Ii8+CiAgPHBhdGggZD0iTTU1MCA0NTFRNjg2IDM3MyA4NzkgMzE3Qzk4MiAyODcgMTA0OCAyNTUgOTk4IDIyOCIgc3Ryb2tlPSIjNTU3ZTg0IiBzdHJva2Utd2lkdGg9IjQiLz4KICA8cGF0aCBkPSJNNTUyIDQ0OFE2ODggMzcwIDg4MSAzMTRDOTg0IDI4NCAxMDQ5IDI1MiA5OTggMjI2IiBzdHJva2U9IiNmZmY4ZDciIHN0cm9rZS13aWR0aD0iMyIvPgogIDxwYXRoIGQ9Ik01NjQgNDQzdjE1TTU4OSA0Mjl2MTRNNjE2IDQxNnYxNE02NDQgNDAzdjE0TTY3MiAzOTB2MTNNNzAyIDM3OHYxM003MzIgMzY2djEzTTc2NCAzNTR2MTJNNzk2IDM0M3YxMk04MjkgMzMydjEyTTg2MyAzMjJ2MTFNOTAwIDMxMXYxMU05MzQgMjk5djEwTTk2NCAyODh2OU05ODcgMjc2djhNMTAwNCAyNjV2OE0xMDE0IDI1NHY3TTEwMTQgMjQzdjZNMTAwNSAyMzN2NSIgc3Ryb2tlPSIjNmU5NTk2IiBzdHJva2Utd2lkdGg9IjMiLz4KICA8cGF0aCBkPSJNNjg0IDUzMkM5MDYgMzg1IDEyMTIgMzA2IDEwNTEgMjMyIiBzdHJva2U9IiM3MzkxOTUiIHN0cm9rZS13aWR0aD0iOSIvPgogIDxwYXRoIGQ9Ik02ODYgNTMxQzkwOCAzODQgMTIxNCAzMDUgMTA1MyAyMzEiIHN0cm9rZT0iI2ZmZjdkNiIgc3Ryb2tlLXdpZHRoPSI2Ii8+CiAgPHBhdGggZD0iTTY5MiA1MTJDOTIxIDM2NCAxMjExIDI5NiAxMDU0IDIyNCIgc3Ryb2tlPSIjNjM4ODkxIiBzdHJva2Utd2lkdGg9IjUiLz4KICA8cGF0aCBkPSJNNjk0IDUwOUM5MjMgMzYxIDEyMTMgMjkzIDEwNTYgMjIxIiBzdHJva2U9IiNmZmZiZTQiIHN0cm9rZS13aWR0aD0iNCIvPgogIDxwYXRoIGQ9Ik03MTIgNDk5djE5TTc0OSA0Nzd2MThNNzg2IDQ1N3YxN004MjMgNDM3djE3TTg2MCA0MTh2MTZNODk2IDQwMXYxNU05MzAgMzg0djE1TTk2MiAzNjh2MTRNOTkyIDM1M3YxM00xMDE5IDMzOXYxMk0xMDQzIDMyNXYxMk0xMDYzIDMxMnYxMU0xMDc5IDI5OXYxME0xMDkxIDI4N3YxME0xMDk3IDI3NXY5TTEwOTggMjYzdjhNMTA5NCAyNTJ2OE0xMDgyIDI0MHY3TTEwNjQgMjI5djYiIHN0cm9rZT0iIzY1ODM4YyIgc3Ryb2tlLXdpZHRoPSIzLjUiLz4KPC9nPgo8dXNlIHhsaW5rOmhyZWY9IiNsYW1wIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDkyIDI1Mykgc2NhbGUoLjQxKSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNsYW1wIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDcxIDMwMykgc2NhbGUoLjQ4KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNsYW1wIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDAyIDM0Nykgc2NhbGUoLjU4KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNsYW1wIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg5MDAgNDA1KSBzY2FsZSguNzIpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2xhbXAiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDc3NiA0NzgpIHNjYWxlKC45MSkiLz4KPHVzZSB4bGluazpocmVmPSIjbGFtcCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoOTc5IDI4NSkgc2NhbGUoLS40IC40KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNsYW1wIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg4ODEgMzI3KSBzY2FsZSgtLjUyIC41MikiLz4KPHVzZSB4bGluazpocmVmPSIjbGFtcCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzYxIDM2OSkgc2NhbGUoLS42OCAuNjgpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2xhbXAiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDYyNCA0MjYpIHNjYWxlKC0uOCAuOCkiLz4KPCEtLSDov5Hlsrjnn7PloKQgLS0+CjxwYXRoIGQ9Ik00MDQgOTU1cS03LTE0IDE0OS03NGwzMi0zIDM4LTI5IDg4LTI1IDMxLTIyIDU5LTIxIDIzLTI4IDYxLTMwIDUxLTI4IiBmaWxsPSJub25lIiBzdHJva2U9IiNhM2U4Y2EiIHN0cm9rZS13aWR0aD0iOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtZGFzaGFycmF5PSIyMyA2IDU4IDcgNDMgMTAgOCAxNCAxOSAzIi8+CjxwYXRoIGQ9Ik0zNzQgOTUwbDY3LTE1LTI4IDE4IDE0MS02OC0xMSAxMyA5MS00NiAyOC0xIDc0LTM1LTEzIDE2IDUyLTQwIDEzIDIgMjItMTJtMzYtMzQgMjQtNC03IDYgNDEtMjQgMzYtMTAtOC0zIDE0LTMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZkZmFkZSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CjxwYXRoIGQ9Ik0wIDQzN0M4NiA0MDkgMTM4IDQ0OSAyMTggNDM4UTM2OSA0MDUgNTQ0IDQ1OEw3MjAgNTQzIDg1MyA2MDQgODE2IDY2OSA3NTcgNzMzIDcxMSA3NzMgNjE0IDgyMiA0MjQgOTA5IDMxMCA5NjhIMFoiIGZpbGw9IiM0OTY3NmUiLz4KPHBhdGggZD0iTS0yIDQyOEM4NSAzOTYgMTM4IDQzNSAyMTggNDI1UTM3MiAzOTEgNTQ1IDQ1NEw3MDkgNTM1IDg1MyA2MDQgNzU2IDY5MyA3MTAgNzM3IDYwMCA3OTcgMzY4IDkwNCAyNjEgOTY1SC0yWiIgZmlsbD0idXJsKCNyb2FkKSIvPgo8cGF0aCBkPSJNNjgyIDU0MEw4NjQgNjE3IDgxOSA2MjcgNjU4IDU1N1oiIGZpbGw9IiNmZmYyYzgiLz4KPHBhdGggZD0iTTYzNyA1MjdMODQzIDYxMiA3OTcgNjM3IDU5MSA1NTZaIiBmaWxsPSIjZThiZjg1Ii8+CjxwYXRoIGQ9Ik0wIDQ0MFExNzEgNDI5IDI2MyA0MzFDNDA5IDQxNyA0OTQgNDQ2IDU3MyA0ODVMLTggODcwWiIgZmlsbD0iIzdkYTc2MiIvPgo8cGF0aCBkPSJNMCA0NjlRMjAyIDM5NSAzOTMgNDU5TDQ2MSA0OTBRMzUzIDQ5OSAyNjYgNTUyVC0xIDY2M1oiIGZpbGw9IiNhZmM5NmEiLz4KPHBhdGggZD0iTTI3MCA0MzlRMzkzIDQwMSA1MjEgNDYxTDQ3MSA0ODJRMzY3IDQ0MiAyNzAgNDM5WiIgZmlsbD0iI2ZmZWZiZiIvPgo8cGF0aCBkPSJNOTggOTU5TDM4NyA3MjRDNTQwIDU3OSA2MDMgNTczIDcyNCA2MjlMNzc4IDY1NCA2OTQgNzM1IDIyNSA5NjFaIiBmaWxsPSIjOWZiZDYyIi8+CjxwYXRoIGQ9Ik0zOTkgODM4QzQ2OCA3NDYgNTIxIDc1OCA1ODkgNjU1TDY2OCA2MjEgNzgxIDY2MiA2OTUgNzM2WiIgZmlsbD0iIzVjOWM2NiIvPgo8IS0tIOilv+WyuOW8leahpeWSjOS4pOadoeatpemBkyAtLT4KPHBhdGggZD0iTS0yNCA3NjFRMzE3IDU2NCA1NDkgNDYzTDY3MSA1MTRRMzYxIDY5MCAzMiA5NzRILTI0WiIgZmlsbD0idXJsKCNyb2FkKSIvPgo8cGF0aCBkPSJNLTE4IDcxM0wxMjQgNjI5IDI3MiA1ODZRMzg1IDUzNyA1MDUgNDg3TDU0MCA0NzIgNTU2IDQ3NiAzODAgNTc0IDEyNyA3MjAtMjUgODExWiIgZmlsbD0idXJsKCNyb2FkKSIvPgo8cGF0aCBkPSJNLTMyIDc4OEwxOTcgNjU1IDI3NSA2NDIgNTA3IDUwN003MSA3NTBsLTIwLTIxbTU0IDItMjAtMjJtNDYgNi0xOS0yMm00MSA5LTE2LTI0bTQ2IDExLTEyLTI1bTE0MC0zLTI2LTI5bTU0IDExLTI1LTI4bTUzIDEyLTI2LTI3bTU0IDEwLTIzLTI1bTUzIDktMjUtMjRtNTMgOC0yNS0yNW00OSA4LTIzLTIybTUwIDctMjYtMjMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2NlYWQ3ZSIgc3Ryb2tlLXdpZHRoPSIyLjQiIG9wYWNpdHk9Ii40NCIvPgo8cGF0aCBkPSJNMTQ0IDk2NVEyNjMgODM3IDQ2MSA2OTRUNzc3IDYyNkw3MzkgNjU4UTY2MCA2MTAgNTgwIDY0N0M0NDIgNzE0IDI5OCA4NzIgMjE0IDk2NVoiIGZpbGw9IiNmMmQzOWEiLz4KPHBhdGggZD0iTTIxNCA5NjVDMzgwIDg1MyA0ODIgODQ5IDcxMCA3MjRMODA3IDY0NiA3ODggNjM2QzYzOSA3NDYgMzQzIDgwMyAxMjUgOTY0WiIgZmlsbD0iI2Y0ZGZhNiIvPgo8cGF0aCBkPSJNNTQ4IDU3N0w2NDggNTA0IDgxMCA1OTAgNzM1IDYzMVoiIGZpbGw9IiNmOGU4YmYiLz4KPHBhdGggZD0iTTY1NyA1MzJMODAwIDU5NSA3MDkgNjIzIDU4OCA1NzBaIiBmaWxsPSIjZjFkOGE0Ii8+CjxwYXRoIGQ9Ik02ODYgNTMxTDg1MyA2MDFNMjUyIDk2MFEzNzkgODcxIDU3NiA3OTBUNzY1IDY5MSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmYWUzIiBzdHJva2Utd2lkdGg9IjkiLz4KPHBhdGggZD0iTTI0OCA5NjVRMzczIDg3OCA1NzUgNzk2VDc2OSA2OTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzUyNzQ3MSIgc3Ryb2tlLXdpZHRoPSI2Ii8+CjxwYXRoIGQ9Ik0yNDUgOTQ3UTM4MCA4NTQgNTcyIDc3NFQ3NjUgNjgwIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmY0Y2UiIHN0cm9rZS13aWR0aD0iNSIvPgo8cGF0aCBkPSJNLTE5IDk1NlEzNDQgNjkwIDYzNiA1MjBNLTIwIDc5N1EyODcgNjA4IDU1MyA0NjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2Q1OTc1NSIgc3Ryb2tlLXdpZHRoPSIzIi8+CjxwYXRoIGQ9Ik0tMTMgODA5UTMyNCA2MDQgNTY2IDQ3NEw1NzkgNDY4IDY1MiA1MDEgNjQxIDUwOFEzMzcgNjg4IDggOTQySC0xM1oiIGZpbGw9IiM3ZDk1OTYiLz4KPHBhdGggZD0iTS0xMCA4NzRRMjk1IDY3MiA0NjIgNTcyTTU0NiA1MjNMNTg0IDUwMCIgc3Ryb2tlPSIjZmZmMmNhIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1kYXNoYXJyYXk9IjM5IDI0IiBmaWxsPSJub25lIi8+CjxwYXRoIGQ9Ik0tMjUgOTQ5UTM0OCA2NzkgNjM2IDUxNk0tMjUgODA1UTMyNiA1OTMgNTU1IDQ3MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmOGQ4IiBzdHJva2Utd2lkdGg9IjYiLz4KPHBhdGggZD0iTTQ2NCA1MzdsMjUtMTUgOSA1LTI1IDE1em0xNyAxMCAyNS0xNSA5IDUtMjUgMTV6bTE3IDEwIDI1LTE1IDkgNS0yNSAxNXptMTcgMTAgMjUtMTUgOSA1LTI1IDE1eiIgZmlsbD0iI2ZmZjFjNSIvPgo8ZyBmaWxsPSIjMjI1NzVjIiBvcGFjaXR5PSIuMjgiPgogIDxwYXRoIGQ9Ik0zNzEgNTc1bDEwNSA5LTMtOCA5IDIgMiAxMS0xMDMtMTF6TTY4NiA1NDNsNzkgMTEtMTMtOCAxMSAyIDggMTAtODAtMTJ6TTYyMSA0MjRsNTEgMy0yLTUgNyAyIDMgNy01My00eiIvPgogIDxwYXRoIGQ9Ik00NjMgNDg1bDY2IDktOC0xMiAyMyAxMCA2LTE0IDEwIDEyIDMyIDUtMjAgMiAxNiAxNi0zMC0xMC00IDEyLTgtMTNaIi8+CiAgPHBhdGggZD0iTTYxNCA3MjNMNzM3IDc1MWwtOS0xNiAxOSA4IDE0LTggOSAxMiA1NyA3LTQ3IDQgMjkgMTEtMzMtMy0yIDE3LTIyLTIwLTM1IDggMTctMTJaIi8+CiAgPHBhdGggZD0iTTM0NSA4ODdsMTQ2IDM3LTctMTMgMzUgMTEgMjUtOSAyIDEwIDM0LTItMTkgMTAgNDUgMTItNjAtMiA2IDE1LTE1LTExLTI5IDE2LTgtMjJaIi8+CjwvZz4KPCEtLSDmoJHojasgLS0+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0MTggNDYxKSBzY2FsZSguNjIpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzNDQgNDQzKSBzY2FsZSguNzcpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyNDEgNDYxKSBzY2FsZSguODQpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg5NCA0NDUpIHNjYWxlKDEuMTgpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDQ3MCkgc2NhbGUoMS4wNSkiLz4KPHVzZSB4bGluazpocmVmPSIjcGFsbSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoOTEgNTE5KSByb3RhdGUoLTcpIHNjYWxlKDEuMzIgMS4yNykiLz4KPHVzZSB4bGluazpocmVmPSIjcGFsbSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjE4IDQ4MCkgcm90YXRlKDkpIHNjYWxlKC0uOCAuOTIpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI3BhbG0iIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ4MSA0ODQpIHJvdGF0ZSgtNikgc2NhbGUoLjc2IC44OSkiLz4KPHBhdGggZD0iTS04IDU4OVE5NiA1MjggMjA2IDUzNUwyODMgNTA2IDIzNiA1MzUgMTA0IDU5Ni02IDYxM1oiIGZpbGw9IiM1ODkxNjAiLz4KPHVzZSB4bGluazpocmVmPSIjZ3JvdmUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIgNTY5KSBzY2FsZSgxLjIzKSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNncm92ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTMwIDU0Mikgc2NhbGUoLjc5KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNncm92ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjkxIDQ5OSkgc2NhbGUoLjUzKSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNncm92ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzg4IDQ4OSkgc2NhbGUoLjQ5KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNidXNoIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0NzEgNDkxKSBzY2FsZSguNDgpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyYXNzIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0NDUgNTA0KSBzY2FsZSguNjMpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyYXNzIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzOTUgNTAzKSBzY2FsZSgtLjg3IC44MikiLz4KPHVzZSB4bGluazpocmVmPSIjYmxvb20iIHRyYW5zZm9ybT0idHJhbnNsYXRlKDMyNiA1MTUpIHNjYWxlKC41NikiLz4KPHVzZSB4bGluazpocmVmPSIjYmxvb20iIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM0NiA1MTQpIHNjYWxlKC0uNDIgLjQzKSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNncmFzcyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTExIDQ3Mikgc2NhbGUoLjY3KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNibG9vbSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTIwIDU3NCkgc2NhbGUoLS45NCAuOTQpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2Jsb29tIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg1NCA1NzUpIHNjYWxlKC42OSkiLz4KPHVzZSB4bGluazpocmVmPSIjbGFtcCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzc3IDU3Mykgc2NhbGUoLTEuMTMgMS4xMykiLz4KPHVzZSB4bGluazpocmVmPSIjbGFtcCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjkzIDU0Mykgc2NhbGUoMS4wNCkiLz4KPCEtLSDkuIDluqfmnInlhYnkvI/pga7mo5rnmoTooaXog73kuq0gLS0+CjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0xOCAtMTApIj4KPHBhdGggZD0iTTE0NiA2NTlsMTU5LTI4IDEwNCA0NC0xMjQgNzAtMTYzLTM2WiIgZmlsbD0iIzQyNjY2YSIgb3BhY2l0eT0iLjQiLz4KPHBhdGggZD0iTTEyNyA2NDRsMTAxLTU0IDExOSA1MXYyN2wtMTAyIDU3LTExOC00NloiIGZpbGw9IiM4NDczNTgiLz4KPHBhdGggZD0iTTEyNyA2NDZsMTEyLTU1IDEwOCA0N3YxNmwtMTAxIDU3LTExOS00NloiIGZpbGw9IiNjNjk5NjIiLz4KPHBhdGggZD0iTTEyNyA2NDZsMTAyLTUzIDExOSA0Ni0xMDIgNThaIiBmaWxsPSIjZjhlMmFlIi8+CjxwYXRoIGQ9Ik0yNDYgNjk2bDEwMS01N3YyOWwtMTAxIDU3WiIgZmlsbD0iIzk0NzQ1OCIvPgo8cGF0aCBkPSJNMjQ2IDcwMmwxMDAtNTdtLTEwMCA2NiAxMDAtNTdtLTEwMCA2NiAxMDAtNTciIHN0cm9rZT0iI2ZmZTRhYiIgc3Ryb2tlLXdpZHRoPSI0Ii8+CjxwYXRoIGQ9Ik0xNTggNjQ1di03OGw3Ni0zNSA4NSAzNnY3MmwtNzcgNDN6IiBmaWxsPSIjMzU1YTYxIi8+CjxwYXRoIGQ9Ik0xNTQgNjQ4di03OGw3OCAzMnY3N3oiIGZpbGw9IiNkNWFhNjMiLz4KPHBhdGggZD0iTTE2NCA2Mzh2LTUzbDU3IDIzdjUyWiIgZmlsbD0iIzkyNzQ0YyIvPgo8cGF0aCBkPSJNMTY5IDYxOHYtMjdsNDYgMTl2MjZ6IiBmaWxsPSIjMmU1YzYyIi8+CjxwYXRoIGQ9Ik0xNzAgNTk0bDQ0IDE3LTQ0IDNaIiBmaWxsPSIjNDc4Nzg2Ii8+CjxwYXRoIGQ9Ik0yNDAgNjgxdi03NmwxMi04djc3em02Mi0zNHYtNzhsMTAtNnY3OXoiIGZpbGw9IiNkZmJhNzMiLz4KPHBhdGggZD0iTTI2MiA2Njd2LTQ2bDIzLTEzIDkgNXYzNXoiIGZpbGw9IiMyMzczNzgiLz4KPHBhdGggZD0iTTI3MCA2NjR2LTQybDIzLTExdjQxeiIgZmlsbD0iI2ZmZjFiZiIvPgo8cGF0aCBkPSJNMjc0IDYyNmwxNS04djE0bC0xNSA4eiIgZmlsbD0iIzMxODQ5MiIvPgo8cGF0aCBkPSJNMTM2IDU1NWwxMTEgMjcgOTUtMjl2MTlsLTk0IDQ2LTExMi00NnoiIGZpbGw9IiM5YzZjNDAiLz4KPHBhdGggZD0iTTEyMiA1NTNsMTEzLTUyIDExOSA1M3YxM2wtMTEwIDQ1LTEyMi00N1oiIGZpbGw9IiNlYmI0NjAiLz4KPHBhdGggZD0iTTExNyA1NTFsMTE0LTUzIDEyNyA1NC0xMTIgNDdaIiBmaWxsPSIjZmZlZmMyIi8+CjxwYXRoIGQ9Ik0xMzQgNTUwbDk3LTQ1IDExMSA0Ni05NSA0MFoiIGZpbGw9IiMyMzVlNzUiLz4KPHBhdGggZD0iTTEzOSA1NTBsOTItNDIgMTAzIDQzLTg0IDM1WiIgZmlsbD0iIzQ1ODI5YSIvPgo8cGF0aCBkPSJNMjIyIDU3OGw1MC01NCAyNSAxMC01MiA1M3ptLTQ5LTE1IDUzLTUzLTI2IDEyLTQyIDM0eiIgZmlsbD0iIzc4YjNiNCIvPgo8cGF0aCBkPSJNMTU0IDU0MWwxMTMgNDFtLTkyLTUxIDExMiA0M20tODgtNTQgMTEwIDQ1bS0xNDYtNiA5Mi00M20tNjYgNTQgOTUtNDNtLTY1IDU0IDkwLTQzIiBzdHJva2U9IiNlMmVjY2UiIHN0cm9rZS13aWR0aD0iMiIvPgo8cGF0aCBkPSJNMTIxIDU0OGwxMjQgNDkgMTExLTQ2IiBzdHJva2U9IiNmZmY1Y2YiIHN0cm9rZS13aWR0aD0iNSIgZmlsbD0ibm9uZSIvPgo8L2c+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0MCA2ODYpIHNjYWxlKDEuMSkiLz4KPHVzZSB4bGluazpocmVmPSIjYnVzaCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTQ0IDY5MSkgc2NhbGUoLjgpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI3BhbG0iIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE3IDY5MCkgc2NhbGUoLTEuNDIgMS40MikiLz4KPHVzZSB4bGluazpocmVmPSIjYmxvb20iIHRyYW5zZm9ybT0idHJhbnNsYXRlKDYgNjk5KSBzY2FsZSgxLjI0KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNncmFzcyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzkgNzA2KSBzY2FsZSgtMS4zIDEuNSkiLz4KPHVzZSB4bGluazpocmVmPSIjZ3Jhc3MiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE0NSA3MDUpIHNjYWxlKDEuMjcpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2Jsb29tIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMzUgNzAzKSBzY2FsZSgtLjg3IC45OCkiLz4KPHVzZSB4bGluazpocmVmPSIjZ3Jhc3MiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE2NiA2OTIpIHNjYWxlKC41OSkiLz4KPCEtLSDkuLTmtbfpmLbmoq/lkozmsLTlsLrvvIzml6Dor7vmlbAgLS0+CjxwYXRoIGQ9Ik03MDUgNjMyTDg0MSA1NzMgOTI4IDY1MFY2ODNMODI1IDczNCA3MTAgNjkwWiIgZmlsbD0iIzRjNzQ3NSIvPgo8cGF0aCBkPSJNNzA2IDYyNkw4MzggNTc1IDkyOSA2NDcgODE0IDcwM1oiIGZpbGw9IiNmNWRlYjAiLz4KPHBhdGggZD0iTTcwNyA2MzBsMTE1LTQ4IDEwNyA2NS0xMTUgNTZaIiBmaWxsPSIjZmZmMGM0Ii8+CjxwYXRoIGQ9Ik03MDkgNjMybDExNS00N3Y4bC0xMTUgNDd6bTEzIDkgMTE1LTQ4djhsLTExNSA0OHptMTMgOSAxMTUtNDl2OGwtMTE1IDQ5em0xMyA5IDExNS01MHY4bC0xMTUgNTB6bTEzIDkgMTE1LTUxdjhsLTExNSA1MXptMTMgOSAxMTUtNTJ2OGwtMTE1IDUyem0xMyA5IDExNS01M3Y4bC0xMTUgNTN6bTEzIDkgMTE1LTU0djhsLTExNSA1NHptMTQgOCAxMTUtNTV2MTBsLTExNSA1NXoiIGZpbGw9IiM5Y2E5OWEiLz4KPHBhdGggZD0iTTgxNCA3MTNsMTE1LTU1djExbC0xMTUgNTVaIiBmaWxsPSIjODE5NDg4Ii8+CjxwYXRoIGQ9Ik03MDIgNjIwbDI4LTEzIDEwOCA3OHYyMmwtMjggMTQtMTA4LTgxWiIgZmlsbD0iIzY5OGE4NCIvPgo8cGF0aCBkPSJNNzAyIDYyMGwyOC0xMyAxMDggNzgtMjggMTRaIiBmaWxsPSIjZjhlNWJjIi8+CjxwYXRoIGQ9Ik04MTAgNjk5bDI4LTE0djIzbC0yOCAxM1oiIGZpbGw9IiNhMmFhOTciLz4KPHBhdGggZD0iTTgxNyA1NzNsMjItOSAxMDggNzN2MjJsLTIzIDExLTEwNy03NloiIGZpbGw9IiM3Nzk0OGMiLz4KPHBhdGggZD0iTTgxNyA1NzNsMjItMTAgMTA4IDc0LTIzIDEwWiIgZmlsbD0iI2ZmZjVkOCIvPgo8cGF0aCBkPSJNOTI0IDY0N2wyMy0xMHYyM2wtMjMgMTB6IiBmaWxsPSIjYTdhYzk0Ii8+CjxwYXRoIGQ9Ik05MjEgNzA1bDIyLTcgNDQgMTctMzUgOHoiIGZpbGw9IiMyNTc5ODciIG9wYWNpdHk9Ii43MyIvPgo8cGF0aCBkPSJNOTE4IDcwMHYtMTA2bDE2LTZ2MTA3WiIgZmlsbD0iI2ZmZjVjYiIvPgo8cGF0aCBkPSJNOTE4IDcwMGwtOC00VjU5MGw4IDRaIiBmaWxsPSIjNTc2ZTc0Ii8+CjxwYXRoIGQ9Ik05MTAgNTg5bDE2LTUgOCA0LTE2IDZ6IiBmaWxsPSIjZmZkYjkyIi8+CjxwYXRoIGQ9Ik05MTkgNTk3bDE0LTV2MTRsLTE0IDV6bTAgMzAgMTQtNXYxNGwtMTQgNXptMCAzMCAxNC01djE0bC0xNCA1em0wIDMwIDE0LTV2MTJsLTE0IDV6IiBmaWxsPSIjYzM2MTQzIi8+CjxwYXRoIGQ9Ik04NjEgNzA2aDE3bDE4LTUgNDktMy0xNyA0LTE4IDItOCAzaC0yM3ptNDMgNyA0Ni03LTI0IDd6IiBmaWxsPSIjYmNmNGQzIi8+Cjx1c2UgeGxpbms6aHJlZj0iI3N0b25lcyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzkzIDczNikgcm90YXRlKC0xNCkgc2NhbGUoLjc3KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNzdG9uZXMiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDcwOSA3ODQpIHJvdGF0ZSgtMTIpIHNjYWxlKDEuMTcpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI3N0b25lcyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTgzIDgzOCkgcm90YXRlKC0xNikgc2NhbGUoMS4yNCkiLz4KPHVzZSB4bGluazpocmVmPSIjc3RvbmVzIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0NDYgOTAwKSByb3RhdGUoLTkpIHNjYWxlKDEuMzgpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI3N0b25lcyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzI0IDk1NSkgcm90YXRlKC0xOCkgc2NhbGUoMS43OSkiLz4KPHVzZSB4bGluazpocmVmPSIjcm9jayIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjk0IDg0Nykgc2NhbGUoLjc1KSIvPgo8cGF0aCBkPSJNNjY3IDg0OGwxMiA4IDQzLTUtMTEgNy0zMiAyLTE3LTQgMTItMXoiIGZpbGw9IiNjMmYxY2YiLz4KPCEtLSDliY3mma/nmoTmoJHlhqAgLS0+CjxwYXRoIGQ9Ik02MSA5NjBRMzAzIDgyMCA0NTEgNzA4TDUyMCA2NzEgNDcwIDczNiAyMjkgOTY2WiIgZmlsbD0iIzNiOGU2NSIvPgo8cGF0aCBkPSJNMzk1IDgxMEw0NTcgNzM3IDQ5MyA3MjYgNTA1IDY5NCA1NzggNjY1IDU2MyA3MDcgNjAxIDY3NSA2MzkgNjcwIDU2NCA3MzhaIiBmaWxsPSIjNzJhYjVmIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2NTIgNjY5KSBzY2FsZSguNjEpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg3MTUgNzA1KSBzY2FsZSguNTkpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg3NTAgNzE3KSBzY2FsZSguNDgpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyYXNzIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2NzMgNjc5KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNibG9vbSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzA1IDcxMCkgc2NhbGUoLS43NCAuODEpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI3BhbG0iIHRyYW5zZm9ybT0idHJhbnNsYXRlKDYxOCA3MjApIHJvdGF0ZSg5KSBzY2FsZSgtLjk0IDEuMDQpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg1NjQgNzI5KSBzY2FsZSguNzcpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2J1c2giIHRyYW5zZm9ybT0idHJhbnNsYXRlKDYwNiA3NTEpIHNjYWxlKC42NCkiLz4KPHVzZSB4bGluazpocmVmPSIjZ3Jhc3MiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDU0NiA3NTIpIHNjYWxlKC44NikiLz4KPHVzZSB4bGluazpocmVmPSIjYmxvb20iIHRyYW5zZm9ybT0idHJhbnNsYXRlKDU4MCA3NjApIHNjYWxlKC0xLjExIDEuMDEpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI3BhbG0iIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM1MiA4ODYpIHJvdGF0ZSg5KSBzY2FsZSgxLjI0IDEuNDUpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0MDUgODMxKSBzY2FsZSguOTYpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyNTUgODg4KSBzY2FsZSguOTYpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyb3ZlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxNTkgOTQ3KSBzY2FsZSgxLjM0KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNncm92ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoOCA5NTcpIHNjYWxlKDEuNjUpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2dyYXNzIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg1MDcgODE2KSBzY2FsZSgtMS4xNiAxLjIpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2Jsb29tIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0NzQgODQyKSBzY2FsZSgtMS4xIDEuMTUpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2Jsb29tIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0MjQgODU1KSBzY2FsZSgtLjc5IDEpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI3BhbG0iIHRyYW5zZm9ybT0idHJhbnNsYXRlKDc0IDk4Nikgcm90YXRlKC0xMCkgc2NhbGUoMS42MikiLz4KPHVzZSB4bGluazpocmVmPSIjZ3JvdmUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDMzNyA5ODMpIHNjYWxlKDEuNjUpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI2J1c2giIHRyYW5zZm9ybT0idHJhbnNsYXRlKDYyIDk4OSkgc2NhbGUoMS4zMSkiLz4KPHVzZSB4bGluazpocmVmPSIjYmxvb20iIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE1NSA5NTMpIHNjYWxlKDEuNikiLz4KPHVzZSB4bGluazpocmVmPSIjZ3Jhc3MiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDk5IDk0NSkgc2NhbGUoMS45KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNncmFzcyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDA5IDk1NSkgc2NhbGUoMikiLz4KPHVzZSB4bGluazpocmVmPSIjYmxvb20iIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM0NSA5NzApIHNjYWxlKC0xLjc0IDEuOCkiLz4KPHJlY3Qgd2lkdGg9IjEyMDAiIGhlaWdodD0iOTYwIiBmaWxsPSJ1cmwoI3BhcGVyKSIgb3BhY2l0eT0iLjEzIi8+Cjwvc3ZnPgo=" alt="从情侣路岸边看向新月桥，远处是日月贝。图上三处地点可以点选。" draggable="false">
-        <svg viewBox="0 0 1200 960" class="path" aria-hidden="true">
-          <path class="under"/><path class="line"/>
-        </svg>
-        <div id="points"></div>
-      </div>
-      <div class="map-caption"><svg class="icon"><use href="#pin"/></svg>珠海 · 日月贝 <small>离线示意</small></div>
-      <div id="here"></div>
-    </section>
-    <section class="paper" aria-label="地点与我的行动">
-      <div id="detail"></div>
-      <div id="feedback" aria-live="polite" aria-atomic="true"></div>
-      <div id="actions"></div>
-      <div id="general"></div>
-    </section>
-  </main>
-  <dialog id="sheet" aria-labelledby="sheetTitle">
-    <div class="sheet-head">
-      <h2 id="sheetTitle"></h2>
-      <button id="dismiss" aria-label="关闭"><svg class="icon"><use href="#close"/></svg></button>
+  <nav aria-label="独立试验">
+    <button id="patrol">现场巡查一轮</button><button id="talk">和它聊一会儿</button>
+  </nav>
+  <section>
+    <div class="tag" id="source"></div>
+    <h2 id="title"></h2>
+    <p id="intro"></p>
+    <div id="origins" class="row">
+      <label>试验起点　<select id="origin"><option value="entrance">入口出发 · 第 10 分钟到</option><option value="desk">已在工位 · 刻初驻守</option></select></label>
+      <small>两个起点各有独立手记</small>
     </div>
-    <div id="contents"></div>
-  </dialog>
-  <noscript>本离线样例需要启用 JavaScript。</noscript>
-<script>// 独立场景。第 0 格为第 1 日 08:00，每格两小时。水线、经过者和费用都是试玩设定。
-;(function () {
-  'use strict'
+    <div id="slots" aria-label="按顺序取样，已查的刻可免费回看"></div>
+    <p id="plan"></p>
+    <fieldset id="spare">
+      <legend id="fallback">提前结束后</legend>
+      <label><input type="radio" name="after" value="watch" checked>留在附近观察</label>
+      <label><input type="radio" name="after" value="rest">原地休整</label>
+    </fieldset>
+    <div class="row" id="arrange"><span id="fee"></span><button id="go"></button></div>
+    <p id="warning" role="alert"></p>
+  </section>
+  <div aria-live="polite" id="notes"></div>
+  <footer><span>仅本机保存 · 单人离线副本 · 工时和电费为设例</span><button id="read">重读回执</button></footer>
+</main>
+<script>
+'use strict'
+const observer = (() => { const module = {}
+'use strict'
 
-  const places = { shore: '岸边补能亭', bridge: '新月桥桥头', gauge: '桥边水尺' }
-  const capacity = 16
-  const memory = 6
+// 输入必须先由现场裁剪。这里只翻译公开动作，不接收机群档案或跨刻推断。
+const places = { yueli: '日月贝', textile: '广州纺机厂', shamian: '沙面' }
+const actions = {
+  walk: '在场内移动', read: '在清点位读数', file: '交回记录', claim: '领到巡检单',
+  haul: '搬运物件', wash: '清洗物件', finish: '完成加工', service: '清障',
+  depart: '动身', blocked: '受阻', resume: '继续作业', project: '在做日常工作', rest: '休整',
+  install: '换装零件', compare: '比对记录',
+  relief: '交岗', relay: '转交记录', demonstrate: '做了示范', respond: '出动援助'
+}
+const numbered = n => Number.isSafeInteger(n) && n >= 0
 
-  // 只读时间，和玩家行动、是否在场、是否查阅无关。积水只代表西北臂入口这一段。
-  const depths = [2, 4, 6, 8, 11, 18, 24, 20, 11, 9, 7, 3]
-  // 独立样例的机器身份只供同刻验收。玩家最多能辨认外观。
-  const passages = {
-    1: ['demo-a', '一台黄灯机器'],
-    3: ['demo-b', '一台白壳机器'],
-    4: ['demo-c', '一台红壳机器'],
-    9: ['demo-d', '一台蓝灯机器']
+function describe(event) {
+  const { kind, actor, target } = event ?? {}
+  if (!numbered(actor) || typeof kind !== 'string') return
+  const who = actor + ' 号'
+  const peer = numbered(target) && target !== actor ? target + ' 号' : ''
+  // walk 的目的地是点位。reply 没有公开决定，也不证明回信送达。
+  switch (kind) {
+    case 'send': return who + (peer ? '联系了 ' + peer : '发起联络')
+    case 'message': return '有信号到达 ' + who
+    case 'reply': return who + (peer ? '回应了 ' + peer : '作了回应')
+    case 'order': return who + (peer ? '向 ' + peer : '') + '发出工单'
+    default: if (Object.hasOwn(actions, kind)) return who + actions[kind]
   }
-  function passageAt(tick) {
-    const who = passages[tick % 12]
-    return who ? {tick, id:who[0], marker:who[1], place:'bridge', action:'经过'} : null
-  }
-  function npcAt(tick) {
-    return passageAt(tick)?.marker ?? null
-  }
+}
 
-  function observe(tick, source) {
-    const depth = depths[tick % depths.length]
-    const marker = npcAt(tick)
-    if (source === '远望') {
-      const water = depth > 12 ? '水光连成一片，盖过了入口的白线。' : '入口的白线还露在水面上。'
-      return water + (marker ? '有台机器经过，只看得清轮廓。' : '')
+function observe({ site, tick, local, yard, events }) {
+  if (!Number.isSafeInteger(tick) || tick < 1) throw new RangeError('现场刻号从 1 起')
+  const bench = local === true ? '工位可用' : local === false ? '工位不可用' : '工位情况未知'
+  const route = yard === 0 ? '未见场内往返路线'
+    : Number.isFinite(yard) && yard > 0 ? '场内往返 ' + yard + ' 米' : '往返距离未知'
+  return {
+    site: typeof site === 'string' && Object.hasOwn(places, site) ? places[site] : '本地',
+    tick,
+    ground: bench + '，' + route + '。',
+    seen: Array.isArray(events) ? events.map(describe).filter(Boolean) : []
+  }
+}
+
+module.exports = { observe }
+
+return module.exports })()
+const { open: startBook, preview, settle, exercise } = (() => {
+const module = {}, require = () => observer
+'use strict'
+const { observe } = require('../joint.cjs')
+
+// 整数毫电。费率、路程用时、练习中的过路者与对应现场均为交互假设。
+const windowMinutes = 120
+const exercise = {
+  yueli: {
+    until: 80, response: 'talk', recollection: '我经过靠海的石阶，最下一级还湿着。',
+    when: '早上八点多。后来我没再走那条路。', view: '从入口看，石阶下端被护栏挡住。'
+  },
+  textile: {
+    until: 12, response: 'decline', view: '装卸口前有一排路锥，里面看不清。'
+  },
+  shamian: {
+    until: 45, response: 'talk', recollection: '我来的时候，树下那段路能走。',
+    when: '是九点。', view: '只看清近处的树荫，远端拐角仍被挡住。'
+  }
+}
+
+function preview(kind, after, stationed = false) {
+  if (!['watch', 'rest'].includes(after)) throw Error('请选择余时安排')
+  if (kind === 'patrol') return { title: '现场巡查一轮', limit: stationed ? 1950 : 2000 }
+  if (kind === 'talk') return { title: '和它聊一会儿', limit: after === 'watch' ? 1800 : 1320 }
+  throw Error('没有这项活动')
+}
+
+function open(site, energy = 12000) {
+  return { site, energy, receipts: [] }
+}
+
+// 一份记录代表一个独立副本。frame 和相遇脚本由场景提供，不从玩家请求取值。
+function settle(book, request, frame, contact = null) {
+  const { id, tick, kind, after } = request
+  if (typeof id !== 'string' || !id || Object.keys(request).some(k => !['id','tick','kind','after'].includes(k)))
+    throw Error('请求只能安排本人活动')
+  const prior = book.receipts.find(r => r.id === id)
+  if (prior) {
+    if (prior.tick !== tick || prior.kind !== kind || prior.after !== after) throw Error('请求号已用于另一安排')
+    return book
+  }
+  if (tick <= (book.receipts.at(-1)?.tick ?? 0)) throw Error('该时段已结算')
+  if (frame.site !== book.site || tick !== frame.tick || !Number.isSafeInteger(tick)) throw Error('现场或时段不符')
+  const stationed = frame.stationed === true
+  const plan = preview(kind, after, stationed)
+  if (book.energy < plan.limit) throw Error('预留电量不足，未启动')
+  const receipt = { id, tick, kind, after, steps: [], heard: [], cost: 0, position: '入口' }
+  let minute = 0
+  function spend(label, end, rate) {
+    if (end <= minute) return
+    const cost = (end - minute) * rate
+    receipt.steps.push({ label, start: minute, end, cost })
+    receipt.cost += cost
+    minute = end
+  }
+  if (kind === 'patrol') {
+    if (stationed) receipt.position = '工位旁'
+    else spend('沿入口接近工位', 10, 20)
+    if (frame.local === true && (stationed || !frame.approachBlocked)) {
+      receipt.position = '工位旁'
+      receipt.arrival = minute
+      const events = (Array.isArray(frame.events) ? frame.events : []).filter(e => e && Number.isInteger(e.start) && Number.isInteger(e.end)
+        && e.start >= minute && e.start <= e.end && e.end <= windowMinutes
+        && ['send','reply','claim','walk','file'].includes(e.kind))
+      spend('在工位旁巡看', 90, 15)
+      spend('留守复看并记下见闻', 120, 20)
+      // 工位视角不测场内往返距离。按已裁剪的时段逐条写入，空白不补全。
+      receipt.note = observe({ ...frame, yard: null, events: [] })
+      for (const e of events) {
+        const [line] = observe({ ...frame, events: [e] }).seen
+        if (!line) continue
+        const time = e.start === e.end ? e.start : e.start + '–' + e.end
+        // 裁剪时确有端点依据才标方向。普通 observe 输入中没有此信息。
+        const detail = e.kind !== 'walk' ? line
+          : e.edge === 'arrive' ? e.actor + ' 号到达工位'
+          : e.edge === 'leave' ? e.actor + ' 号离开工位' : line
+        receipt.note.seen.push(time + ' 分 · ' + detail)
+      }
+      receipt.result = '巡查完成'
+    } else {
+      receipt.result = '未能完成巡查，留在' + receipt.position
     }
-    const level = source === '近查'
-      ? (depth > 12 ? '水没过了 12 厘米的白线' : '水面还在 12 厘米的白线下')
-      : `桥面积水 ${depth} 厘米`
-    const road = depth > 12 ? '入口这段暂时不能走。' : '入口这段可以通行。'
-    return level + '，' + road + (marker ? marker + '经过了桥头。' : '')
-  }
-
-  const refused = reason => ({ ok: false, reason })
-  function exactKeys(value, keys) {
-    return !!value && typeof value === 'object' && !Array.isArray(value) &&
-      Reflect.ownKeys(value).length === keys.length &&
-      keys.every(key => Object.prototype.hasOwnProperty.call(value, key))
-  }
-
-  function create(saved) {
-    let tick = 0, energy = 12, location = 'shore', away = false
-    let job = null, result = null
-    // 记录仪只属于这名玩家。只需记下未读区间起点，现场由采样时刻唯一决定。
-    let lastRead = null
-    const facts = []
-    const history = []
-
-    function actions(place) {
-      if (!Object.hasOwn(places, place)) throw Error('没有这个观察点。')
-      const list = []
-      function add(id, title, detail, energyCost, ticks, reason = '') {
-        if (job) reason = '先完成或中止当前行动。'
-        else if (!reason && energyCost > energy) reason = '电量不足，先休整或去岸边补能。'
-        else if (!reason && energyCost < 0 && energy === capacity) reason = '电量已满。'
-        list.push({ id, title, detail, energy: energyCost, ticks, reason })
-      }
-      if (away) {
-        add('return', '返回现场', '回到离开时的位置。记录仪需要到水尺旁读取。', 0, 0)
-        return list
-      }
-      const need = location === place ? '' : `需要先到${places[place]}。`
-      if (need) add('move', '走到' + places[place], '沿岸侧步道靠近，停在积水段外。', 2, 1)
-      if (place === 'bridge') {
-        if (need) add('look', '远望桥头', '看白线和路过的身影。正午容易反光。', 1, 1)
-        add('inspect', '近查桥头', '核对入口能否通行。浪花大时会看不清。', 2, 2, need)
-      }
-      if (place === 'gauge') {
-        add('measure', '精测水线', '读取桥面积水深度，核对入口这段能否通行。', 2, 2, need)
-        add('install', '安装记录仪', '每 2 小时记录一次，保留最近 6 条。', 4, 2,
-          need || (lastRead === null ? '' : '唯一的记录仪已经装好。'))
-        add('read', '读取记录仪', '取回尚未读取的样本。读数以采样时刻为准。', 1, 1,
-          need || (lastRead === null ? '需要先安装记录仪。' : ''))
-      }
-      if (place === 'shore') add('charge', '在亭内补能', '每 2 小时补 3 电，最多补到满电。', -6, 2, need)
-      add('rest', '原地休整', '低功耗运行两格，每格恢复 1 电，不超过满电。', -2, 2)
-      add('leave', '离开一阵', '暂停观察八小时。你留在原地，装好的记录仪继续采样。', 0, 4)
-      return list
-    }
-
-    function view(place = 'bridge') {
-      const busy = job && { title: job.title, done: job.done, total: job.ticks }
-      return {
-        rev: history.length, tick, energy, maxEnergy: capacity, location, away, busy,
-        device: lastRead === null ? 'packed' : 'set',
-        facts: facts.map(f => ({ ...f, stale: f.tick < tick })).sort((a, b) => b.tick - a.tick),
-        actions: actions(place), result: result && { ...result }
-      }
-    }
-
-    function record(place, when, source) {
-      const text = observe(when, source)
-      const fact = { place, tick: when, knownAt: tick, source, text }
-      if (source === '记录仪' || source === '水尺实测') fact.depthCm = depths[when % depths.length]
-      facts.push(fact)
-      return text
-    }
-
-    function finish() {
-      const { id, title, place, before } = job
-      job = null
-      let text, status = 'success'
-      switch (id) {
-        case 'move':
-          location = place
-          text = `抵达${places[place]}。还需要观察才能确认桥头的情况。`
-          break
-        case 'look':
-        case 'inspect':
-        case 'measure':
-          if (id === 'look' && tick % 12 === 2) {
-            status = 'failure'
-            text = '反光遮住了白线，没看清。'
-          } else if (id === 'inspect' && tick % 12 === 6) {
-            status = 'failure'
-            text = '浪花打湿镜头，没能确认通行情况。'
-          } else {
-            text = record(place, tick, { look: '远望', inspect: '近查', measure: '水尺实测' }[id])
-          }
-          break
-        case 'install':
-          lastRead = tick
-          text = '记录仪已固定。2 小时后开始采样，回来时在水尺旁读取。'
-          break
-        case 'read': {
-          const count = Math.min(memory, tick - lastRead)
-          const lost = tick - lastRead - count
-          for (let t = tick - count + 1; t <= tick; t++) record('gauge', t, '记录仪')
-          lastRead = tick
-          text = `取回 ${count} 条读数。` + (lost ? `另有 ${lost} 条旧读数已被覆盖。` : '')
-          break
+  } else {
+    spend('走到接洽处', 6, 20)
+    receipt.position = '接洽处'
+    if (!contact || contact.until <= minute || contact.channel === false) {
+      receipt.result = '未能接洽'
+    } else {
+      spend('打招呼', Math.min(contact.until, 10), 20)
+      if (minute < 10) receipt.result = '没赶上'
+      else if (contact.response === 'decline') receipt.result = '对方谢绝了'
+      else if (contact.response === 'talk') {
+        for (const [question, end, answer] of [
+          ['问沿途所见', 30, contact.recollection], ['追问经过时间', 60, contact.when]
+        ]) {
+          spend(question, Math.min(contact.until, end), 20)
+          if (minute < end || !answer) break
+          receipt.heard.push({ minute, question, from: '过路者', text: answer })
         }
-        case 'charge':
-        case 'rest':
-          text = `补了 ${energy - before} 电，现在有 ${energy} 电。`
-          break
-        case 'leave':
-          away = true
-          text = '八小时过去了。离开期间没有亲眼观察。'
-          break
-        case 'return':
-          away = false
-          text = `你仍在${places[location]}。先前的水线可能已经变了。`
-          break
-      }
-      if (before > energy) text += ` 耗电 ${before - energy}。`
-      result = { status, title, text }
+        receipt.result = minute < 60 ? '对方离开，交谈中断' : '交谈结束'
+      } else receipt.result = '没有收到回应'
     }
-
-    function start(input) {
-      if (!exactKeys(input, ['id', 'place', 'rev'])) return refused('只能选择自己的行动。')
-      const { id, place, rev } = input
-      if (rev !== history.length) return refused('这次选择已经失效，请刷新。')
-      if (typeof place !== 'string' || !Object.hasOwn(places, place)) return refused('没有这个观察点。')
-      const action = actions(place).find(a => a.id === id)
-      if (!action) return refused('这里没有这项行动。')
-      if (action.reason) return refused(action.reason)
-      history.push([id, place])
-      result = null
-      job = { ...action, place, done: 0, before: energy }
-      if (!job.ticks) finish()
-      return { ok: true }
-    }
-
-    function step() {
-      if (!job) return refused('没有进行中的行动。')
-      history.push('step')
-      tick++
-      energy = Math.min(capacity, energy - job.energy / job.ticks)
-      if (++job.done === job.ticks) finish()
-      return { ok: true }
-    }
-
-    function cancel() {
-      if (!job) return refused('没有进行中的行动。')
-      history.push('cancel')
-      const delta = job.before - energy
-      const cost = delta < 0 ? `补电 ${-delta}` : `耗电 ${delta}`
-      result = { status: 'cancelled', title: job.title, text: `已中止。经过 ${job.done * 2} 小时，${cost}。进度和电量按实际经过的时间结算。` }
-      job = null
-      return { ok: true }
-    }
-
-    // 只存玩家操作。逐条重放同一套校验和结算，不从存档接受能量、现场、记录或其他机器的状态。
-    function save() {
-      return { version: 1, history: history.map(item => item.slice()) }
-    }
-    if (saved != null) {
-      const invalid = () => { throw Error('本地记录损坏或版本不兼容。') }
-      if (!exactKeys(saved, ['version', 'history']) || saved.version !== 1 || !Array.isArray(saved.history)) invalid()
-      for (const item of saved.history) {
-        if (item === 'step') {
-          if (!step().ok) invalid()
-        } else if (item === 'cancel') {
-          if (!cancel().ok) invalid()
-        } else if (Array.isArray(item) && item.length === 2) {
-          if (!start({ id: item[0], place: item[1], rev: history.length }).ok) invalid()
-        } else invalid()
-      }
-    }
-    return { view, start, step, cancel, save }
   }
+  if (minute < windowMinutes) {
+    if (after === 'watch') {
+      spend('留在可达处观察', windowMinutes, 10)
+      receipt.view = kind === 'talk' ? contact?.view ?? '没有看清。'
+        : frame.approachBlocked ? '入口受阻，工位情况未知。' : '工位不可用。'
+    } else spend('原地休整', windowMinutes, 2)
+  }
+  return { site: book.site, energy: book.energy - receipt.cost, receipts: [...book.receipts, receipt] }
+}
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = { create, npcAt, passageAt }
-  else globalThis.BridgeField = { create }
-})()
+module.exports = { open, preview, settle, exercise }
+
+return module.exports })()
+const frames = {"shamian":{"entrance":[[{"site":"shamian","tick":5,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":2,"start":59,"end":59,"edge":"arrive"},{"kind":"file","actor":2,"start":59,"end":64}]},{"site":"shamian","tick":73,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"shamian","tick":185,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":59,"end":59,"edge":"arrive"},{"kind":"file","actor":4,"start":59,"end":64}]},{"site":"shamian","tick":205,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"shamian","tick":725,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":59,"end":59,"edge":"arrive"},{"kind":"file","actor":4,"start":59,"end":64}]}],[{"site":"shamian","tick":5,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":60,"end":60,"edge":"arrive"},{"kind":"file","actor":4,"start":60,"end":65}]},{"site":"shamian","tick":73,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"shamian","tick":185,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":5,"start":60,"end":60,"edge":"arrive"},{"kind":"file","actor":5,"start":60,"end":65}]},{"site":"shamian","tick":205,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"shamian","tick":725,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":1,"start":63,"end":63,"edge":"arrive"},{"kind":"file","actor":1,"start":63,"end":68}]}],[{"site":"shamian","tick":5,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"shamian","tick":73,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":1,"start":57,"end":57,"edge":"arrive"},{"kind":"file","actor":1,"start":57,"end":62}]},{"site":"shamian","tick":185,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"shamian","tick":205,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":0,"start":57,"end":57,"edge":"arrive"},{"kind":"walk","actor":1,"start":57,"end":57,"edge":"arrive"},{"kind":"file","actor":0,"start":57,"end":62},{"kind":"file","actor":1,"start":57,"end":62}]},{"site":"shamian","tick":725,"local":true,"yard":null,"stationed":false,"events":[]}]],"desk":[[{"site":"shamian","tick":5,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":2,"start":0,"end":2},{"kind":"walk","actor":2,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":2,"start":59,"end":59,"edge":"arrive"},{"kind":"file","actor":2,"start":59,"end":64}]},{"site":"shamian","tick":73,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"shamian","tick":185,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":4,"start":0,"end":2},{"kind":"walk","actor":4,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":4,"start":59,"end":59,"edge":"arrive"},{"kind":"file","actor":4,"start":59,"end":64}]},{"site":"shamian","tick":205,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"shamian","tick":725,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":4,"start":0,"end":2},{"kind":"walk","actor":4,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":4,"start":59,"end":59,"edge":"arrive"},{"kind":"file","actor":4,"start":59,"end":64}]}],[{"site":"shamian","tick":5,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":4},{"kind":"reply","actor":4,"start":1,"end":3,"target":0},{"kind":"walk","actor":4,"start":3,"end":3,"edge":"leave"},{"kind":"walk","actor":4,"start":60,"end":60,"edge":"arrive"},{"kind":"file","actor":4,"start":60,"end":65}]},{"site":"shamian","tick":73,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"shamian","tick":185,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":5},{"kind":"reply","actor":5,"start":1,"end":3,"target":0},{"kind":"walk","actor":5,"start":3,"end":3,"edge":"leave"},{"kind":"walk","actor":5,"start":60,"end":60,"edge":"arrive"},{"kind":"file","actor":5,"start":60,"end":65}]},{"site":"shamian","tick":205,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"shamian","tick":725,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":4},{"kind":"reply","actor":4,"start":1,"end":3,"target":0},{"kind":"send","actor":0,"start":3,"end":4,"target":1},{"kind":"reply","actor":1,"start":4,"end":6,"target":0},{"kind":"walk","actor":1,"start":6,"end":6,"edge":"leave"},{"kind":"walk","actor":1,"start":63,"end":63,"edge":"arrive"},{"kind":"file","actor":1,"start":63,"end":68}]}],[{"site":"shamian","tick":5,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"shamian","tick":73,"local":true,"yard":null,"stationed":true,"events":[{"kind":"walk","actor":1,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":1,"start":57,"end":57,"edge":"arrive"},{"kind":"file","actor":1,"start":57,"end":62}]},{"site":"shamian","tick":185,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"shamian","tick":205,"local":true,"yard":null,"stationed":true,"events":[{"kind":"walk","actor":0,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":1,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":0,"start":57,"end":57,"edge":"arrive"},{"kind":"walk","actor":1,"start":57,"end":57,"edge":"arrive"},{"kind":"file","actor":0,"start":57,"end":62},{"kind":"file","actor":1,"start":57,"end":62}]},{"site":"shamian","tick":725,"local":true,"yard":null,"stationed":true,"events":[]}]]},"textile":{"entrance":[[{"site":"textile","tick":5,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":2,"start":49,"end":49,"edge":"arrive"},{"kind":"file","actor":2,"start":49,"end":54}]},{"site":"textile","tick":73,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"textile","tick":185,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":49,"end":49,"edge":"arrive"},{"kind":"file","actor":4,"start":49,"end":54}]},{"site":"textile","tick":205,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"textile","tick":725,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":49,"end":49,"edge":"arrive"},{"kind":"file","actor":4,"start":49,"end":54}]}],[{"site":"textile","tick":5,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":50,"end":50,"edge":"arrive"},{"kind":"file","actor":4,"start":50,"end":55}]},{"site":"textile","tick":73,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"textile","tick":185,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":5,"start":50,"end":50,"edge":"arrive"},{"kind":"file","actor":5,"start":50,"end":55}]},{"site":"textile","tick":205,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"textile","tick":725,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":1,"start":53,"end":53,"edge":"arrive"},{"kind":"file","actor":1,"start":53,"end":58}]}],[{"site":"textile","tick":5,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"textile","tick":73,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":1,"start":47,"end":47,"edge":"arrive"},{"kind":"file","actor":1,"start":47,"end":52}]},{"site":"textile","tick":185,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"textile","tick":205,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":0,"start":47,"end":47,"edge":"arrive"},{"kind":"walk","actor":1,"start":47,"end":47,"edge":"arrive"},{"kind":"file","actor":0,"start":47,"end":52},{"kind":"file","actor":1,"start":47,"end":52}]},{"site":"textile","tick":725,"local":true,"yard":null,"stationed":false,"events":[]}]],"desk":[[{"site":"textile","tick":5,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":2,"start":0,"end":2},{"kind":"walk","actor":2,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":2,"start":49,"end":49,"edge":"arrive"},{"kind":"file","actor":2,"start":49,"end":54}]},{"site":"textile","tick":73,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"textile","tick":185,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":4,"start":0,"end":2},{"kind":"walk","actor":4,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":4,"start":49,"end":49,"edge":"arrive"},{"kind":"file","actor":4,"start":49,"end":54}]},{"site":"textile","tick":205,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"textile","tick":725,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":4,"start":0,"end":2},{"kind":"walk","actor":4,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":4,"start":49,"end":49,"edge":"arrive"},{"kind":"file","actor":4,"start":49,"end":54}]}],[{"site":"textile","tick":5,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":4},{"kind":"reply","actor":4,"start":1,"end":3,"target":0},{"kind":"walk","actor":4,"start":3,"end":3,"edge":"leave"},{"kind":"walk","actor":4,"start":50,"end":50,"edge":"arrive"},{"kind":"file","actor":4,"start":50,"end":55}]},{"site":"textile","tick":73,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"textile","tick":185,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":5},{"kind":"reply","actor":5,"start":1,"end":3,"target":0},{"kind":"walk","actor":5,"start":3,"end":3,"edge":"leave"},{"kind":"walk","actor":5,"start":50,"end":50,"edge":"arrive"},{"kind":"file","actor":5,"start":50,"end":55}]},{"site":"textile","tick":205,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"textile","tick":725,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":4},{"kind":"reply","actor":4,"start":1,"end":3,"target":0},{"kind":"send","actor":0,"start":3,"end":4,"target":1},{"kind":"reply","actor":1,"start":4,"end":6,"target":0},{"kind":"walk","actor":1,"start":6,"end":6,"edge":"leave"},{"kind":"walk","actor":1,"start":53,"end":53,"edge":"arrive"},{"kind":"file","actor":1,"start":53,"end":58}]}],[{"site":"textile","tick":5,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"textile","tick":73,"local":true,"yard":null,"stationed":true,"events":[{"kind":"walk","actor":1,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":1,"start":47,"end":47,"edge":"arrive"},{"kind":"file","actor":1,"start":47,"end":52}]},{"site":"textile","tick":185,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"textile","tick":205,"local":true,"yard":null,"stationed":true,"events":[{"kind":"walk","actor":0,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":1,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":0,"start":47,"end":47,"edge":"arrive"},{"kind":"walk","actor":1,"start":47,"end":47,"edge":"arrive"},{"kind":"file","actor":0,"start":47,"end":52},{"kind":"file","actor":1,"start":47,"end":52}]},{"site":"textile","tick":725,"local":true,"yard":null,"stationed":true,"events":[]}]]},"yueli":{"entrance":[[{"site":"yueli","tick":5,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":2,"start":71,"end":71,"edge":"arrive"},{"kind":"file","actor":2,"start":71,"end":76}]},{"site":"yueli","tick":73,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"yueli","tick":185,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":71,"end":71,"edge":"arrive"},{"kind":"file","actor":4,"start":71,"end":76}]},{"site":"yueli","tick":205,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"yueli","tick":725,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":71,"end":71,"edge":"arrive"},{"kind":"file","actor":4,"start":71,"end":76}]}],[{"site":"yueli","tick":5,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":4,"start":72,"end":72,"edge":"arrive"},{"kind":"file","actor":4,"start":72,"end":77}]},{"site":"yueli","tick":73,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"yueli","tick":185,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":5,"start":72,"end":72,"edge":"arrive"},{"kind":"file","actor":5,"start":72,"end":77}]},{"site":"yueli","tick":205,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"yueli","tick":725,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":1,"start":75,"end":75,"edge":"arrive"},{"kind":"file","actor":1,"start":75,"end":80}]}],[{"site":"yueli","tick":5,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"yueli","tick":73,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":1,"start":69,"end":69,"edge":"arrive"},{"kind":"file","actor":1,"start":69,"end":74}]},{"site":"yueli","tick":185,"local":true,"yard":null,"stationed":false,"events":[]},{"site":"yueli","tick":205,"local":true,"yard":null,"stationed":false,"events":[{"kind":"walk","actor":0,"start":69,"end":69,"edge":"arrive"},{"kind":"walk","actor":1,"start":69,"end":69,"edge":"arrive"},{"kind":"file","actor":0,"start":69,"end":74},{"kind":"file","actor":1,"start":69,"end":74}]},{"site":"yueli","tick":725,"local":true,"yard":null,"stationed":false,"events":[]}]],"desk":[[{"site":"yueli","tick":5,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":2,"start":0,"end":2},{"kind":"walk","actor":2,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":2,"start":71,"end":71,"edge":"arrive"},{"kind":"file","actor":2,"start":71,"end":76}]},{"site":"yueli","tick":73,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"yueli","tick":185,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":4,"start":0,"end":2},{"kind":"walk","actor":4,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":4,"start":71,"end":71,"edge":"arrive"},{"kind":"file","actor":4,"start":71,"end":76}]},{"site":"yueli","tick":205,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"yueli","tick":725,"local":true,"yard":null,"stationed":true,"events":[{"kind":"claim","actor":4,"start":0,"end":2},{"kind":"walk","actor":4,"start":2,"end":2,"edge":"leave"},{"kind":"walk","actor":4,"start":71,"end":71,"edge":"arrive"},{"kind":"file","actor":4,"start":71,"end":76}]}],[{"site":"yueli","tick":5,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":4},{"kind":"reply","actor":4,"start":1,"end":3,"target":0},{"kind":"walk","actor":4,"start":3,"end":3,"edge":"leave"},{"kind":"walk","actor":4,"start":72,"end":72,"edge":"arrive"},{"kind":"file","actor":4,"start":72,"end":77}]},{"site":"yueli","tick":73,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"yueli","tick":185,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":5},{"kind":"reply","actor":5,"start":1,"end":3,"target":0},{"kind":"walk","actor":5,"start":3,"end":3,"edge":"leave"},{"kind":"walk","actor":5,"start":72,"end":72,"edge":"arrive"},{"kind":"file","actor":5,"start":72,"end":77}]},{"site":"yueli","tick":205,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"yueli","tick":725,"local":true,"yard":null,"stationed":true,"events":[{"kind":"send","actor":0,"start":0,"end":1,"target":4},{"kind":"reply","actor":4,"start":1,"end":3,"target":0},{"kind":"send","actor":0,"start":3,"end":4,"target":1},{"kind":"reply","actor":1,"start":4,"end":6,"target":0},{"kind":"walk","actor":1,"start":6,"end":6,"edge":"leave"},{"kind":"walk","actor":1,"start":75,"end":75,"edge":"arrive"},{"kind":"file","actor":1,"start":75,"end":80}]}],[{"site":"yueli","tick":5,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"yueli","tick":73,"local":true,"yard":null,"stationed":true,"events":[{"kind":"walk","actor":1,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":1,"start":69,"end":69,"edge":"arrive"},{"kind":"file","actor":1,"start":69,"end":74}]},{"site":"yueli","tick":185,"local":true,"yard":null,"stationed":true,"events":[]},{"site":"yueli","tick":205,"local":true,"yard":null,"stationed":true,"events":[{"kind":"walk","actor":0,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":1,"start":0,"end":0,"edge":"leave"},{"kind":"walk","actor":0,"start":69,"end":69,"edge":"arrive"},{"kind":"walk","actor":1,"start":69,"end":69,"edge":"arrive"},{"kind":"file","actor":0,"start":69,"end":74},{"kind":"file","actor":1,"start":69,"end":74}]},{"site":"yueli","tick":725,"local":true,"yard":null,"stationed":true,"events":[]}]]}}
+const $ = id => document.getElementById(id)
+const text = (id, value) => { $(id).textContent = value }
+const add = (parent, tag, value) => {
+  const node = document.createElement(tag)
+  if (value !== undefined) node.textContent = value
+  parent.append(node)
+  return node
+}
+const power = value => Number((value / 1000).toFixed(3))
+let mode = 'patrol', site = $('site').value, selected = 0, books
+const memory = new Map()
+const isPatrol = () => mode === 'patrol'
+const key = () => 'player-visit-v2/' + site + '/' + (isPatrol() ? $('origin').value : mode)
+const after = () => document.querySelector('input[name=after]:checked').value
+const samples = () => isPatrol() ? frames[site][$('origin').value] : [[{site, tick:6}]]
+function load() {
+  let saved = memory.get(key())
+  try { saved ??= JSON.parse(localStorage.getItem(key())) } catch {}
+  books = saved || samples().map(() => startBook(site))
+  const count = books[0].receipts.length
+  selected = Math.min(count, samples()[0].length - 1)
+  draw()
+}
+function showReceipt(i) {
+  const r = books[0].receipts[i]
+  const card = add($('notes'), 'article')
+  const at = m => (10 + Math.floor(m / 60)) + '点' + (m % 60 ? m % 60 + '分' : '')
+  add(card, 'h3', (isPatrol() ? '第 ' + r.tick + ' 刻' : '相遇练习') + ' · ' + r.result + '　耗电 ' + power(r.cost))
+  if (isPatrol() && r.note) {
+    add(card, 'p', r.note.site + ' · ' + r.note.ground)
+    add(card, 'small', '工位旁亲见 · 刻内第 ' + r.arrival + '–120 分钟。只看工位一端，未跟到清点位。')
+    const grid = add(card, 'div')
+    grid.className = 'grid'
+    books.forEach((book, n) => {
+      const col = add(grid, 'div')
+      add(col, 'h3', '甲乙丙'[n])
+      const lines = book.receipts[i].note.seen
+      for (const line of lines) add(col, 'p', line)
+      if (!lines.length) add(col, 'p', '没看见可辨的动作')
+    })
+    add(card, 'small', (r.arrival ? '到场前的接洽未知。' : '听不清交谈内容。') + '空白不能证明无人行动，回应也不能证明答应。')
+  } else {
+    for (const m of r.heard)
+      add(card, 'blockquote', at(m.minute) + ' · ' + m.question + '｜' + m.from + '说「' + m.text + '」')
+    if (r.heard.length) add(card, 'p', '这是转述，尚未核实。消息时间与路况发生时间可能不同。')
+    else if (!isPatrol()) add(card, 'p', '未收到路况答复。')
+    add(card, 'p', r.view ? '余时亲见 · ' + r.view : '余时休整，没有新增观察。')
+  }
+  const detail = add(card, 'details')
+  add(detail, 'summary', '位置 · ' + r.position + '　查看 120 分钟用电明细')
+  for (const step of r.steps) add(detail, 'p', step.start + '–' + step.end + ' 分钟　' + step.label + '　耗电 ' + power(step.cost))
+}
+function draw() {
+  const patrol = isPatrol(), sequence = samples()[0], count = books[0].receipts.length
+  const stationed = $('origin').value === 'desk'
+  const done = selected < count, plan = preview(mode, after(), stationed)
+  for (const k of ['patrol','talk']) $(k).setAttribute('aria-pressed', k === mode)
+  text('source', patrol ? '同刻地表与机群联跑　/　三份独立副本' : '虚构相遇练习　/　与机群记录无关')
+  text('title', patrol ? '谁先动身，谁来交回记录？' : '入口有位过路者，试着打听沿途路况')
+  text('intro', patrol ? '在甲、乙、丙三个副本做同一趟巡查。按刻号依次回访，比较每次留下的线索。费用按每个副本单列。' :
+    '接近、打招呼，若对方愿意，再问路况和经过时间。地点决定练习情境，对方可能谢绝或中途离开。')
+  $('origins').hidden = $('slots').hidden = !patrol
+  $('slots').replaceChildren()
+  if (patrol) sequence.forEach(({tick}, i) => {
+    const b = add($('slots'), 'button', tick + (i < count ? ' ✓' : ''))
+    b.setAttribute('aria-label', '第 ' + tick + ' 刻' + (i < count ? '，已查' : ''))
+    b.setAttribute('aria-pressed', i === selected)
+    b.disabled = i > count
+    b.onclick = () => { selected = i; draw() }
+  })
+  text('plan', patrol ? (stationed ? '从刻初起在工位巡看 90 分钟' : '用 10 分钟抵近工位，巡看 80 分钟') +
+    '，再留守复看 30 分钟。每次从所选起点开始，间隔不模拟玩家行动。' :
+    '10 点至 12 点，交谈结束后按预选安排用完余下时间。所有对话、现场和费用均为示例。')
+  text('fallback', patrol ? '遇阻时' : '提前结束后')
+  $('spare').hidden = done
+  text('fee', '余电 ' + power(books[0].energy) + (done ? '　查看免费' : '　预计最多耗电 ' + power(plan.limit)))
+  $('go').disabled = done
+  text('go', done ? (count < sequence.length ? '已完成 · 选下一刻回访' : '本组已完成') :
+    patrol ? '巡查第 ' + sequence[selected].tick + ' 刻' : '上前聊一会儿')
+  $('read').disabled = count === 0
+  $('notes').replaceChildren()
+  if (done) showReceipt(selected)
+  for (let i = count - 1; i >= 0; i--) if (i !== selected) showReceipt(i)
+}
+$('go').onclick = () => {
+  const tick = samples()[0][selected].tick
+  const request = { id: key() + '/' + tick, tick, kind: mode, after: after() }
+  try {
+    const next = books.map((book, i) => settle(book, request, samples()[i][selected], isPatrol() ? null : exercise[site]))
+    books = next
+    memory.set(key(), books)
+    try { localStorage.setItem(key(), JSON.stringify(books)) }
+    catch { text('warning','本地存储不可用，仅在本次打开期间保留。') }
+    draw()
+  } catch (err) { text('warning', err.message) }
+}
+$('read').onclick = () => { selected = books[0].receipts.length - 1; draw(); $('notes').scrollIntoView() }
+$('site').onchange = () => { site = $('site').value; load() }
+$('origin').onchange = load
+$('spare').onchange = draw
+for (const k of ['patrol','talk']) $(k).onclick = () => { mode = k; load() }
+load()
 </script>
-<script>// UI 只消费 view()。时间、能量、观测与设备读数均由场景结算。
-;(() => {
-  'use strict'
-  const $ = selector => document.querySelector(selector)
-  const icon = name => '<svg aria-hidden="true" class="icon"><use href="#' + name + '"/></svg>'
-  const places = {
-    shore: { name:'岸边补能亭', label:'补能亭', x:22, y:73, intro:'岸边的小亭能补电。想看看桥头的水线，点选新月桥头。' },
-    bridge: { name:'新月桥头', label:'新月桥头', x:53, y:52, intro:'桥面积水漫过白线了吗？隔一阵再来看。' },
-    gauge: { name:'桥边水尺', label:'水尺', x:71, y:70, intro:'沿台阶能看清桥头的水尺。把记录仪留在这里，回来就能查这段时间的水线。' }
-  }
-  const symbols = { move:'move', look:'look', inspect:'inspect', install:'device', read:'book',
-    measure:'gauge', rest:'rest', charge:'bolt', leave:'leave', return:'move' }
-  const key = '0p.player.bridge.1'
-  const interval = 920
-  let game, place = 'bridge', saved = null, writable = true, damaged = false
-  let timer, paused = false, showResult = true
-  const sheet = $('#sheet')
-
-  function warn(text) {
-    $('#warning').hidden = !text
-    $('#warning').textContent = text
-  }
-  function unavailable() {
-    writable = false
-    warn('浏览器不允许本地保存。本页仍可试玩，关闭后可能无法恢复。')
-  }
-  function openGame() {
-    try { saved = localStorage.getItem(key) } catch { unavailable() }
-    try {
-      const data = saved === null ? null : JSON.parse(saved)
-      if (saved !== null && (!data || typeof data.place !== 'string' ||
-          !Object.hasOwn(places,data.place) || !data.game || typeof data.game !== 'object')) throw Error()
-      game = BridgeField.create(data?.game)
-      place = data?.place || 'bridge'
-      paused = !!game.view(place).busy
-    } catch {
-      damaged = true
-      game = BridgeField.create()
-      warn('旧进度无法读取，将保留原件。本次为临时试玩，可在玩法说明里重开。')
-    }
-  }
-  // 同档在另一标签页前进时，拒绝用旧画面覆盖它。
-  function changed() {
-    if (!writable || damaged) return false
-    try { return localStorage.getItem(key) !== saved } catch { unavailable(); return false }
-  }
-  function persist() {
-    if (!writable || damaged) return
-    try {
-      const data = JSON.stringify({ place, game:game.save() })
-      localStorage.setItem(key, data)
-      saved = data
-    } catch { unavailable() }
-  }
-  function time(tick) {
-    const hours = 8 + tick * 2
-    return { day:'第 ' + (1 + Math.floor(hours / 24)) + ' 天', clock:String(hours % 24).padStart(2,'0') + ':00' }
-  }
-  function stamp(tick) {
-    const t = time(tick)
-    return t.day + ' ' + t.clock
-  }
-  function instruments(v) {
-    const {day, clock} = time(v.tick)
-    const night = clock >= '18:00' || clock < '06:00'
-    $('.map').classList.toggle('night', night)
-    $('#time').innerHTML = icon(night ? 'moon' : 'sun') + '<span class="day">' + day + '</span><b>' + clock + '</b>'
-    $('#time').setAttribute('aria-label', stamp(v.tick))
-    $('#time .icon').classList.toggle('night',night)
-    $('#energy').innerHTML = icon('bolt') + '<span class="battery"><i style="width:' +
-      100*v.energy/v.maxEnergy + '%"></i></span><b>' + v.energy + '</b><span class="max">/ ' + v.maxEnergy + '</span>'
-    $('#energy').classList.toggle('low', v.energy <= 3)
-    $('#energy').setAttribute('aria-label', '电量 ' + v.energy + '，上限 ' + v.maxEnergy)
-    $('#count').hidden = !v.facts.length
-    $('#count').textContent = v.facts.length
-    $('#journal').setAttribute('aria-label','现场手记，' + v.facts.length + ' 条')
-  }
-
-  for (const [id, info] of Object.entries(places)) {
-    const el = document.createElement('button')
-    el.dataset.place = id
-    el.className = 'pin'
-    el.style.left = info.x + '%'
-    el.style.top = info.y + '%'
-    el.innerHTML = '<span class="pin-label">' + icon(id) + info.label + '</span><span class="dot"></span>'
-    el.onclick = () => {
-      if (game.view(place).busy || game.view(place).away) return
-      place = id
-      showResult = false
-      render()
-    }
-    $('#points').append(el)
-  }
-  function map(v) {
-    for (const el of document.querySelectorAll('.pin')) {
-      const id = el.dataset.place
-      const here = id === v.location
-      el.classList.toggle('local', here)
-      el.setAttribute('aria-pressed', id === place)
-      el.setAttribute('aria-label', places[id].name + (here ? '，我在这里' : ''))
-      el.disabled = v.away || !!v.busy
-    }
-    const route = {
-      'bridge-shore':'M636 499 Q510 521 264 701',
-      'bridge-gauge':'M636 499 L640 535 812 621 852 672',
-      'gauge-shore':'M264 701 L405 633 627 522 816 625 852 672'
-    }[[v.location,place].sort().join('-')]
-    document.querySelectorAll('.path path').forEach(p => p.setAttribute('d', v.away ? '' : route || ''))
-    $('#here').innerHTML = '<span>' + icon('move') + '你在<b>' + places[v.location].label + '</b></span><span>' +
-      icon('device') + '记录仪' + (v.device === 'set' ? '已装在水尺旁' : '随身') + '</span>'
-  }
-  function delta(a,v) {
-    const cost = Math.max(a.energy,v.energy-v.maxEnergy)
-    return cost < 0 ? '+' + (-cost) : cost === 0 ? '0' : '−' + cost
-  }
-  function offer(a, v, primary) {
-    const off = !!a.reason
-    const title = a.id === 'move' ? '走到' + places[place].label : a.title
-    const detail = off ? a.reason : a.detail
-    const locked = a.reason.startsWith('需要先到') && place === 'gauge'
-    return '<button class="action' + (primary ? ' primary' : '') + '" data-action="' + a.id + '" ' +
-      (off ? 'disabled' : '') + '>' + icon(off ? 'lock' : symbols[a.id]) + '<strong>' + title +
-      '</strong><span class="cost"><span>' + icon('clock') + a.ticks*2 + ' 小时</span><span aria-label="电量 ' +
-      delta(a,v) + '">' + icon('bolt') + delta(a,v) + '</span></span>' +
-      (locked ? '' : '<p>' + detail + '</p>') + '</button>'
-  }
-  function utility(a, v) {
-    const charge = a.energy ? ' · ' + delta(a,v) + ' 电' : ''
-    return '<button class="utility" data-action="' + a.id + '" ' + (a.reason ? 'disabled' : '') + '>' +
-      icon(symbols[a.id]) + '<b>' + a.title + '</b><small>' +
-      (a.reason || a.ticks*2 + ' 小时' + charge) + '</small></button>'
-  }
-  function notice(kind, title, extra, text, more = '') {
-    return '<div class="notice ' + kind + '"><div class="notice-title">' + title +
-      '<small>' + extra + '</small></div><p>' + text + '</p>' + more + '</div>'
-  }
-  function feedback(v) {
-    if (v.busy) {
-      const {done, total, title} = v.busy
-      return notice('', (paused ? '已暂停 · ' : '') + title, done * 2 + ' / ' + total * 2 + ' 小时',
-        '中止会保留已花的时间和电量。', '<progress value="' + done + '" max="' + total +
-        '"></progress>' + (paused ? '<button class="button" id="resume">继续行动</button>' : '') +
-        '<button class="button" id="cancel">中止行动</button>')
-    }
-    const r = v.result
-    const fact = v.facts[0]
-    if (r && showResult) {
-      const label = { cancelled:'已中止', success:'已完成', failure:'未成功' }[r.status]
-      const read = r.title === '读取记录仪'
-      const more = read ? '<button class="link" data-open="journal">查看水线变化与记录 →</button>' : ''
-      return notice(r.status, r.title + ' · ' + label, stamp(v.tick), r.text, more)
-    }
-    if (place === 'shore') return ''
-    if (!fact) return notice('','水线未知','还没有记录','远望看大概，去水尺旁量水深。')
-    return notice(fact.stale ? 'old' : '', fact.source + (fact.stale ? ' · 已过时' : ' · 当时所见'),
-      stamp(fact.tick), fact.text)
-  }
-  function actions(v) {
-    const local = v.actions.filter(a => !['leave','rest'].includes(a.id))
-    // 首屏先显示从当前站位能做的事，异地调查保留解锁条件。
-    if (place === 'bridge' && local[0]?.id === 'move') local.reverse()
-    if (place === 'gauge' && v.device === 'set' && v.location === 'gauge') local.reverse()
-    local.sort((a,b) => Number(!!a.reason) - Number(!!b.reason))
-    const need = local.findIndex(a => a.reason.startsWith('需要先到'))
-    $('#actions').innerHTML = (v.away ? '' : '<h3 class="section-title">我的行动</h3>') +
-      local.map((a,i) => (i === need && place === 'gauge' ? '<p class="muted arrival">到水尺旁后可选</p>' : '') +
-        offer(a,v,i === 0 && !a.reason)).join('')
-    $('#general').innerHTML = v.actions.filter(a => ['rest','leave'].includes(a.id)).map(a => utility(a,v)).join('')
-    for (const node of document.querySelectorAll('[data-action]')) {
-      const id = node.dataset.action
-      node.onclick = () => {
-        if (id === 'leave') return leaveDialog(v)
-        begin(id, v.rev)
-      }
-    }
-  }
-  function render() {
-    const v = game.view(place)
-    $('#journal').disabled = $('#guide').disabled = !!v.busy && !paused
-    const info = places[place]
-    const at = v.location === place
-    instruments(v)
-    map(v)
-    const title = v.away ? '暂离现场' : info.name
-    const subtitle = v.away ? '这里经过了 8 小时。可以关掉这一页，重新打开后再返回。'
-      : place === 'gauge' && v.device === 'set' ? '记录仪每 2 小时采样一次。它不会远程传信，要到水尺旁才能读取。' : info.intro
-    $('#detail').innerHTML = '<div class="title"><h2>' + title + '</h2><span class="tag">' +
-      icon(v.away ? 'clock' : at ? 'pin' : 'move') + (v.away ? stamp(v.tick) : at ? '我在这里' : '未到场') +
-      '</span></div><p>' + subtitle + '</p>'
-    $('#feedback').innerHTML = v.away ? '' : feedback(v)
-    $('#actions').innerHTML = ''
-    $('#general').innerHTML = ''
-    if (v.busy) {
-      $('#cancel').onclick = () => update(() => game.cancel())
-      if (paused) $('#resume').onclick = () => { paused = false; render(); schedule() }
-    } else actions(v)
-    const journal = $('[data-open="journal"]')
-    if (journal) journal.onclick = openJournal
-  }
-
-  function begin(id, rev) {
-    paused = false
-    update(() => game.start({id, place, rev}))
-  }
-  function update(operation) {
-    clearTimeout(timer)
-    if (changed()) {
-      warn('这份进度已在另一页更新，请刷新后继续。')
-      return
-    }
-    const accepted = operation()
-    if (!accepted.ok) return warn(accepted.reason)
-    showResult = true
-    persist()
-    render()
-    schedule()
-  }
-  function schedule() {
-    if (game.view(place).busy && !paused) timer = setTimeout(() => update(() => game.step()), interval)
-  }
-  function dialog(title, body) {
-    $('#sheetTitle').textContent = title
-    $('#contents').innerHTML = body
-    if (!sheet.open) sheet.showModal()
-    sheet.scrollTop = 0
-  }
-  function leaveDialog(v) {
-    dialog('离开一阵', '<p>你留在' + places[v.location].name + '，暂时停止观察。8 小时后是' +
-      stamp(v.tick + 4) + '。不耗电，期间可以中止。</p><p>' +
-      (v.device === 'set' ? '记录仪会继续采样，最多保留最近 6 条。回到水尺旁才能读到。' :
-      '记录仪还在身上，离开时不会自动留下读数。') +
-      '</p><button class="button primary" id="confirmLeave">离开 8 小时</button><button class="button" id="stay">留在这里</button>')
-    $('#confirmLeave').onclick = () => { sheet.close(); begin('leave',v.rev) }
-    $('#stay').onclick = () => sheet.close()
-  }
-  function graph(facts) {
-    const readings = facts.filter(f => Number.isFinite(f.depthCm))
-    const samples = Array.from(new Map(readings.map(f => [f.tick, f])).values()).slice(0,6).reverse()
-    if (samples.length < 2) return ''
-    const bars = samples.map(f => '<div class="bar"><b>' + f.depthCm +
-      '</b><i style="height:' + f.depthCm*3.5 + 'px" class="' + (f.depthCm>12 ? 'high' : '') +
-      '"></i><span>' + time(f.tick).clock + '</span></div>').join('')
-    return '<div class="graph"><b>桥头积水 · 厘米</b><div class="bars">' + bars +
-      '</div><small>虚线为 12 厘米。仅列最近取到的读数，间隔可能不同。</small></div>'
-  }
-  function openJournal() {
-    const {facts} = game.view(place)
-    const entries = facts.map((f,i) => {
-      const batch = f.source === '记录仪' &&
-        (facts[i-1]?.knownAt !== f.knownAt || facts[i-1]?.source !== f.source)
-      const heading = batch ? '<div class="delivery">' + stamp(f.knownAt) + ' 取回 · 按采样时刻排列</div>' : ''
-      return heading + '<div class="entry' + (f.stale ? ' old' : '') +
-        '"><span class="badge">' + f.source + ' · ' + places[f.place].label +
-        '<small>' + stamp(f.tick) + (f.stale ? ' · 已过时' : ' · 本刻') +
-        '</small></span><p>' + f.text + '</p></div>'
-    }).join('')
-    dialog('现场手记', entries ? graph(facts) + entries :
-      '<h3>还没有观察记录</h3><p>点选新月桥头，试着在岸边远望。到了水尺旁，还能测量或架设自己的记录仪。</p>')
-  }
-  function guide() {
-    dialog('怎么玩', '<h3>我能确认桥头的水线变过吗？</h3>' +
-      '<p>地图只示意方位，不显示实时路况。点选地物，再点行动开始。钟表表示游戏时间，闪电表示电量变化。每格 2 小时。没看清也会消耗时间和电量。</p>' +
-      '<p>想留下连续读数，先走到水尺旁安装记录仪，再离开一阵。返回后读取，在手记里比较。积水超过 12 厘米时只判定入口这一小段受阻。</p>' +
-      '<p>你只控制自己的行动。机器按自己的时间经过，看到它不等于知道它的行程。按 Tab 选中按钮，用回车操作，Esc 关闭弹窗。</p>' +
-      '<p class="muted">珠海新月桥离线示意。水线、经过者与费用是试玩设定。行动或暂离推进时间，关页不会后台演算。进度只存在本浏览器。</p>' +
-      '<button class="button" id="reset">重新开始这次试玩</button>')
-    $('#reset').onclick = () => {
-      dialog('清除本次进度？','<p>当前浏览器中这次试玩的位置、记录仪和手记将被清空。此操作不能撤销。</p>' +
-        '<button id="clear" class="button danger">清除并重新开始</button><button class="button" id="keep">保留进度</button>')
-      $('#keep').onclick = () => sheet.close()
-      $('#clear').onclick = () => {
-        if (changed()) { sheet.close(); warn('另一页已更新进度，请刷新。'); return }
-        clearTimeout(timer)
-        sheet.close()
-        game = BridgeField.create()
-        place = 'bridge'
-        damaged = paused = false
-        showResult = true
-        if (writable) warn('')
-        persist()
-        render()
-        scrollTo(0,0)
-      }
-    }
-  }
-  $('#journal').onclick = openJournal
-  $('#guide').onclick = guide
-  $('#dismiss').onclick = () => sheet.close()
-  openGame()
-  render()
-})()
-</script>
-</body>
 </html>
