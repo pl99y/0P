@@ -38,14 +38,15 @@ $('step').onclick=()=>{stop();advance()}
 $('seek').oninput=e=>{stop();display(+e.target.value)}
 $('mode').onchange=simulate
 $('reset').onclick=()=>{stop();display(0)}
-function home(){if(!grid)return;angle=-.38;zoom=1;flat=false;pick=-1;x0=y0=grid.n/2;render()}
+function home(){if(!grid)return;if(grid.district)return preset(0);angle=-.38;zoom=1;flat=false;pick=-1;x0=y0=grid.n/2;render()}
 function render(fast=false){
  if(!grid)return
+ if(grid.district)return present(grid.district,fast)
  const {n,z,m,step}=grid,rect=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,(fast?540:1540)/Math.max(rect.width,rect.height))
  const W=Math.max(1,Math.round(rect.width*ratio)),H=Math.max(1,Math.round(rect.height*ratio))
  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
  const image=ctx.createImageData(W,H),pixels=new Uint32Array(image.data.buffer)
- pixels.fill(0xffe9ece7)
+ pixels.fill(replay?0xff211509:0xffe9ece7)
  const si=Math.sin(angle),co=Math.cos(angle),pitch=flat?1:.61,rise=flat?0:.79
  const k=.89*Math.min(W,H/pitch)/n*zoom,base=z[clamp(Math.floor(y0),0,n-1)*n+clamp(Math.floor(x0),0,n-1)]
  const hscale=k*rise/(4*step),skip=Math.max(fast?2:1,Math.floor(.65/k)),d=frames[hour/2]?.data,idx=new Int32Array(W*H)
@@ -76,7 +77,8 @@ function render(fast=false){
     if(tint){r+=(tint[0]-r)*blend;g+=(tint[1]-g)*blend;b0+=(tint[2]-b0)*blend}
    }
    if(tile===pick){r=245;g=203;b0=65}
-   const rgb=l=>0xff000000|Math.min(255,r*l)|Math.min(255,g*l)<<8|Math.min(255,b0*l)<<16
+   const gain=replay?strength(a,b,step,[5,5,10]):0
+   const rgb=l=>replay?lit(r*l,g*l,b0*l,gain):0xff000000|Math.min(255,r*l)|Math.min(255,g*l)<<8|Math.min(255,b0*l)<<16
    const roof=rgb(light),wall=rgb(.68+.08*Math.sin(angle)),edge=y+k*pitch*skip*.55
    for(let j=top;j<bottom;j++){pixels[j*W+x]=j<edge?roof:wall;idx[j*W+x]=tile}
    ceiling=top
@@ -84,6 +86,12 @@ function render(fast=false){
  }
  ctx.putImageData(image,0,0)
  grid.idx=idx;grid.k=k/ratio;grid.pitch=pitch
+ annotate(step,d)
+}
+function annotate(step,d){
+ const n=grid.n
+ canvas.dataset.site=current[0]
+ canvas.dataset.tick=replay?replay.index:hour
  $('flat').textContent=flat?'斜视':'俯视'
  $('north').textContent='北 '+['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/Math.PI)%8+8)%8]
  const limit=85*step/grid.k,scale=10**Math.floor(Math.log10(limit)),dist=(limit>=5*scale?5:limit>=2*scale?2:1)*scale
@@ -91,10 +99,11 @@ function render(fast=false){
  $('read').textContent=''
  if(pick>=0){
   const c=grid.rows.find(a=>a[0]+a[1]*n/10===pick),j=pick*4
-  if(c)$('read').textContent=(c[3]?'水体':c[5]?'建筑覆盖格':c[4]?'道路':'地面')+' · '+(c[3]?'常水':('积水 '+(d?.[j]===255?'≥':'')+(d?.[j]||0)+' cm'))+' · 积雪 '+Math.round((d?.[j+1]||0)/2.55)+'%'+(c[5]?' · 完整度 '+(d?.[j+3]??100):'')
+  if(c&&replay)$('read').textContent='环境格 '+c[0]+' · '+c[1]
+  else if(c)$('read').textContent=(c[3]?'水体':c[5]?'建筑覆盖格':c[4]?'道路':'地面')+' · '+(c[3]?'常水':('积水 '+(d?.[j]===255?'≥':'')+(d?.[j]||0)+' cm'))+' · 积雪 '+Math.round((d?.[j+1]||0)/2.55)+'%'+(c[5]?' · 完整度 '+(d?.[j+3]??100):'')
  }
 }
-function magnify(x){zoom=clamp(zoom*x,.6,24);render()}
+function magnify(x){zoom=clamp(zoom*x,.6,90);render()}
 $('plus').onclick=()=>magnify(1.5);$('minus').onclick=()=>magnify(1/1.5)
 $('north').onclick=()=>{angle=0;render()}
 $('left').onclick=()=>{angle-=Math.PI/8;render()}
@@ -102,34 +111,38 @@ $('right').onclick=()=>{angle+=Math.PI/8;render()}
 $('home').onclick=home;$('flat').onclick=()=>{flat=!flat;render()}
 let raf=0,timer
 function moving(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;render(true)});clearTimeout(timer);timer=setTimeout(()=>render(),160)}
-canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0014),.6,24);moving()}
+canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0014),.6,90);moving()}
 const fingers=new Map()
 let drag=false,first
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);drag=fingers.size>1;first=e}
 const dist=()=>{const [a,b]=fingers.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1}
 canvas.onpointermove=e=>{
  const p=fingers.get(e.pointerId)
- if(!p||!grid)return
- if(fingers.size>1){const d=dist();fingers.set(e.pointerId,e);zoom=clamp(zoom*dist()/d,.6,24);moving();return}
+ if(!p||!grid?.k)return
+ if(fingers.size>1){const d=dist();fingers.set(e.pointerId,e);zoom=clamp(zoom*dist()/d,.6,90);moving();return}
  if(!drag&&Math.hypot(e.clientX-first.clientX,e.clientY-first.clientY)<4)return
  drag=true;fingers.set(e.pointerId,e)
  const u=(e.clientX-p.clientX)/grid.k,v=(e.clientY-p.clientY)/(grid.k*grid.pitch)
- x0=clamp(x0-u*Math.cos(angle)-v*Math.sin(angle),0,grid.n)
- y0=clamp(y0+u*Math.sin(angle)-v*Math.cos(angle),0,grid.n);moving()
+ x0=clamp(x0-u*Math.cos(angle)-v*Math.sin(angle),0,grid.district?.W??grid.n)
+ y0=clamp(y0+u*Math.sin(angle)-v*Math.cos(angle),0,grid.district?.W??grid.n);moving()
 }
 canvas.onpointerup=e=>{
  fingers.delete(e.pointerId)
- if(!drag&&grid){
+ if(!drag&&grid?.idx){
   const b=canvas.getBoundingClientRect(),i=Math.floor((e.clientX-b.left)*canvas.width/b.width),j=Math.floor((e.clientY-b.top)*canvas.height/b.height)
   const a=grid.idx[i+j*canvas.width];pick=a===pick?-1:a;render()
  }
 }
 canvas.onpointercancel=e=>fingers.delete(e.pointerId)
 async function inflate(data){return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()}
-async function load(item){
+async function load(item,nightMode=false){
  if(!item)return
  stop();worker?.terminate();ctrl?.abort();ctrl=new AbortController()
  const ticket=++request
+ pauseNight();replay=null;canvas.dataset.site=''
+ $('night').hidden=$('views').hidden=true
+ $('weather').hidden=nightMode
+ worker=null
  current=item;grid=null;frames=[];pick=-1
  ctx.clearRect(0,0,canvas.width,canvas.height)
  $('read').textContent='';$('place').value=item[0]
@@ -141,7 +154,7 @@ async function load(item){
  $('notes').textContent=notes
  const url='east/'+id+'.bin'
  $('data').href=url;msg('读取 '+Math.ceil(len/1024)+' KiB…')
- history.replaceState(null,'','#'+id)
+ history.replaceState(null,'',location.pathname+(nightMode?'?night=1':'')+'#'+id)
  try{
   const res=await fetch(url,{signal:ctrl.signal})
   if(!res.ok)throw Error('地图未就绪')
@@ -150,8 +163,22 @@ async function load(item){
   const split=4+new DataView(buf).getUint32(0,true)
   const [body,raw]=await Promise.all([inflate(buf.slice(4,split)),inflate(buf.slice(split))])
   if(ticket!==request)return
-  grid={n,step,z:new Int16Array(body,0,n*n),m:new Uint8Array(body,2*n*n),rows:JSON.parse(new TextDecoder().decode(raw))}
-  home();simulate()
+  const g={n,step,z:new Int16Array(body,0,n*n),m:new Uint8Array(body,2*n*n),rows:JSON.parse(new TextDecoder().decode(raw))}
+  const signal=ctrl.signal
+  await prepareDistrict(g,id,buf,signal)
+  const record=nightMode?await readJSON(id+'-night',signal):null
+  if(ticket!==request)return
+  if(nightMode&&(record.key!==id||record.base!==g.lightHash||record.frames.length!==360))throw Error('回放与底图不匹配')
+  grid=g
+  if(g.district){
+   $('views').hidden=false
+   $('spot').replaceChildren(...g.district.views.map(([title],i)=>new Option(title,i)))
+  }
+  if(nightMode){
+   $('night').hidden=false;replay=record;angle=-.38;flat=false;x0=y0=n/2;zoom=1
+   nightAt(Math.max(0,record.frames.findIndex(f=>f[2].length)),true)
+   msg('首月记录 · 每刻两小时')
+  }else{home();simulate()}
  }catch(e){if(ticket===request)msg('加载失败 · '+e.message+'，请刷新页面',true)}
 }
 $('choose').onclick=e=>{e.preventDefault();$('find').focus()}
@@ -171,5 +198,6 @@ $('next').onclick=()=>move(1);$('prev').onclick=()=>move(-1)
 onkeydown=e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)}
 new ResizeObserver(()=>render()).observe($('view'))
 fetch('east/maps.json').then(r=>r.json()).then(data=>{
- maps=data;filter();load(maps.find(m=>m[0]===location.hash.slice(1))||maps.find(m=>m[0]==='EA117'))
+ maps=data;filter();const item=maps.find(m=>m[0]===location.hash.slice(1))||maps.find(m=>m[0]==='EA117');load(item,location.search==='?night=1'&&lamps.includes(item[0]))
 }).catch(()=>msg('地点列表加载失败，请刷新',true))
+bindNight()
