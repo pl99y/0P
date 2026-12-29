@@ -1643,20 +1643,41 @@ function fail(message){
 function request(fast=false){
  clearTimeout(motion?.timer)
  if(fast){
-  motion??={}
-  motion.timer=setTimeout(()=>request(),200)
+  motion??={level:0,score:0}
+  motion.timer=setTimeout(settle,200)
  }else motion=null
  serial++
  if(!pending)draw()
+}
+function settle(){
+ if(!motion)return
+ clearTimeout(motion.timer)
+ const sentFull=motion.full===serial
+ motion=null
+ if(!sentFull)request()
+}
+// 计入 Worker 往返及画布写入。降档要求连续积压，升档留出重绘更大画布的余量。
+function adapt(ms,waiting){
+ const m=motion
+ if(m.level<2&&ms>33&&waiting)m.score=Math.max(0,m.score)+1
+ else if(m.level>0&&ms<19&&waiting<=1)m.score=Math.min(0,m.score)-1
+ else m.score-=Math.sign(m.score)
+ if(m.score>=3){m.level++;m.score=0}
+ if(m.score<=-9){m.level--;m.score=0}
 }
 function draw(){
  if(!ready||document.hidden)return
  const width=stage.clientWidth,height=stage.clientHeight
  if(!width||!height)return
  const full=Math.min(1,1750/width,1300/height)
- const factor=motion?Math.min(lowPower?full*.68:full,810/width,650/height):full
+ const level=motion?.level
+ const factor=!level?full:level===1?full*.78:Math.min(full*.68,810/width,650/height)
  const w=Math.max(1,Math.round(width*factor)),h=Math.max(1,Math.round(height*factor))
  pending={serial,motion,view,mark}
+ if(motion){
+  if(!level)motion.full=serial
+  pending.start=performance.now()
+ }
  worker.postMessage({view,w,h,mark,buffer,trial:trial.packet()},buffer?[buffer]:[])
  buffer=null
 }
@@ -1669,13 +1690,15 @@ function present(r){
   cam=r.cam
   cam.view=sent.view
   const {w,h}=cam
-  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  const resized=canvas.width!==w||canvas.height!==h
+  if(resized){canvas.width=w;canvas.height=h}
   const pixels=new Uint8ClampedArray(buffer,0,w*h*4)
   canvas.getContext('2d').putImageData(new ImageData(pixels,w,h),0,0)
   showMark(sent.mark,r.point)
   trial.shown(r.trial)
   $('loading').hidden=true
   state.ready=current.key;state.serial=String(sent.serial);state.view=JSON.stringify(sent.view)
+  if(moving&&!resized)adapt(performance.now()-sent.start,serial-sent.serial)
  }
  if(sent.serial!==serial)draw()
 }
@@ -1764,11 +1787,11 @@ stage.onpointermove=e=>{
  request(true)
 }
 stage.onlostpointercapture=stage.onpointercancel=stage.onpointerup=e=>{
- if(pointers.delete(e.pointerId)&&!pointers.size&&motion)request()
+ if(pointers.delete(e.pointerId)&&!pointers.size)settle()
 }
 function endMotion(){
  pointers.clear()
- if(motion)request()
+ settle()
 }
 window.addEventListener('blur',endMotion)
 stage.onkeydown=e=>{
