@@ -370,7 +370,7 @@ dialog small{display:block;margin-top:10px;color:var(--dim)}
 </dialog>
 <script id="renderer" type="text/plain">// 绘制函数由本批冻结的旧绘制器原文注入。所有 view/mark 使用同一个相机。
 function openScene(raw,size) {
- const center=size/2,stride=center,words=new Uint32Array(raw)
+ const center=size/2,stride=center,words=new Uint32Array(raw.buffer??raw,raw.byteOffset??0,raw.byteLength/4)
  const columns=words.subarray(0,stride*stride+1),ranges=words.subarray(columns.length)
  let offset=0
  for(let j=0;j<columns.length;j++){
@@ -899,6 +899,36 @@ function bayViewCamera(view,w,h,scale){
  const p=limit(c-s,s+c,x+y),q=limit(c+s,s-c,x-y)
  return {w,h,s,c,rise,lift,scale:k,focusX:(p+q)/2,focusY:(p-q)/2}
 }
+// 仅接收已验摘要的独立 gzip 成员。输出长度同时受本地包上限和尾部 ISIZE 约束。
+async function directInflate(input,expected,spare){
+ const bytes=input instanceof Uint8Array?input:new Uint8Array(input)
+ if(bytes.length<18)throw Error('gzip 截断')
+ const n=new DataView(bytes.buffer,bytes.byteOffset+bytes.byteLength-4,4).getUint32(0,true)
+ if(!n||n>64*1024*1024||n%4||(expected!==undefined&&n!==expected))throw Error('展开长度不符')
+ const out=spare&&spare.byteLength>=n?new Uint8Array(spare,0,n):new Uint8Array(n)
+ const stream=new DecompressionStream('gzip')
+ const writer=stream.writable.getWriter(),reader=stream.readable.getReader()
+ const emit=(async()=>{
+  let cursor=0
+  for(;;){
+   const {done,value}=await reader.read()
+   if(done)break
+   if(cursor+value.byteLength>n)throw Error('过量数据')
+   out.set(value,cursor)
+   cursor+=value.byteLength
+  }
+  if(cursor!==n)throw Error('数据不全')
+ })()
+ try{
+  await Promise.all([emit,writer.write(bytes).then(()=>writer.close())])
+  return out
+ }catch(e){
+  await Promise.allSettled([reader.cancel(),writer.abort()])
+  throw e
+ }
+}
+
+// 同一 Worker 每次只装一个地点。换图撤销下载，过期的消息与内存不交给下一图。
 // 手动试演。以原始地表为初态，不启动自然日历，不计算道路权限和设施老化。
 function trialPhysics(data,allowed,fireLayer){
  'use strict'
@@ -2004,7 +2034,57 @@ function trialPaint(scene){
  return {render,pick,update,embers,get focus(){return focus}}
 }
 // 只在用户选中试演时读取一份带签名的地表与配准数据。离开或换图即释放。
-let localTrial
+
+function split(meta,d,cam){
+ const plan=[]
+ function part(a,b){
+  const delta=((a+b)-cam.w)/2/cam.scale
+  const slice={...cam,w:b-a,focusX:cam.focusX+cam.c*delta,focusY:cam.focusY-cam.s*delta}
+  const keys=d.select(meta,slice)
+  const bytes=keys.reduce((v,i)=>v+meta.tiles[i][2],0)
+  if(bytes<=d.limit){plan.push({a,b,keys,bytes});return true}
+  const m=(a+b)>>1
+  if(b-a<=16)return false
+  return part(a,m)&&part(m,b)
+ }
+ return part(0,cam.w)?plan:null
+}
+function cover(meta,d,cam){
+ const first=split(meta,d,cam)
+ if(first)return first
+ const {w,h,c,s,rise,lift,scale,focusX,focusY}=cam
+ const alongX=Math.abs(c)<1e-9
+ if(!alongX&&Math.abs(s)>=1e-9)return null
+ const near=(h*.5+meta.maximum*scale*lift+1)/(scale*rise)
+ const center=meta.size/2
+ const row=u=>{
+  const dx=(u+.5-w/2)/scale
+  const fixed=alongX?focusY+center-s*dx+c*near:focusX+center+c*dx+s*near
+  return Math.floor(fixed/meta.tile)
+ }
+ const plan=[],eligible=d.select(meta,cam)
+ for(let a=0,b;a<w;a=b){
+  const index=row(a)
+  b=a+1
+  while(b<w&&row(b)===index)b++
+  const keys=eligible.filter(k=>(alongX?Math.floor(k/meta.M):k%meta.M)===index)
+  const bytes=keys.reduce((v,i)=>v+meta.tiles[i][2],0)
+  if(bytes>d.limit)return null
+  plan.push({a,b,keys,bytes})
+ }
+ return plan
+}
+function createRenderer(epoch,borrowed){
+ const stop=new AbortController()
+ let work=0,storage=borrowed
+ function postMessage(message,transfer){
+  if(!stop.signal.aborted)self.postMessage({...message,epoch},transfer)
+ }
+ // 细块自带按帧取消的信号，卸图时同时清空细块缓存。
+ function fetch(url,init={}){
+  return self.fetch(url,{...init,signal:init.signal??stop.signal})
+ }
+ let localTrial
 async function trialDraw(d,cam){
  const cmd=d.trial
  if(!cmd){localTrial=null;return null}
@@ -2046,45 +2126,6 @@ async function trialDraw(d,cam){
  }
 }
 
-function split(meta,d,cam){
- const plan=[]
- function part(a,b){
-  const delta=((a+b)-cam.w)/2/cam.scale
-  const slice={...cam,w:b-a,focusX:cam.focusX+cam.c*delta,focusY:cam.focusY-cam.s*delta}
-  const keys=d.select(meta,slice)
-  const bytes=keys.reduce((v,i)=>v+meta.tiles[i][2],0)
-  if(bytes<=d.limit){plan.push({a,b,keys,bytes});return true}
-  const m=(a+b)>>1
-  if(b-a<=16)return false
-  return part(a,m)&&part(m,b)
- }
- return part(0,cam.w)?plan:null
-}
-function cover(meta,d,cam){
- const first=split(meta,d,cam)
- if(first)return first
- const {w,h,c,s,rise,lift,scale,focusX,focusY}=cam
- const alongX=Math.abs(c)<1e-9
- if(!alongX&&Math.abs(s)>=1e-9)return null
- const near=(h*.5+meta.maximum*scale*lift+1)/(scale*rise)
- const center=meta.size/2
- const row=u=>{
-  const dx=(u+.5-w/2)/scale
-  const fixed=alongX?focusY+center-s*dx+c*near:focusX+center+c*dx+s*near
-  return Math.floor(fixed/meta.tile)
- }
- const plan=[],eligible=d.select(meta,cam)
- for(let a=0,b;a<w;a=b){
-  const index=row(a)
-  b=a+1
-  while(b<w&&row(b)===index)b++
-  const keys=eligible.filter(k=>(alongX?Math.floor(k/meta.M):k%meta.M)===index)
-  const bytes=keys.reduce((v,i)=>v+meta.tiles[i][2],0)
-  if(bytes>d.limit)return null
-  plan.push({a,b,keys,bytes})
- }
- return plan
-}
 // 复用画图 Worker。只在本次相机仍有效时交付一张完整的细柱图。
 let fineVersion=0,fineIndex,finePainter,fineCache,finePacks
 async function fineCheck(data,sha){
@@ -2138,11 +2179,11 @@ async function fineFrame(d){
    const meta=await fineIndex
    if(version!==fineVersion)return
    finePainter=model.nativeScene()
-   fineCache=finePainter.cache(meta,async(id,[,len,,group,start],signal)=>{
+   fineCache=finePainter.cache(meta,async(id,[,len,expected,group,start],signal)=>{
     // 同一帧的多个原块可能来自同一包，共用读取和摘要校验。
     const pack=await (finePacks[group]??=fineGroup(meta,group,url,signal,finePacks))
     const part=new Uint8Array(pack,start,len)
-    return new Response(new Blob([part]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    return (await directInflate(part,expected)).buffer
    })
   }
   const meta=await fineIndex
@@ -2151,7 +2192,7 @@ async function fineFrame(d){
   // 超出解码预算时按屏幕列分带。仍按原相机射线绘制，整幅成功后才交帧。
   const parts=cover(meta,finePainter,cam)
   if(!parts?.some(p=>p.keys.length))throw Error('近景超限')
-  const image=new Uint32Array(cam.w*cam.h)
+  const image=d.spare?.byteLength===cam.w*cam.h*4?new Uint32Array(d.spare):new Uint32Array(cam.w*cam.h)
   for(const part of parts){
    if(!await fineCache.load(part.keys))throw Error('近景已取消')
    if(version!==fineVersion)return
@@ -2166,28 +2207,56 @@ async function fineFrame(d){
  }
 }
 
-let model,site
-self.onmessage=async({data:d})=>{
- try{
-  if(d.detail)return fineFrame(d)
+ let model,site
+ async function deliver({data:d}){
+  try{
+   if(d.detail)return fineFrame(d)
   if(d.site){
-   site=d.site
-   const res=await fetch(d.url)
-   if(!res.ok)throw Error('模型下载失败')
-   const a=await res.arrayBuffer()
-   if(a.byteLength!==site.length)throw Error('模型不完整')
-   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',a))
-   if(Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')!==site.digest)throw Error('版本不一致')
-   const raw=await new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-   model=openScene(raw,site.size)
-   return postMessage({loaded:true})
-  }
-  const {view,w,h,mark,buffer}=d
-  const cam=view.span?bayViewCamera(view,w,h,site.scale):viewCamera(view,w,h,site.scale)
-  const trialFrame=await trialDraw(d,cam)
+    site=d.site
+    const res=await fetch(d.url)
+    if(!res.ok)throw Error('模型下载失败')
+    const a=await res.arrayBuffer()
+    if(a.byteLength!==site.length)throw Error('模型不完整')
+    const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',a))
+    if(Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')!==site.digest)throw Error('版本不一致')
+    if(stop.signal.aborted)return
+    const raw=await directInflate(a,undefined,storage)
+    if(stop.signal.aborted)return
+    storage=raw.buffer
+    model=openScene(raw,site.size)
+    return postMessage({loaded:true})
+   }
+   const {view,w,h,mark,buffer}=d
+   const cam=view.span?bayViewCamera(view,w,h,site.scale):viewCamera(view,w,h,site.scale)
+   const trialFrame=await trialDraw(d,cam)
   const pixels=trialFrame?.pixels??model.render(cam,0,w,buffer),p=site.marks[mark]
-  postMessage({cam,pixels,trial:trialFrame?.trial,point:p?screenAt([p.x,p.y,p.z],cam):null},[pixels])
- }catch(err){postMessage({error:err.message})}
+   postMessage({cam,pixels,trial:trialFrame?.trial,point:p?screenAt([p.x,p.y,p.z],cam):null},[pixels])
+  }catch(err){postMessage({error:err.message})}
+ }
+ return {
+  epoch,
+  async draw(event){
+   work++
+   try{await deliver(event)}
+   finally{work--}
+  },
+  dispose(){
+   stop.abort()
+   fineVersion++;fineCache?.clear()
+   // 有任务尚在使用旧图时不可转借底图缓冲。
+   return work?null:storage
+  }
+ }
+}
+let mounted=null
+self.onmessage=event=>{
+ const d=event.data
+ if(!Number.isSafeInteger(d.epoch)||d.epoch<1)return
+ if(d.site!==undefined){
+  if(mounted&&mounted.epoch>=d.epoch)return
+  mounted=createRenderer(d.epoch,mounted?.dispose())
+ }
+ if(mounted?.epoch===d.epoch)return mounted.draw(event)
 }
 </script>
 <script>const sites=[{"city":"珠海","ea":"EA117","name":"日月贝","size":1920,"scale":1,"views":[{"yaw":-114,"pitch":38,"focusX":0,"focusY":0,"span":820,"zoom":0.9623157773913094,"homeZoom":0.9623157773913094},{"yaw":19,"pitch":49,"focusX":-86,"focusY":-48,"span":640,"zoom":1.2668293882377635,"homeZoom":1.2668293882377635}],"marks":[{"name":"日贝","note":"大剧场立在北端，白色扇面上露出放射状的钢肋。","x":73,"y":-111,"z":44},{"name":"月贝","note":"小剧场向西南错开，低处的玻璃幕墙朝向广场。","x":46,"y":-90,"z":34},{"name":"海韵城长廊","note":"低层长廊朝向新月桥，北端雨篷接入两厅之间。","x":102,"y":-46,"z":21},{"name":"北堤渔用码头","note":"鱼栏下排着水泥货台，吊臂伸向并泊的渔船。","x":-216,"y":-294,"z":33},{"name":"新月桥","note":"弧形桥面从岸边伸向野狸岛，桥墩之间仍能过水。","x":59,"y":82,"z":18},{"name":"防波堤灯塔","note":"沿防波堤望向港口，灯塔立在堤端。","x":206,"y":-220,"z":47}],"key":"yueli","limit":"以大剧院、老渔港、野狸岛和双桥为主。岸线与周边建筑按画幅概括。","file":"art/yueli-23ca750d684a.bin","digest":"23ca750d684a9281e0b7715ea84f4d2d056c8ee13d662d26e65eddcf0a41cbe8","length":946941},{"city":"珠海","ea":"EA118","name":"香炉湾","key":"xianglu","size":2880,"scale":1.5,"views":[{"yaw":-19,"pitch":41,"zoom":1,"focusX":-45,"focusY":-45},{"yaw":-19,"pitch":41,"zoom":1,"focusX":-45,"focusY":-45}],"limit":"用珠海渔女定位，按两湾岸线、露岩、道路与公园重绘。崖岸和石阶局部压缩。旧站与步道仅保留取景年代，海堤高度待核。","marks":[{"name":"珠海渔女","note":"海水漫过脚下的礁石。两臂之间还托着一颗浅色石珠。","x":-120,"y":0,"z":74},{"name":"情侣路旧站","note":"候车亭沿弧形路缘展开，玻璃顶棚下设有长椅。","x":40,"y":-160,"z":39},{"name":"海岸观景台","note":"石桥从海岸伸向礁滩，护栏随桥身转折。","x":-120,"y":-60,"z":16},{"name":"山间石阶","note":"树冠从两侧合拢，石阶沿山坡向上延伸。","x":-180,"y":-180,"z":98}],"file":"art/xianglu-c0d78855b5a5.bin","digest":"c0d78855b5a5f25156e26c8745607562b379a0e0048c6cca4682689e131cf960","length":2429214},{"city":"珠海","ea":"EA119","name":"会同村","key":"huitong","size":1920,"scale":1,"views":[{"yaw":13,"pitch":43,"zoom":1,"focusX":-45,"focusY":-45},{"yaw":13,"pitch":43,"zoom":1,"focusX":-45,"focusY":-45}],"limit":"以南北碉楼为轴。保留旧作两塔间距和宗祠比例。塘南旧桥与底图有冲突，旧位仅见于对照原图。街巷可达性待核。","marks":[{"name":"云飞北碉楼","note":"楼顶三面设有钟盘，四层楼身俯瞰着塘边的石街。","x":-180,"y":-20,"z":112},{"name":"风起南碉楼","note":"两层的南碉楼与四层的北碉楼隔塘相望。","x":200,"y":-20,"z":46},{"name":"莫氏大宗祠","note":"三座祠堂在塘岸排开，青砖山墙之间铺着筒瓦。","x":-140,"y":-80,"z":46},{"name":"北闸门","note":"石额卡在两段老墙间，门内长巷尽头尽是树影。","x":-300,"y":0,"z":42},{"name":"村边洋楼","note":"从旧村巷道望过去，洋楼的外廊藏在树影里。","x":-220,"y":-260,"z":45}],"file":"art/huitong-c0bd2d1f40c2.bin","digest":"c0bd2d1f40c2ff808018fbb92934e9fe5e883b61347fc04796aa51a986023b05","length":3335688},{"city":"珠海","ea":"EA120","name":"淇澳红树林","key":"qiao","size":1920,"scale":1,"views":[{"yaw":28,"pitch":46,"zoom":1,"focusX":-45,"focusY":-45},{"yaw":28,"pitch":46,"zoom":1,"focusX":-45,"focusY":-45}],"limit":"沿主潮沟和斜堤复核，塘岸、潮滩和种植斑块按影像概括。旧塔、水尺、观鸟棚是保留的场景位置，未确认实物坐标。","marks":[{"name":"旧观鸟塔","note":"木塔高出林冠，交叉撑连接各层观鸟平台。","x":-120,"y":0,"z":98},{"name":"潮沟水尺","note":"红白刻度从木台上伸出来，来潮先沿主沟灌进脚下的支汊。","x":-40,"y":120,"z":44},{"name":"林间栈道","note":"木栈道沿林根转弯，潮水从成对的木桩之间通过。","x":60,"y":-200,"z":32}],"file":"art/qiao-1d2a29273400.bin","digest":"1d2a2927340099a4dbe684a7ac41307942f8dd59eae70f8903db5518fbe56e99","length":1864245},{"city":"珠海","ea":"EA121","name":"紫荆中学旧校","key":"xiangzhou","size":2880,"scale":1.5,"views":[{"yaw":12,"pitch":35,"zoom":1.56,"focusX":-78,"focusY":-12},{"yaw":5,"pitch":41,"zoom":1,"focusX":-49,"focusY":-14}],"limit":"凤凰北路旧校按翻修前布局保留露天篮球场、跑道和足球场。环桥进出口与后场连通待核。校外楼层和院口存在推定。","marks":[{"name":"一号教学楼","note":"底层柱子之间仍能望见跑道，楼上的灰白走廊一道道折向庭院。","x":-100,"y":-60,"z":79},{"name":"追梦","note":"红色台阶上，银带绕着高低错落的钢管，金球仍在上端。","x":-100,"y":20,"z":61},{"name":"二号教学楼","note":"白色廊柱间的黄色框线跨过两层，窗台留着雨痕。","x":-200,"y":40,"z":74},{"name":"旧体育馆","note":"三列采光窗沿屋面排开，转角的弧形竖窗映出树影。","x":20,"y":0,"z":56},{"name":"实验楼","note":"隔着庭院能望见折线走廊，实验楼紧挨着旧体育馆。","x":20,"y":100,"z":78},{"name":"篮球场","note":"跑道后方两片露天篮球场并排，两端共有四副篮架。","x":-20,"y":-300,"z":29}],"file":"art/xiangzhou-435db91016f8.bin","digest":"435db91016f873e32e092927edc271f5ca5082a032115ac0e4324a9ea12749c6","length":2601642},{"city":"珠海","ea":"EA122","name":"珠海二中","key":"erzhong","size":1920,"scale":1,"views":[{"yaw":-166,"pitch":41,"zoom":1,"focusX":0,"focusY":5},{"yaw":-179,"pitch":69,"zoom":1,"focusX":0,"focusY":0}],"limit":"人民东路本部按校园和街坊轮廓校核。饭堂、三号楼、中庭和三栋男宿有地图层数记录，缺少逐栋实测高度。山脚保留原画面坡度。","marks":[{"name":"人民东路校门","note":"斜立的校名石墙上嵌着金字，弧形雨棚旁设有横杆。","x":-140,"y":-260,"z":33},{"name":"体育馆钟楼","note":"红砖竖墙朝向操场，钟面下方留有架空层。","x":-180,"y":-80,"z":64},{"name":"天文球顶","note":"球壳接缝泛灰，圆台下方的弧廊环抱着校道转盘。","x":20,"y":0,"z":86},{"name":"中庭连廊","note":"两排教学楼之间树冠连成片，廊桥北端通到实验楼。","x":160,"y":0,"z":61},{"name":"图书馆","note":"斜椭圆挑檐围着图书馆，南面是饭堂的长圆屋顶。","x":40,"y":140,"z":53},{"name":"学生宿舍","note":"三排短楼沿坡错落，高架步道沿山脚连通各楼。","x":300,"y":160,"z":80}],"file":"art/erzhong-1e9470e169ea.bin","digest":"1e9470e169ea7db7fbcb8ab0591656d9625b536a4e7c9f57e490c435fbd6ec8c","length":2346187},{"city":"广州","ea":"EA037","name":"广州塔江岸","key":"canton","size":2880,"scale":1.5,"views":[{"yaw":31,"pitch":42,"zoom":1,"focusX":-15,"focusY":-37},{"yaw":26,"pitch":44,"zoom":1,"focusX":-4,"focusY":-22}],"limit":"按广州塔塔心对照，保留原作缩短的双岛关系。帆屏观察位在水池，不能作站位。江桥桥面高和通行权限未核。","marks":[{"name":"广州塔","note":"环形基座上方的钢网扭转收腰，塔冠环轨围绕红白桅杆。","x":0,"y":60,"z":241},{"name":"海心桥南端","note":"白色斜拱朝向广州塔，吊索落在通往二沙岛的弧形步道上。","x":-180,"y":-20,"z":21},{"name":"广州塔码头","note":"两道引桥接长趸船，候船棚外泊着双层游船。","x":100,"y":20,"z":20},{"name":"有轨电车站","note":"两排短雨棚夹住终点轨道，北侧停着一列电车。","x":200,"y":60,"z":22},{"name":"海心沙帆屏","note":"西侧看台朝着水舞台，帆屏分列两侧。","x":60,"y":-260,"z":11},{"name":"赤岗塔","note":"榕树上方露出九层挑檐，塔身八角，券窗深暗。","x":-80,"y":260,"z":74}],"file":"art/canton-49e8032c6a9b.bin","digest":"49e8032c6a9be77fcaaec2e5d9cf7992f1615e7d2298f346af20a45bec67c665","length":2830779},{"city":"广州","ea":"EA038","name":"沙面","key":"shamian","size":1920,"scale":1,"views":[{"yaw":16,"pitch":40,"zoom":1,"focusX":0,"focusY":-24},{"yaw":28,"pitch":45,"zoom":1,"focusX":0,"focusY":-24}],"limit":"按岛核对齐沙基涌与珠江两岸。原图压缩了岛上路序和部分桥头。沿岸堤高、排水口和桥面高程待核。","marks":[{"name":"沙面西桥","note":"三道砖拱横过沙基涌，石墩上还留着水痕。","x":0,"y":-120,"z":24},{"name":"汇丰旧址","note":"巨柱上方的西南角还立着一座覆绿的圆顶亭。","x":-100,"y":-60,"z":62},{"name":"露德圣母堂","note":"尖塔下露出一扇圆窗，两侧扶壁伸出树冠。","x":180,"y":-60,"z":70},{"name":"海关红楼","note":"红砖立面上部有两座白边尖阁，灰瓦覆盖外廊。","x":280,"y":-40,"z":64},{"name":"白天鹅宾馆","note":"临江白色楼身中部收窄，两翼向外展开。","x":-220,"y":120,"z":151},{"name":"南岸旧埠","note":"宽石阶沿堤下行，旧系缆桩排在两侧。","x":140,"y":120,"z":13}],"file":"art/shamian-4e95056a856c.bin","digest":"4e95056a856cc1e929fdbf072e89d076a7ae5d31660a917dfc46b85bacdc500d","length":1036007},{"city":"广州","ea":"EA039","name":"纺机厂","key":"textile","size":2880,"scale":1.5,"views":[{"yaw":-150,"pitch":34,"zoom":1,"focusX":-4,"focusY":12},{"yaw":-163,"pitch":40,"zoom":1,"focusX":-18,"focusY":13}],"limit":"厂心六点保留原画面相对位置。2022 年标注航拍与旧厂房方位有冲突，须单图复审。北部水渠常水状态未知。","marks":[{"name":"布配和机械车间","note":"三跨锯齿屋面并列，连续高窗朝北采光。","x":-100,"y":-120,"z":52},{"name":"机装车间","note":"屋脊上架着一道长天窗，发运门外可见旧轨槽。","x":-120,"y":20,"z":60},{"name":"装配车间","note":"宽跨厂房由三角屋架承托，旧机座排列在吊梁下方。","x":100,"y":-120,"z":62},{"name":"木模车间","note":"木梭和木管曾在这里成形。廊下几道木斜撑托着红瓦。","x":-120,"y":140,"z":42},{"name":"铆杆开料车间","note":"长料架沿着砖砌山墙一侧摆放。","x":120,"y":100,"z":48},{"name":"退火炉","note":"加煤口已经熏黑，旁边的鼓风机和两尊工人像留在炉前。","x":60,"y":0,"z":45}],"file":"art/textile-4d72d43445b0.bin","digest":"4d72d43445b0a6af1ce5070f5f8c3f9fe9780f2e38222d24e2826e555630f303","length":3297401},{"city":"深圳","ea":"EA040","name":"华强北","key":"huaqiang","size":2880,"scale":1.5,"views":[{"yaw":-27,"pitch":36,"zoom":1,"focusX":0,"focusY":-21},{"yaw":-18,"pitch":39,"zoom":1,"focusX":5,"focusY":-14}],"limit":"步行街轴线按同批矢量分片补全。六处主体沿用旧图压缩，周边部分街坊按同年代形态估建，地下出入口未实测。","marks":[{"name":"赛格广场","note":"塔楼削去四角，西侧是观光电梯，拆桅后的屋顶保留停机坪黄环。","x":160,"y":180,"z":254},{"name":"华强电子世界","note":"老商场的折面灯箱沿两条街转弯，连续卷闸下是沿街档口。","x":-160,"y":220,"z":70},{"name":"华强广场","note":"四座塔楼共用一片裙房，沿街一排招牌由屋面支架承托。","x":-160,"y":60,"z":167},{"name":"现代之窗","note":"巨屏向步行街弯折，背后以钢架连接裙房。","x":160,"y":-140,"z":155},{"name":"华强北站D1口","note":"弧形雨棚覆盖扶梯，出口朝着花池。","x":40,"y":20,"z":49},{"name":"街头钢琴","note":"钢琴摆在长椅前，黑白琴键朝向街面。","x":-20,"y":-140,"z":53}],"file":"art/huaqiang-93a20113c5c6.bin","digest":"93a20113c5c61d7703f2d076cc6e450431ebafac974ab0d1a74a0ae9ce2d8b34","length":3754364},{"city":"深圳","ea":"EA041","name":"盐田港","key":"yantian","size":2880,"scale":1.5,"views":[{"yaw":28,"pitch":38,"zoom":1,"focusX":0,"focusY":-30},{"yaw":26,"pitch":48,"zoom":1,"focusX":13,"focusY":-27}],"limit":"按中突堤西侧校核。东端、铁路与闸口的距离在原图有明显压缩。桥机吊臂不代表地面通路，码头标高未校准。","marks":[{"name":"突堤前沿岸桥","note":"臂架从突堤伸向海面，空吊具悬在钢索下，支腿跨过双轨。","x":-100,"y":140,"z":126},{"name":"东侧岸桥","note":"前大梁从铰点向上收起，臂顶拉索接回门架。","x":220,"y":20,"z":128},{"name":"堆场龙门吊","note":"两道横梁架在箱列上方，吊具下方是堆场通道。","x":-60,"y":40,"z":48},{"name":"冷藏箱插座架","note":"白色冻柜靠着插座架，叠层检修走台沿箱列排开。","x":100,"y":-120,"z":40},{"name":"平盐铁路装卸线","note":"几辆平车停在跨轨吊机下，靠山一侧是平盐铁路装卸线。","x":-140,"y":-220,"z":55},{"name":"进港闸棚","note":"连续闸棚下，查验亭按车道排列。","x":-200,"y":-120,"z":30}],"file":"art/yantian-0d5d467e4326.bin","digest":"0d5d467e4326eb14dec89fa66867207e99ee96b3f1c8ac16a8b1135b8d8ce9b6","length":1517683},{"city":"香港","ea":"EA064","name":"大澳","key":"taio","size":1920,"scale":1,"views":[{"yaw":-22,"pitch":36,"zoom":1,"focusX":-33,"focusY":-34},{"yaw":-19,"pitch":42,"zoom":1,"focusX":-12,"focusY":-48}],"limit":"以棚屋、河道和两座行人桥为参照。河岸与棚屋间距有压缩，栈道和桥面标高、潮位及棚脚承载待核。","marks":[{"name":"大涌桥","note":"大涌桥的蓝色门架横跨涌口，两侧斜链连到石墩。","x":-120,"y":60,"z":22},{"name":"新基大桥","note":"新基大桥两侧红栏随桥面拱起，桥下水道通向北面。","x":0,"y":-200,"z":30},{"name":"新基棚头","note":"晒台从铁皮屋檐下探出，外侧挂着晒架。","x":220,"y":-40,"z":46},{"name":"关帝古庙","note":"两进瓦顶上有脊饰，庙门前立着红柱。","x":-200,"y":-200,"z":44},{"name":"海滨码头","note":"长棚通向海口泊位，栈桥外端有系缆柱。","x":-260,"y":160,"z":34},{"name":"永安街铺屋","note":"街角屋顶有一只旧水箱，楼下短檐遮住临街铺面。","x":-20,"y":160,"z":47}],"file":"art/taio-003027a44a22.bin","digest":"003027a44a22cebf02f2e9dc25d59cf6f4681aca69c88391b444cf3656e17077","length":1599602}]
@@ -2351,7 +2420,7 @@ const pointers=new Map(),buttons=new Map(),hint=matchMedia('(pointer:fine)').mat
  :'单指拖动 · 双指缩放'
 const lowPower=navigator.hardwareConcurrency<=2||navigator.deviceMemory<=2
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-let current,worker,view,cam,mark=-1,tool='turn'
+let epoch=0,current,worker,view,cam,mark=-1,tool='turn'
 let ready=false,serial=0,pending,motion,buffer
 let showing=false,tick=6,timer=0,frame=0
 let replaying=false,pastTick=null
@@ -2421,7 +2490,7 @@ let detailTimer,detailUsed=false
 function dropDetail(release=false){
  clearTimeout(detailTimer)
  if(!detailIndex[current?.ea])return
- if(worker&&(release&&detailUsed||state.detail==='loading'))worker.postMessage({detail:'cancel',release})
+ if(worker&&(release&&detailUsed||state.detail==='loading'))worker.postMessage({detail:'cancel',epoch,release})
  if(release)detailUsed=false
  state.detail='base'
 }
@@ -2437,12 +2506,14 @@ function seekDetail(){
  detailTimer=setTimeout(()=>{
   if(!detailView())return
   detailUsed=true;state.detail='loading'
-  worker.postMessage({detail:'seek',serial,cam,url:new URL(index.file,document.baseURI).href,digest:index.digest})
+  worker.postMessage({detail:'seek',epoch,serial,cam,url:new URL(index.file,document.baseURI).href,digest:index.digest,spare:buffer},buffer?[buffer]:[])
+  buffer=null
  },120)
 }
 function showDetail(r){
  if(!detailView()||r.serial!==serial||state.detail!=='loading')return
  if(r.detail==='ready'){
+  buffer=r.pixels
   const image=new ImageData(new Uint8ClampedArray(r.pixels),cam.w,cam.h)
   canvas.getContext('2d').putImageData(image,0,0)
  }
@@ -2489,7 +2560,7 @@ function draw(){
   if(!level)motion.full=serial
   pending.start=performance.now()
  }
- worker.postMessage({view,w,h,mark,buffer,trial:trial.packet()},buffer?[buffer]:[])
+ worker.postMessage({epoch,view,w,h,mark,buffer,trial:trial.packet()},buffer?[buffer]:[])
  buffer=null
 }
 function present(r){
@@ -2526,7 +2597,7 @@ function change(){
 current=s
  menu(false)
  clearTimeout(detailTimer);detailUsed=false;state.detail="base"
- worker?.terminate()
+ epoch++
  ready=false;pending=cam=buffer=null;pointers.clear()
  delete state.focus;delete state.view
  delete state.error;state.ready=''
@@ -2547,17 +2618,24 @@ current=s
  showMark(-1,null)
  setView();refresh()
  if(!window.Worker||!window.DecompressionStream)return fail('请使用支持压缩流的浏览器')
- const owner=worker=new Worker(workerURL)
- owner.onerror=()=>{if(owner===worker)fail('绘制器启动失败')}
- owner.onmessage=({data:r})=>{
-  if(owner!==worker)return
-  if(r.detail)return showDetail(r)
-  if(r.error)return fail('未能加载 '+s.name+' · '+r.error)
-  if(r.loaded){ready=true;draw();return}
-  present(r)
+ if(!worker){
+  let owner
+  try{owner=worker=new Worker(workerURL)}catch{return fail('绘制器启动失败')}
+  owner.onerror=owner.onmessageerror=()=>{
+   if(owner!==worker)return
+   owner.terminate();worker=null;pending=null
+   fail('绘制器启动失败')
+  }
+  owner.onmessage=({data:r})=>{
+   if(owner!==worker||r.epoch!==epoch)return
+   if(r.detail)return showDetail(r)
+   if(r.error)return fail('未能加载 '+current.name+' · '+r.error)
+   if(r.loaded){ready=true;draw();return}
+   present(r)
+  }
  }
  const url=new URL(s.file,document.baseURI).href
- owner.postMessage({site:s,url})
+ worker.postMessage({site:s,url,epoch})
 }
 function zoom(f,fast=false){
  const next=clamp(view.zoom*f,Math.min(home().zoom,1),current.scale*4)
