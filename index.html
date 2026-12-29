@@ -355,7 +355,8 @@ dialog small{display:block;margin-top:10px;color:var(--dim)}
  <p>每刻为两小时，时钟显示时段中点。每月 30 天，一年 360 天，年末循环。天气按游戏日期和位置估算。切换地点保留时刻，播放只在本页推进。云、雨和明暗用于展示，不改动建筑、路面或存档。</p>
  <h3>灾害试演 · 本地</h3>
 <p>日月贝、紫荆中学旧校、珠海二中与沙面可选台风、暴雨、火灾，其他过程在「更多灾害」。点选后开始，可暂停、单步或看现场。海啸每步 5 分钟，其他过程每步 2 小时。换灾害保留现场，切图、离开或复原会清除这次试演。独立气象和五年回放使用各自的时钟。</p>
-<p>「选点起火」只点燃一棵树或一小块草地。火沿相连植被传播，干旱加快蔓延，降雨、积水和积雪能阻火。硬地、楼顶和水面不能直接点燃。叶片脱落后露出林下地面，焦痕跟随实际过火范围。一个环境格可以有多根投影柱。「明火」统计受影响的环境格，火情详情按柱计。</p>
+<p>「选点起火」点燃树根或草地下的一根植被细柱。单独点火时背景风沿图内横轴正向吹，风速 4 米每秒。火沿共边植被传播，干旱加速，雨雪和积水阻火。没有地面植被的装饰树不能点燃。尚未模拟飞火和室内火灾。</p>
+<p>「明火格」统计当前有火的环境格。火情详情显示燃烧中的物理细柱数和累计过火面积，单位为模型平方米。每四根细柱共用一根画面柱。点「看现场」可近看落叶、残桩和焦痕。每 14 小时暂停一次，仍有明火时点「继续」可沿原火线推进。</p>
 <p>台风可观察云墙、风眼和风向反转，强气旋不设风眼。显示时段累计雨量与场心峰值风速。蓝色表示积水，超过 12 厘米计入积水格。融雪时若无积雪会先降雪。沙尘与降灰能留下覆盖层。</p>
 <p>地震、滑坡、抬升、喷发等为假设条件。风暴潮、海啸和海岸沉降只在登记了外海入口的日月贝开放。高潮与海啸按外水连通和已登记的防护高度试算，不代表真实淹没或道路通行。图中水面、裂隙、岩浆及位移是模拟示意，结构完整度归零只计对应格，不推断整栋楼倒塌。</p>
 
@@ -1656,7 +1657,8 @@ function siteEvents(cells, cfg, random){
     phase=hour<8?'熔岩外溢':hot?'熔岩冷却':'凝固'
     detail='炽热 '+hot+' · 凝固 '+rock+' 格';break
   }
-  return {kind,kinds,hour,total,done:minutes>=total*60,phase,mm,wind,wet,peak,burning,burnt,damaged,collapsed,minIntegrity,ignition,storm,
+  const canContinue=kind==='fire'&&minutes>=total*60&&!!localFire?.live
+  return {kind,kinds,hour,total,done:minutes>=total*60,canContinue,phase,mm,wind,wet,peak,burning,burnt,damaged,collapsed,minIntegrity,ignition,storm,
    minutes,totalMinutes:total*60,stepMinutes:kind==='wave'?5:120,disabled,detail,shock,tide,wavePeak,vent,snowfall}
  }
  function reset(){
@@ -1683,7 +1685,10 @@ function siteEvents(cells, cfg, random){
   return step()
  }
  function step(){
-  if(minutes>=total*60)return summary()
+  if(minutes>=total*60){
+   if(kind==='fire'&&localFire?.live)total+=limits.fire
+   else return summary()
+  }
   if(shock)for(const c of cells)c.shaking=0
   mm=wind=shock=wavePeak=0
   const wave=kind==='wave',dt=wave?5:60,marine=coastal(kind)
@@ -1774,107 +1779,316 @@ function trialTrees({stems,soil,leaves,trunks,trace},rangesLength){
  check(pos===raw.length)
  return {stems,soil,leaves,trunks,byRun,splits}
 }
-// 试演火线只走当前图中能确认的地被和树根，按投影柱的实际格距计时。
-// 0 未燃，1 初燃，2 盛燃，3 将熄，4 余烟，5 炭化。楼基、水域和硬地没有传播边。
+function trialLayer(...args){
+const revision="green-1",assert=ok=>{if(!ok)throw Error("火线与地表不匹配")}
+function fireLayer(cells,counts,w,meters,read){
+ const lifespan=28/12,half=w/2,side=w/20,offset=side/2
+ const index=new Int32Array(side*side).fill(-1)
+ const key=(i,j)=>(j+offset)*side+i+offset
+ const id=c=>key(c.i,c.j)
+ const start=c=>(c.j*20+half-10)*w+c.i*20+half-10
+ const tile=n=>Math.floor((Math.floor(n/w)+10)/20)*side+Math.floor((n%w+10)/20)
+ const dirs=[1,-1,w,-w]
+ assert(cells.length===counts.length&&Number.isInteger(offset)&&meters>0)
+ for(const [i,c] of cells.entries()){
+  index[id(c)]=i
+  // 单位植被的燃料密度，绿地面积已由细柱数量决定。混凝土、路面不再贡献燃料。
+  c.fuel=counts[i] ? .8 : 0
+ }
+ let mask,state,current,hot
+ const fronts=[null,null],touch=[0,...dirs]
+ const load=()=>mask??=read()
+ const green=n=>!!(mask[n>>>3]&(1<<(n&7)))
+ const hazard=c=>c.bed||!c.fuel||c.rock||c.hot>0||c.depth>.12||c.snow>.2
+ function bind(s){
+  state=s
+  delete s.brush
+  mask=null;current=hot=null;fronts.fill(null)
+ }
+ function spent(b,n,c){
+  if(!b)return false
+  const a=n-start(c),bit=Math.floor(a/w)*20+a%w
+  return !!(b.bits[bit>>>5]&(1<<(bit&31)))
+ }
+ function mark(s,n,c,hour){
+  const k=id(c),a=n-start(c),bit=Math.floor(a/w)*20+a%w
+  if(!s.scars[k]){
+   s.scars[k]={bits:Array(13).fill(0),count:0}
+   s.tiles++
+   if(state.counts)state.counts.burnTiles=(state.counts.burnTiles??0)+1
+  }
+  if(state.counts)state.counts.burnColumns=(state.counts.burnColumns??0)+1
+  const b=s.scars[k]
+  b.bits[bit>>>5]|=1<<(bit&31);b.count++;b.hour=hour
+  c.burnt=false
+ }
+ function ignite(c,hour,position){
+  if(hazard(c))return false
+  load()
+  const base=start(c),prior=state.brush?.scars[id(c)]
+  let n=-1,best=Infinity
+  // 明确给出细柱时不挪点。旧自然事件只有格号，取本格最靠中心的未燃植被。
+  for(let y=0;y<20;y++)for(let x=0;x<20;x++){
+   const p=base+y*w+x
+   if(position&&(p%w-half!==position[0]||Math.floor(p/w)-half!==position[1]))continue
+   const d=(x-10)**2+(y-10)**2
+   if(d<best&&green(p)&&!spent(prior,p,c)){best=d;n=p}
+  }
+  if(n<0){if(!state.brush?.live.length)mask=null;return false}
+  const s=state.brush??={scars:{},live:[],front:[],tiles:0}
+  current=hot=null
+  mark(s,n,c,hour);s.live.push([n,lifespan]);c.fire=Math.max(c.fire,lifespan)
+  return true
+ }
+ // 与逐格风场同一坐标、风圈和暴露度。仅在火线有未燃邻柱时计算。
+ function winds(c,hour,natural,linkedMS){
+  const angle=natural.wind??[0,0],speed=natural.windMS??4
+  const norm=Math.hypot(...angle)||1
+  const base=[1,angle[0]*speed/norm,angle[1]*speed/norm],samples=[]
+  for(const e of natural.events??[])for(const p of e.samples??[]){
+   const x=c.i*20*meters/1000-p.x,y=c.j*20*meters/1000-p.y
+   const d=Math.hypot(x,y)
+   if(d>p.gale)continue
+   const v=linkedMS(p,d),k=v/((d||1)*Math.sqrt(1.09))
+   samples.push([p.fromS/3600-hour+1,p.untilS/3600-hour+1,v,(y-.3*x)*k,(-x-.3*y)*k])
+  }
+  if(!samples.length)return [base]
+  const cuts=[...new Set([0,1,...samples.flatMap(p=>p.slice(0,2))])].sort((a,b)=>a-b)
+  const rows=[]
+  for(let i=1;i<cuts.length;i++){
+   let best
+   for(const p of samples)if(p[0]<cuts[i]&&p[1]>cuts[i-1]&&(!best||p[2]>best[2]))best=p
+   rows.push([cuts[i],best?.[3]??base[1],best?.[4]??base[2]])
+  }
+  return rows
+ }
+ // 联验按整小时推进。手动试演中海啸只有五分钟，台风的风雨也可逐格变化。
+ function step(hour,natural,frontier,linkedMS,manual){
+  const s=state.brush
+  if(!s?.live.length)return
+  const period=manual?.hours??1
+  assert(period>0&&period<=1)
+  load()
+  const q=frontier(),ends=new Map(),arrivals=new Map(),wind=new Map(),columns=new Map()
+  const progress=new Map(s.front),next=[]
+  const rain=natural.rainMm??0
+  const rainfall=c=>manual?.rainAt?manual.rainAt(c):rain
+  fronts[(hour-1)%2]={hour,columns}
+  // 上一小时的余时只决定熄灭时刻。风向变化后只对剩下的距离积分。
+  for(const [n,left] of s.live){
+   const c=cells[index[tile(n)]]
+   c.fire=0;c.burnt=true
+   if(rainfall(c)<4&&!hazard(c)){ends.set(n,left);q.push(n,0)}
+  }
+  q.visit((n,t)=>{
+   const c=cells[index[tile(n)]]
+   if(t>0){
+    if(arrivals.get(n)!==t||spent(s.scars[id(c)],n,c))return
+    mark(s,n,c,hour)
+    ends.set(n,t+lifespan)
+   }
+   const end=ends.get(n),until=Math.min(period,end)
+   columns.set(n,[t*3600,until*3600])
+   if(end>period){c.fire=Math.max(c.fire,end-period);c.burnt=false}
+   for(let d=0;d<4;d++){
+    const p=n+dirs[d]
+    if(!green(p))continue
+    const to=cells[index[tile(p)]]
+    if(hazard(to)||rainfall(to)>=4||spent(s.scars[id(to)],p,to))continue
+    if(!wind.has(c))wind.set(c,manual?.windAt?[[period,...manual.windAt(c)]]:winds(c,hour,natural,linkedMS))
+    const slope=Math.max(-.4,Math.min(.4,(to.elevation-c.elevation)/(20*meters)))
+    const speed=4.5*(.35+.8*to.fuel)*(1+1.8*to.dry)*Math.exp(slope)*(1-rainfall(to)/4)
+    const edge=n*4+d
+    let dist=progress.get(edge)??meters,at=t
+    for(const [stop,x,y] of wind.get(c)){
+     if(stop<=at)continue
+     const along=[x,-x,y,-y][d]
+     const rate=speed*Math.exp(.6*Math.max(-1,Math.min(1,along/12)))
+     const dt=Math.min(stop,until)-at
+     if(dist<=rate*dt){
+      at=Math.min(until,at+dist/rate);dist=0;break
+     }
+     dist-=rate*dt;at+=dt
+     if(at>=until)break
+    }
+    if(!dist){
+     if(at<(arrivals.get(p)??Infinity)){arrivals.set(p,at);q.push(p,at)}
+    }else if(end>period)next.push([edge,dist])
+   }
+  })
+  s.live=[]
+  for(const [n,t] of ends)if(t>period)s.live.push([n,t-period])
+  s.front=next.filter(([edge])=>!ends.has(Math.floor(edge/4)+dirs[edge%4]))
+  current=hot=null
+  if(!s.live.length)mask=null
+  return columns
+ }
+ function grow(c,hour,growth){
+  const s=state.brush,k=id(c),b=s?.scars[k]
+  if(!b)return
+  if(c.fire||hour-b.hour<720||growth<=.1||c.rock){c.burnt=!c.fire;return}
+  delete s.scars[k]
+  c.burnt=false
+  if(--s.tiles===0)delete state.brush
+ }
+ // 同格的远处草火不会封路。只查实际路点和一步内紧邻的火柱，不能穿过隔离带。
+ function near(u,v,hour,a=0,b=3600){
+  const frame=fronts[(hour-1)%2]
+  if(frame?.hour!==hour)return null
+  const n=(v+half)*w+u+half
+  let at=null
+  for(const d of touch){
+   const r=frame.columns.get(n+d)
+   if(r&&r[0]<b&&r[1]>a)at=Math.min(at??Infinity,Math.max(a,r[0]))
+  }
+  return at
+ }
+ function burning(u,v){
+  const list=state.brush?.live
+  if(!list?.length)return false
+  const n=(v+half)*w+u+half
+  if(current!==list){current=list;hot=new Set(list.map(x=>x[0]))}
+  return touch.some(d=>hot.has(n+d))
+ }
+ const active=hour=>fronts[(hour-1)%2]?.hour===hour&&fronts[(hour-1)%2].columns.size>0
+ function clearHour(hour){
+  fronts[(hour-1)%2]=null
+ }
+ function remaining(c){
+  const k=id(c),b=state.brush?.scars[k]
+  return b?1-b.count/counts[index[k]]:1
+ }
+ return {bind,ignite,step,grow,near,burning,active,remaining,clearHour,revision}
+}
+return fireLayer(...args)}
+function frontier(){
+    const heap=[];
+    function push(c,t){
+      let i=heap.length;
+      while(i){
+        const p=(i-1)>>1;
+        if(heap[p].t<=t)break;
+        heap[i]=heap[p];i=p;
+      }
+      heap[i]={c,t};
+    }
+    function visit(fn){
+      while(heap.length){
+        const head=heap[0],last=heap.pop();
+        if(heap.length){
+          let i=0;
+          while(2*i+1<heap.length){
+            let j=2*i+1;
+            if(j+1<heap.length&&heap[j+1].t<heap[j].t)j++;
+            if(heap[j].t>=last.t)break;
+            heap[i]=heap[j];i=j;
+          }
+          heap[i]=last;
+        }
+        fn(head.c,head.t);
+      }
+    }
+    return {push,visit};
+  }
+
+// 传播与火势读数用物理细柱。两行两列细柱共用一个展示柱，只有显示时才合并。
 function trialFire(scene,cells,data){
- const {area,cover,width,columns,ranges}=scene
- const heat=new Uint8Array(area.length),active=new Map(),queue=new Map(),smoke=new Map()
- const affected=new Set(),fuelled=cells.map(()=>[])
- const delta=[1,-1,width,-width],spacing=data.cellMeters/10
- let clock=0,chosen=-1,origin=-1,scarCount=0
- for(let n=0;n<cover.length;n++)if(cover[n]&12){
-  const i=area[n]-1
-  if(i>=0&&cells[i].fuel>0&&!cells[i].bed&&cells[i].structure!=='bridge')fuelled[i].push(n)
+ const {area,cover,width}=scene,bits=data.grass
+ const w=Math.sqrt(bits.length*8),half=w/2,pad=width-half
+ if(!Number.isInteger(half)||half%20||pad<0||pad%2||w!==20*(1+Math.sqrt(2*cells.length-1)))throw Error('火线画幅不符')
+ const spacing=data.cellMeters/20,counts=new Uint16Array(cells.length)
+ const heat=new Uint8Array(area.length),active=new Map(),affected=new Set(),smoke=new Map()
+ const green=n=>bits[n>>>3]&(1<<(n&7))
+ const projected=n=>((Math.floor(n/w)+pad)>>1)*width+(((n%w)+pad)>>1)
+ for(let i=0;i<bits.length;i++)if(bits[i]){
+  for(let j=0;j<8;j++)if(bits[i]&(1<<j)){
+   const k=area[projected(8*i+j)]
+   if(!k||cells[k-1].bed)throw Error('植被越出陆地')
+   counts[k-1]++
+  }
  }
- function valid(n){
-  if(n<0||!(cover[n]&12)||heat[n])return false
+ const layer=trialLayer(cells,counts,w,spacing,()=>bits)
+ const state={},positions=cells.map(()=>[])
+ const offsets=[0,1,w,w+1]
+ let chosen=-1,origin=-1,clock=0,step=0
+ function start(n){return (2*Math.floor(n/width)-pad)*w+2*(n%width)-pad}
+ // 树冠命中由画笔还原到原树根。每根投影柱只能手动点一次，禁止向旁边吸附。
+ function candidate(n){
+  if(!(cover[n]&12)||!area[n]||heat[n])return -1
   const c=cells[area[n]-1]
-  return c&&c.fuel>0&&!c.bed&&c.structure!=='bridge'&&!c.rock&&!c.hot&&c.snow<=.2&&c.depth<=.12
+  if(!c.fuel||c.bed||c.structure==='bridge'||c.rock||c.hot||c.snow>.2||c.depth>.12)return -1
+  const base=start(n)
+  for(const d of offsets){
+   const p=base+d
+   if(green(p))return p
+  }
+  return -1
  }
- function accept(i){return fuelled[i].some(valid)}
+ for(let n=0;n<area.length;n++)if(area[n]&&(cover[n]&12)){
+  const a=start(n)
+  if(offsets.some(d=>green(a+d)))positions[area[n]-1].push(n)
+ }
+ function accept(i){return positions[i].some(n=>candidate(n)>=0)}
  function select(n){
-  chosen=valid(n)?n:-1
-  return chosen>=0?area[n]-1:null
+  chosen=candidate(n)>=0?n:-1
+  return chosen<0?null:area[n]-1
  }
  function sample(){
-  // 同一处初始树丛供两种机位观察。失效后就近找未烧过的植被。
-  const [u,v]={EA117:[120,78],EA121:[-42,290],EA122:[-180,240],EA038:[-180,0]}[data.id]
+  const [u,v]={EA117:[120,78],EA121:[-42,290],EA122:[20,40],EA038:[-180,0]}[data.id]
   let best=Infinity,point=-1
-  for(const row of fuelled)for(const n of row)if(valid(n)){
+  for(const row of positions)for(const n of row){
    const x=2*(n%width)-width-u,y=2*Math.floor(n/width)-width-v
-   const rank=x*x+y*y+(cover[n]&8?0:80)
-   if(rank<best){best=rank;point=n}
+   const rank=x*x+y*y+(data.id==='EA122'||cover[n]&8?0:80)
+   if(rank<best&&candidate(n)>=0){best=rank;point=n}
   }
   return select(point)
  }
- function light(n){
-  const j=area[n]-1,c=cells[j],woody=!!(cover[n]&8)
-  // 仅作游戏参数。树木燃烧比地被持久，火势不再随切换情景重新计龄。
-  const life=woody?42:28
-  heat[n]=1
-  active.set(n,{start:clock,end:clock+life})
-  affected.add(j)
-  const m=ranges[columns[n]&0xffffff]&127
-  const forest=data.id==='EA117'&&(m===16||m===19)
-  for(const d of delta){
-   if(d===1&&n%width===width-1||d===-1&&n%width===0)continue
-   const next=n+d
-   if(!valid(next))continue
-   const to=cells[area[next]-1]
-   const uphill=Math.max(-.4,Math.min(.4,(to.elevation-c.elevation)/data.cellMeters))
-   const wind=Math.min(1,Math.max(-1,d===1?c.wx:d===-1?-c.wx:d===width?c.wy:-c.wy))
-   const variation=.8+(Math.imul(next^(next>>>9),0x9e3779b1)>>>24)/640
-   const speed=(forest?9:4.5)*(.35+.8*to.fuel)*(1+1.8*to.dry)*Math.exp(uphill+wind*.6)*variation
-   const wait=Math.ceil(12*spacing/speed)
-   if(wait>life)continue
-   const time=clock+wait
-   if(!queue.has(time))queue.set(time,[])
-   queue.get(time).push(n,next)
-  }
- }
  function ignite(i){
-  const n=area[chosen]===i+1&&valid(chosen)?chosen:fuelled[i].find(valid)
-  if(n==null)throw Error('起火点失效')
-  origin=n;chosen=-1;light(n)
+  const n=chosen>=0?chosen:positions[i].find(n=>candidate(n)>=0)
+  const p=candidate(n)
+  if(p<0||area[n]!==i+1||!layer.ignite(cells[i],step+1,[p%w-half,Math.floor(p/w)-half]))throw Error('起火点失效')
+  origin=n;chosen=-1;affected.add(i);heat[n]=1;smoke.delete(n)
+  active.set(n,clock+28)
  }
  function before(){
-  // 引擎保留水、风、冰雪和结构结算。不能再把细部火点当成整格火源传播第二次。
-  for(const j of affected){cells[j].fire=0;cells[j].burnt=false}
+  // 通用情景只更新风雨、水位和地面。清掉粗格火标志，防止由第二套整格规则重复传播。
+  for(const i of affected){cells[i].fire=0;cells[i].burnt=false}
  }
  function after(minutes,kind,rainMm){
-  // 台风降雨随当地风场变化，风眼里的读数不能替整个沙盒决定灭火。
-  const wet=c=>kind==='typhoon'?1+22*c.wind**2>=4:rainMm*60/minutes>=4
-  for(let tick=0;tick<minutes;tick+=5){
-   clock++
-   if(!active.size&&!smoke.size&&!queue.size)continue
-   const events=queue.get(clock)
-   queue.delete(clock)
-   if(events)for(let k=0;k<events.length;k+=2){
-    const n=events[k],next=events[k+1],c=cells[area[n]-1]
-    if(active.has(n)&&!wet(c)&&c.depth<=.12&&c.snow<=.2&&!c.hot&&!c.rock&&valid(next)&&!wet(cells[area[next]-1]))light(next)
-   }
-   for(const [n,until] of smoke)if(clock>=until||wet(cells[area[n]-1])){smoke.delete(n);heat[n]=5}
-   for(const [n,r] of active){
-    const c=cells[area[n]-1],rain=wet(c)
-    if(clock>=r.end||c.depth>.12||c.snow>.2||rain||c.hot||c.rock){
-     active.delete(n);scarCount++
-     heat[n]=rain?5:4
-     if(!rain)smoke.set(n,clock+12)
-    }else heat[n]=r.end-clock<=8?3:clock-r.start<6?1:2
-   }
+  const hours=minutes/60,storm=kind==='typhoon'||kind==='cyclone'
+  const rainAt=c=>kind==='typhoon'&&rainMm>0?1+22*c.wind**2:rainMm/hours
+  const windAt=storm?c=>[40*c.wx,40*c.wy]:undefined
+  // 独立点火示例与二中联验用同一背景风。没有启动五年气象日历。
+  layer.step(++step,{wind:[1,0],windMS:4},frontier,null,{hours,rainAt,windAt})
+  clock+=minutes/5
+  const last=new Map(active)
+  active.clear()
+  for(const [p,left] of state.brush?.live??[]){
+   const n=projected(p)
+   affected.add(area[n]-1)
+   active.set(n,Math.max(active.get(n)??0,clock+12*left))
   }
-  for(const j of affected)cells[j].burnt=true
-  for(const [n,r] of active){
-   const c=cells[area[n]-1]
-   c.burnt=false;c.fire=Math.max(c.fire,(r.end-clock)/12)
+  for(const [n,end] of last)if(!active.has(n)){
+   heat[n]=4;smoke.set(n,Math.min(clock,end)+12)
   }
+  for(const [n,end] of smoke)if(clock>=end||rainAt(cells[area[n]-1])>=4){
+   smoke.delete(n);heat[n]=5
+  }
+  for(const [n,end] of active){
+   smoke.delete(n)
+   heat[n]=end-clock<=5?3:end-clock<=23?2:1
+  }
+  for(const i of affected)cells[i].burnt=!cells[i].fire
  }
  function reset(){
-  heat.fill(0);active.clear();queue.clear();smoke.clear();affected.clear()
-  clock=scarCount=0;origin=chosen=-1
+  layer.bind(state);state.counts={}
+  heat.fill(0);active.clear();smoke.clear();affected.clear()
+  clock=step=0;origin=chosen=-1
  }
+ reset()
  return {accept,select,sample,ignite,before,after,reset,heat,active,
-  get origin(){return origin},get scars(){return scarCount},get clock(){return clock}}
+  get origin(){return origin},get clock(){return clock},get live(){return state.brush?.live.length??0},
+  get scars(){return (state.counts.burnColumns??0)-this.live},get footprint(){return state.brush?.scars}}
 }
 
 // 只有试演才解码当前场景的每层归属。画笔保留投影柱的原始段，复原无需重新下载。
@@ -1971,8 +2185,9 @@ function trialPaint(scene){
   if(kind==='fire'){
    const n=fire.active.size?fire.active.keys().next().value:fire.origin
    if(n>=0)focus=point(n)
-   state.fireColumns=fire.active.size;state.burntColumns=fire.scars
-   state.detail='燃烧 '+fire.active.size+' 柱 · 焦痕 '+fire.scars+' 柱'
+   state.fireColumns=fire.live;state.burntColumns=fire.scars
+   state.burnArea=(fire.live+fire.scars)*(scene.cellMeters/20)**2
+   state.detail='明火 '+fire.live+' 柱 · 过火 '+Number(state.burnArea.toFixed(1))+' m²'
   }
  }
  function pick(x,y){
@@ -2091,12 +2306,17 @@ async function trialDraw(d,cam){
  try{
   if(localTrial?.epoch!==cmd.epoch){
    localTrial=null
-   const res=await fetch(cmd.url)
-   if(!res.ok)throw Error('试演包加载失败')
-   const bytes=await res.arrayBuffer()
-   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')
-   if(digest!==cmd.digest)throw Error('试演包校验失败')
-   const {data,rows,canopy}=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+   async function payload(meta,green){
+    const res=await fetch(meta.url)
+    if(!res.ok)throw Error('试演包加载失败')
+    const bytes=await res.arrayBuffer()
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')
+    if(digest!==meta.digest)throw Error('试演包校验失败')
+    const result=new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')))
+    return green?new Uint8Array(await result.arrayBuffer()):result.json()
+   }
+   const [{data,rows,canopy},grass]=await Promise.all([payload(cmd),payload(cmd.green,true)])
+   data.grass=grass
    if(data.artHash!==site.digest||data.id!==site.ea)throw Error('试演与场景版本不匹配')
    const scene=trialScene(site,model,data,rows,canopy)
    const state=scene.sim.reset()
@@ -2112,7 +2332,7 @@ async function trialDraw(d,cam){
     let index
     if(cmd.action==='fire'){
      index=cmd.point?paint.pick(...cmd.point):session.fire.sample()
-     if(index==null)session.note=cmd.point?'请选择干燥的树木或草地。道路、屋顶和水面不能起火。':'没有可用火点，请先复原。'
+     if(index==null)session.note=cmd.point?'这里没有可点燃的地表植被，请另选干燥草地或树丛。':'没有可用火点，请先复原。'
     }
     if(index!==null)session.state=sim.start(cmd.action,index)
    }
@@ -3111,8 +3331,8 @@ function setupTrial(manifest){
  function controls(){
   const s=latest?.state,busy=state.trialBusy==='yes'
   $('trialPlay').textContent=playing?'暂停':'继续'
-  $('trialPlay').disabled=!playing&&(busy||!s||s.done)
-  $('trialStep').disabled=busy||!s||s.done
+  $('trialPlay').disabled=!playing&&(busy||!s||s.done&&!s.canContinue)
+  $('trialStep').disabled=busy||!s||s.done&&!s.canContinue
   $('trialPick').disabled=busy||!s
   more.disabled=busy||!s
   $('trialStep').textContent=s?.stepMinutes===5?'+5分':'+2h'
@@ -3149,7 +3369,8 @@ function setupTrial(manifest){
   if(!manifest[current.ea]||active&&!state.trialError)return
   mode(false)
   const meta=manifest[current.ea]
-  entry={epoch:++epoch,digest:meta.digest,url:new URL(meta.file,document.baseURI).href}
+  entry={epoch:++epoch,digest:meta.digest,url:new URL(meta.file,document.baseURI).href,
+   green:{digest:meta.green.digest,url:new URL(meta.green.file,document.baseURI).href}}
   active=true
   state.mode='trial';state.trialBusy='yes'
   panel.hidden=false;pressed(toggle,true);pressed($('artMode'),false)
@@ -3230,7 +3451,7 @@ function setupTrial(manifest){
   $('trialCollapsed').textContent=s.collapsed
   const special=['eruption','ash','wave','surge','shore','quake','tectonic','slide','chain'].includes(s.kind)
   const label=more.querySelector('[value="'+s.kind+'"]')?.textContent
-  const tail=s.done?'本轮结束，可接续灾害':s.kind==='fire'?'树木和草地可燃，硬地隔火':
+  const tail=s.canContinue?'仍有明火，可继续或降雨':s.done?'本轮结束，可接续灾害':s.kind==='fire'?'背景风 4 m/s · 硬地隔火':
     special?'压力测试，不代表当地风险':'换灾害保留影响'
   $('trialTip').textContent=result.note||(!s.kind?'选灾害开始，切图复原。海岸事件仅日月贝。':
     (label?label+' · ':'')+tail)
@@ -3256,7 +3477,7 @@ function setupTrial(manifest){
  }
  $('trialPick').onclick=()=>{
   stop();clickPick(!pointing)
-  $('trialTip').textContent=pointing?'请点一棵树或一块干草地。屋顶和硬地不能起火。':'已取消选点。'
+  $('trialTip').textContent=pointing?'请点干燥的草地或有地表植被的树丛。':'已取消选点。'
  }
  stage.addEventListener('pointerdown',e=>{
   if(!active||!pointing||e.target.closest('button')||e.pointerType==='mouse'&&e.button===2)return
@@ -3276,7 +3497,7 @@ function setupTrial(manifest){
  return {get active(){return active},enter,leave,site,packet,shown}
 }
 
-const trial=setupTrial({"EA117":{"file":"trial/yueli-ebaa00a34752.bin","digest":"ebaa00a3475253d57d2ea5bbac4af01ac4ea04bf8a959b7566ec4688ddfe8cb1"},"EA121":{"file":"trial/xiangzhou-ebb8ab4628d0.bin","digest":"ebb8ab4628d06ccf4def8c3a4e5aec3101dedc618e262a2e4a19480010526f61"},"EA122":{"file":"trial/erzhong-e782c37b5c6f.bin","digest":"e782c37b5c6fe2bd2a720193454017159031b6dffc6b242611024ab491785ee2"},"EA038":{"file":"trial/shamian-600b3ae659d2.bin","digest":"600b3ae659d28547dcd84786b1a66bc1e11923b4bcffc6df94e0892fb653667a"}})
+const trial=setupTrial({"EA117":{"file":"trial/yueli-ebaa00a34752.bin","digest":"ebaa00a3475253d57d2ea5bbac4af01ac4ea04bf8a959b7566ec4688ddfe8cb1","green":{"file":"fire/yueli-907002ba2848.bin","digest":"907002ba28488a486d063f769000a000886671ddd7d26e77d4b6ede353a041c7"}},"EA121":{"file":"trial/xiangzhou-ebb8ab4628d0.bin","digest":"ebb8ab4628d06ccf4def8c3a4e5aec3101dedc618e262a2e4a19480010526f61","green":{"file":"fire/xiangzhou-1cd27479ffab.bin","digest":"1cd27479ffabe50e141bcf7dd475da1757dd6867e10de1a755d7993666d3bc53"}},"EA122":{"file":"trial/erzhong-e782c37b5c6f.bin","digest":"e782c37b5c6fe2bd2a720193454017159031b6dffc6b242611024ab491785ee2","green":{"file":"fire/erzhong-3f7fe2193ec7.bin","digest":"3f7fe2193ec7a8ecaedf21f325aa37437adc920177c7cebf45a3e2434655bb14"}},"EA038":{"file":"trial/shamian-600b3ae659d2.bin","digest":"600b3ae659d28547dcd84786b1a66bc1e11923b4bcffc6df94e0892fb653667a","green":{"file":"fire/shamian-e11722035c95.bin","digest":"e11722035c957328535fb93a7d66970eb519d90ab371a16243a0580910435236"}}})
 window.onhashchange=change
 change()
 if(new URLSearchParams(location.search).get('mode')==='trial')trial.enter()
