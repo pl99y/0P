@@ -663,7 +663,152 @@ function trialFrame(cam,out,hits,scene){
  }
 }
 
- return {render,trialFrame,columns,ranges,top:(x,y)=>columns[((x+center)>>1)+((y+center)>>1)*stride]>>>24,
+ 'use strict'
+// 仅显示。所有坐标对应原图的有符号细柱，原视野以外没有新建区域。
+function nativeScene(){
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+ 
+ const limit=6*1024*1024,epsilon=1e-9
+ function unpack(meta,id,buf){
+  const N=meta.tile**2,words=new Uint32Array(buf)
+  if(words.byteLength!==meta.tiles[id][2])throw Error('分块长度不符')
+  const head=words.subarray(0,N+1),segments=words.subarray(N+1)
+  let p=0,m=0
+  for(let i=0;i<=N;i++){
+   const v=head[i]
+   head[i]=(v&0xff000000)|p;p+=v&0xffffff
+   m=Math.max(m,v>>>24)
+  }
+  if(p!==segments.length||m!==meta.tiles[id][0])throw Error('分块缺段')
+  return {head,segments,bytes:words.byteLength}
+ }
+ function close(cam){return cam.w/cam.scale<=405&&cam.scale>=1}
+ function select(meta,cam){
+  const {tile:T,tiles:info,M,size}=meta
+  const {focusX:x,focusY:y,c,s,w,h,scale,rise,lift}=cam
+  const A=(w*.5+1)/scale,B=(h*.5+1)/scale/rise,R=T/2
+  const a=Math.abs(c),b=Math.abs(s),r=R*(a+b),keys=[]
+  // 分离轴测试：地块在屏幕横纵方向与可视矩形相交，同时也在两条地理轴上相交。
+  // 用每块原柱最高点放宽近侧边界，保留高层与跨海桥的投影。
+  for(let k=0;k<info.length;k++){
+   if(!info[k])continue
+   const u=k%M*T+R-size/2-x,v=Math.floor(k/M)*T+R-size/2-y
+   if(Math.abs(u*c-v*s)>A+r)continue
+   const zd=info[k][0]*lift/rise,depth=u*s+v*c
+   if(depth< -B-r||depth>B+zd+r)continue
+   if(Math.abs(u-s*zd/2)>R+a*A+b*(B+zd/2)||Math.abs(v-c*zd/2)>R+b*A+a*(B+zd/2))continue
+   keys.push(k)
+  }
+  return keys
+ }
+ // 按射线实际穿过的区间积分。切换分块只换数组，不重置像素高度、射线位置或阴影。
+ function draw(meta,chunks,cam,hits,out=new Uint32Array(cam.w*cam.h)){
+  const {w,h,s,c,rise,lift,scale,focusX,focusY}=cam
+  const wall=table(Math.round(28-6*s+5*c)),vertical=scale*lift,forward=scale*rise
+  const near=(h*.5+meta.maximum*vertical+1)/forward,far=(-h*.5-1)/forward
+  const {size,tile:T,M}=meta,center=size/2
+  const sx=s<0?1:-1,sy=c<0?1:-1
+  const tx=Math.abs(s)<epsilon?Infinity:Math.abs(1/s),ty=Math.abs(c)<epsilon?Infinity:Math.abs(1/c)
+  const mid=h*.5-.5
+  out.fill(0)
+  if(hits)hits.fill(0)
+  for(let u=0;u<w;u++){
+   const dx=(u+.5-w/2)/scale
+   const fx=focusX+center+c*dx+s*near,fy=focusY+center-s*dx+c*near
+   let x=Math.floor(fx),y=Math.floor(fy),bottom=h
+   let ax=tx===Infinity?Infinity:(sx===1?x+1-fx:fx-x)*tx
+   let ay=ty===Infinity?Infinity:(sy===1?y+1-fy:fy-y)*ty
+   let prev=-1,chunk=null,ix=0,iy=0
+   for(let t=near;t>far&&bottom>0;){
+    const X=x,Y=y,t0=t,zx=ax<=ay,zy=ay<=ax
+    t=near-Math.min(ax,ay)
+    if(zx){ax+=tx;x+=sx}
+    if(zy){ay+=ty;y+=sy}
+    if(t0-t<epsilon||X<0||Y<0||X>=size||Y>=size)continue
+    if(X<ix||Y<iy||X>=ix+T||Y>=iy+T||prev<0){
+     const a=X/T|0,b=Y/T|0
+     prev=a+M*b;chunk=chunks[prev];ix=a*T;iy=b*T
+    }
+    if(!chunk)continue
+    const n=X-ix+(Y-iy)*T,cols=chunk.head,col=cols[n],height=col>>>24
+    if(!height)continue
+    const back=mid+t*forward
+    if(back-height*vertical>bottom-1)continue
+    const front=mid+t0*forward,start=col&0xffffff
+    const seg=chunk.segments,last=(cols[n+1]&0xffffff)-1
+    if(start===last){
+     const v=seg[start],rgb=roof[(v&255)|((v>>>16)&0xff00)]
+     const top=Math.max(0,Math.ceil(back-height*vertical))
+     while(bottom>top){
+      const k=(--bottom)*w+u
+      if(!out[k]){out[k]=rgb;if(hits)hits[k]=1+X+Y*size}
+     }
+     continue
+    }
+    for(let j=last;j>=start;j--){
+     const v=seg[j],z=v>>>8&255
+     const top=Math.max(0,Math.ceil(back-z*vertical))
+     if(top>=bottom)break
+     const split=Math.ceil(front-z*vertical)
+     const stop=j===start?bottom:Math.min(bottom,Math.ceil(front-(v>>>16&255)*vertical))
+     const tone=(v&255)|((v>>>16)&0xff00)
+     for(let r=top;r<stop;r++){
+      const k=r*w+u
+      if(!out[k]){out[k]=r<split?roof[tone]:wall[tone];if(hits)hits[k]=1+X+Y*size}
+     }
+     if(stop===bottom)bottom=top
+    }
+    while(bottom>0&&out[(bottom-1)*w+u])bottom--
+   }
+  }
+  return out
+ }
+ function cache(meta,fetchTile,capacity=limit){
+  const chunks=new Array(meta.tiles.length),lru=new Map()
+  let resident=0,peak=0,epoch=0,evictions=0,calls=0,bytes=0,flight=null
+  function clear(){
+   epoch++;flight?.abort();flight=null;lru.clear();chunks.fill(null);resident=0
+  }
+  function info(){return {resident,peak,evictions,calls,bytes,held:lru.size}}
+  function has(keys){return keys.every(k=>!!chunks[k])}
+  function cancel(){epoch++;flight?.abort();flight=null}
+  async function load(keys){
+   cancel()
+   const total=keys.reduce((a,k)=>a+meta.tiles[k][2],0)
+   if(total>capacity){clear();return false}
+   const ticket=epoch,controller=flight=new AbortController(),keep=new Set(keys)
+   for(const id of keys)if(chunks[id]){lru.delete(id);lru.set(id,1)}
+   const pending=keys.filter(k=>!chunks[k])
+   let need=resident+pending.reduce((v,k)=>v+meta.tiles[k][2],0)
+   for(const id of lru.keys()){
+    if(need<=capacity)break
+    if(keep.has(id))continue
+    resident-=chunks[id].bytes;need-=chunks[id].bytes
+    lru.delete(id);chunks[id]=null;evictions++
+   }
+   async function take(){
+    while(ticket===epoch&&pending.length){
+     const id=pending.shift()
+     calls++
+     const buffer=await fetchTile(id,meta.tiles[id],controller.signal)
+     if(ticket!==epoch)return
+     const next=unpack(meta,id,buffer)
+     resident+=next.bytes;peak=Math.max(peak,resident)
+     bytes+=meta.tiles[id][1];lru.set(id,1);chunks[id]=next
+    }
+   }
+   try{await Promise.all([take(),take(),take()])}
+   catch(e){if(ticket!==epoch)return false;cancel();throw e}
+   if(ticket!==epoch)return false
+   flight=null
+   return has(keys)
+  }
+  return {info,clear,cancel,load,has,chunks}
+ }
+ return {close,select,unpack,cache,draw,limit}
+}
+
+ return {nativeScene,render,trialFrame,columns,ranges,top:(x,y)=>columns[((x+center)>>1)+((y+center)>>1)*stride]>>>24,
    hit(cam){return drawHits(cam,0,cam.w,new Uint32Array(cam.w*cam.h))}}
 }
 function viewCamera(view,w,h,mapScale){
@@ -1858,9 +2003,62 @@ async function trialDraw(d,cam){
  }
 }
 
+// 复用画图 Worker。只在本次相机仍有效时交付一张完整的细柱图。
+let fineVersion=0,fineIndex,finePainter,fineCache,finePacks
+async function fineRead(url,sha,signal){
+ const response=await fetch(url,{signal})
+ if(!response.ok)throw Error('缺少近景')
+ const data=await response.arrayBuffer()
+ const a=new Uint8Array(await crypto.subtle.digest('SHA-256',data))
+ if(Array.from(a,x=>x.toString(16).padStart(2,'0')).join('')!==sha)throw Error('近景校验失败')
+ return data
+}
+async function fineFrame(d){
+ const version=++fineVersion
+ fineCache?.cancel()
+ finePacks=null
+ if(d.detail==='cancel'){
+  if(d.release)fineCache?.clear()
+  return
+ }
+ const {serial,cam,url,digest}=d
+ try{
+  if(!fineCache){
+   fineIndex??=fineRead(url,digest).then(data=>{
+    const m=JSON.parse(new TextDecoder().decode(data))
+    if(m.base!==site.digest||m.size!==site.size)throw Error('近景底图不符')
+    return m
+   }).catch(e=>{fineIndex=null;throw e})
+   const meta=await fineIndex
+   if(version!==fineVersion)return
+   finePainter=model.nativeScene()
+   fineCache=finePainter.cache(meta,async(id,[,len,,group,start],signal)=>{
+    const sum=meta.packs[group]
+    // 同一帧的多个原块可能来自同一包，共用读取和摘要校验。
+    const pack=await (finePacks[group]??=fineRead(new URL(sum.slice(0,20)+'.bin',url),sum,signal))
+    const part=new Uint8Array(pack,start,len)
+    return new Response(new Blob([part]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+   })
+  }
+  const meta=await fineIndex
+  if(version!==fineVersion)return
+  finePacks=[]
+  const keys=finePainter.select(meta,cam)
+  if(!keys.length||!await fineCache.load(keys))throw Error('近景超限')
+  if(version!==fineVersion)return
+  const pixels=finePainter.draw(meta,fineCache.chunks,cam).buffer
+  postMessage({detail:'ready',serial,pixels},[pixels])
+ }catch{
+  if(version===fineVersion)postMessage({detail:'fallback',serial})
+ }finally{
+  if(version===fineVersion)finePacks=null
+ }
+}
+
 let model,site
 self.onmessage=async({data:d})=>{
  try{
+  if(d.detail)return fineFrame(d)
   if(d.site){
    site=d.site
    const res=await fetch(d.url)
@@ -2079,7 +2277,7 @@ function showMark(i,point){
  if(point){target.style.left=100*point[0]/cam.w+'%';target.style.top=100*point[1]/cam.h+'%'}
  if(state.focus===String(i))return
  for(const [j,b] of [...$('marks').children].entries())pressed(b,i===j)
- $('story').textContent=i<0?hint:current.marks[i].note
+ $('story').textContent=i<0&&current.ea==='EA121'?'选择观察点或放大后停稳，查看旧校细节。试演沿用原地表。':i<0?hint:current.marks[i].note
  state.focus=String(i)
 }
 function choose(k){
@@ -2105,7 +2303,40 @@ function fail(message){
  $('loading').lastElementChild.hidden=false
 }
 // 同一段连续输入可显示中间帧，结束后只接收最新清晰帧。
+const detailIndex={"file":"detail/xiangzhou-c6c992ddbb384395.json","digest":"c6c992ddbb38439526fa52a80e0a33a0e293d589d3961cfd37265add3803c5db"}
+let detailTimer,detailUsed=false
+function dropDetail(release=false){
+ clearTimeout(detailTimer)
+ if(current?.ea!=='EA121')return
+ if(worker&&(release&&detailUsed||state.detail==='loading'))worker.postMessage({detail:'cancel',release})
+ if(release)detailUsed=false
+ state.detail='base'
+}
+function detailView(){
+ return current?.ea==='EA121'&&ready&&cam&&!trial.active&&!motion&&!pending&&!document.hidden&&cam.view===view
+}
+function seekDetail(){
+ if(current?.ea!=='EA121'||motion||pending||!cam)return
+ if(trial.active||cam.w/cam.scale>405||cam.scale<1){dropDetail(true);return}
+ if(!detailView()||!/^https?:$/.test(location.protocol))return
+ clearTimeout(detailTimer)
+ detailTimer=setTimeout(()=>{
+  if(!detailView())return
+  detailUsed=true;state.detail='loading'
+  worker.postMessage({detail:'seek',serial,cam,url:new URL(detailIndex.file,document.baseURI).href,digest:detailIndex.digest})
+ },120)
+}
+function showDetail(r){
+ if(!detailView()||r.serial!==serial||state.detail!=='loading')return
+ if(r.detail==='ready'){
+  const image=new ImageData(new Uint8ClampedArray(r.pixels),cam.w,cam.h)
+  canvas.getContext('2d').putImageData(image,0,0)
+ }
+ state.detail=r.detail
+}
+
 function request(fast=false){
+ dropDetail()
  clearTimeout(motion?.timer)
  if(fast){
   motion??={level:0,score:0}
@@ -2120,6 +2351,7 @@ function settle(){
  const sentFull=motion.full===serial
  motion=null
  if(!sentFull)request()
+ else seekDetail()
 }
 // 计入 Worker 往返及画布写入。降档要求连续积压，升档留出重绘更大画布的余量。
 function adapt(ms,waiting){
@@ -2166,6 +2398,7 @@ function present(r){
   if(moving&&!resized)adapt(performance.now()-sent.start,serial-sent.serial)
  }
  if(sent.serial!==serial)draw()
+ else seekDetail()
 }
 // 快速连点时，链接先于 hashchange 更新。
 function linkedSite(){
@@ -2178,6 +2411,7 @@ function change(){
  trial.site(s)
 current=s
  menu(false)
+ clearTimeout(detailTimer);detailUsed=false;state.detail="base"
  worker?.terminate()
  ready=false;pending=cam=buffer=null;pointers.clear()
  delete state.focus;delete state.view
@@ -2203,6 +2437,7 @@ current=s
  owner.onerror=()=>{if(owner===worker)fail('绘制器启动失败')}
  owner.onmessage=({data:r})=>{
   if(owner!==worker)return
+  if(r.detail)return showDetail(r)
   if(r.error)return fail('未能加载 '+s.name+' · '+r.error)
   if(r.loaded){ready=true;draw();return}
   present(r)
@@ -2372,7 +2607,7 @@ $('wet').onclick=()=>{
  refresh()
 }
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){pause();endMotion()}
+ if(document.hidden){dropDetail();pause();endMotion()}
  else request()
  refresh()
 })
