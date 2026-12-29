@@ -55,6 +55,8 @@ h1{font-size:22px;line-height:1.4;margin:3px 0 0;font-weight:600;letter-spacing:
 #details{display:block;margin-top:4px;color:#deede6;font-size:13px}
 #tools{right:18px;top:50%;transform:translateY(-50%);padding:4px;display:grid;gap:2px;border-radius:10px}
 #tools button{padding:0;width:39px;height:39px}
+@media (pointer:fine){#tools :is(#turn,#pan){display:none}}
+@media (any-pointer:coarse){#tools :is(#turn,#pan){display:inline-flex}}
 #tools [aria-pressed=true]{background:#386354;color:var(--mint)}
 #tools button:nth-child(5){border-top:1px solid var(--line);border-radius:0}
 #credit{bottom:0;right:0;min-height:23px;font-size:11px;border-radius:5px 0 0;padding:1px 8px;color:#f4f8f5}
@@ -348,7 +350,7 @@ dialog small{display:block;margin-top:10px;color:var(--dim)}
 <dialog id="info"><button id="close" aria-label="关闭">×</button>
  <h2>珠三角观察站</h2>
  <h3>观察场景</h3>
- <p>拖动旋转，滚轮或双指缩放。选平移后拖动，或按住 Shift 拖动。双击复位。观察点可以带你靠近地标，视线可能受前景遮挡。</p>
+ <p>鼠标左键拖动平移，右键拖动旋转，滚轮缩放。触屏可切换旋转和平移，双指缩放。双击复位。选择观察点后停稳可看高清细节，视线可能受前景遮挡。</p>
  <h3>气象模拟</h3>
  <p>每刻为两小时，时钟显示时段中点。每月 30 天，一年 360 天，年末循环。天气按游戏日期和位置估算。切换地点保留时刻，播放只在本页推进。云、雨和明暗用于展示，不改动建筑、路面或存档。</p>
  <h3>灾害试演 · 本地</h3>
@@ -542,8 +544,11 @@ function trialFrame(cam,out,hits,scene){
  const vertical=scale*lift,forward=scale*rise,step=clamp(1.65/forward,1.15,4.4)
  const projected=step*forward,wall=table(Math.round(28-6*s+5*c))
  const end=h/(2*forward)+186*lift/rise,start=-h/(2*forward)-step
- let bottom,back,u,n,k,base,last,shift,cell,masks,groundZ
- function span(topZ,lowZ,code,tag,roofZ=0){
+ // 按当前画面重算。水深与地表位移单独处理，其他效果仍需逐段检查。
+ const flags=scene.paintFlags??=new Uint16Array(land.length)
+ for(let q=0;q<flags.length;q++)flags[q]=scene.bed[q]|drape[q]|fracture[q]|deposit[q]|land[q]|facade[q]
+ let u,n,k,base,last,shift,cell,masks,groundZ
+ function span(bottom,back,topZ,lowZ,code,tag,roofZ=0){
   const root=tag-1,material=code&127,ground=k===base,exposed=k===last
   const grow=tag>0,canBurn=ground&&(masks&4)
   const target=grow?tag:canBurn?n+1:0
@@ -557,15 +562,15 @@ function trialFrame(cam,out,hits,scene){
    // 叶团退去后，原本被挡住的草面、树桩、后方物体都重新参与深度测试。
    if(land[area[root]]===16||land[area[root]]===17)char=5
    if(char&&leaf[material]){
-    if(char>=3||char===2&&(hash&7)<5)return
+    if(char>=3||char===2&&(hash&7)<5)return bottom
    }else if(char>=3){
     topZ=Math.min(topZ,groundZ+3+(hash&3))
-    if(topZ<=lowZ)return
+    if(topZ<=lowZ)return bottom
    }
   }
   if(masks&2&&!ground&&!grow){
    if(facade[cell]===9){
-    if(lowZ>=groundZ+1)return
+    if(lowZ>=groundZ+1)return bottom
     topZ=groundZ+1+(hash&3);style=9
    }else if(facade[cell]&&(hash&7)<(facade[cell]===18?4:2))style=facade[cell]
   }
@@ -607,58 +612,92 @@ function trialFrame(cam,out,hits,scene){
   if(earth&&land[cell]===12&&!(masks&4)&&style===12)style=0
   const high=back-(topZ+shift)*vertical
   const top=Math.max(0,high|0)
-  if(top>=bottom)return
+  if(top>=bottom)return bottom
   const stop=ground?bottom:Math.min(bottom,(back+projected-(lowZ+shift)*vertical)|0)
   const ridge=ground&&last===base?stop:Math.min(stop,((roofZ?back-(roofZ+shift)*vertical:high)+projected)|0)
-  if(stop<=top)return
+  if(stop<=top)return bottom
   const upper=roof[code],side=wall[code]
   const hit=(target|(style<<21)|((hash>>>26)<<26))>>>0
   for(let v=top;v<stop;v++){
    const p=v*w+u
    if(!out[p]){out[p]=v<ridge?upper:side;hits[p]=hit}
   }
-  if(stop===bottom)bottom=top
+  return stop===bottom?top:bottom
  }
- for(u=0;u<w;u++){
-  const side=(u+.5-w/2)/scale,ox=focusX+center+c*side,oy=focusY+center-s*side
-  bottom=h
-  for(let t=end;t>=start&&bottom>0;t-=step){
-   const x=Math.floor(ox+s*t),y=Math.floor(oy+c*t)
+ // 与静态画笔复用列原点和遮挡边界，直接进入试演时也能独立初始化。
+ if(!edges||edges.length<w){
+  originX=new Float64Array(w)
+  originY=new Float64Array(w)
+  edges=new Int32Array(w)
+ }
+ const xs=originX,ys=originY,bounds=edges
+ for(let i=0;i<w;i++){
+  const side=(i+.5-w/2)/scale
+  xs[i]=focusX+center+c*side
+  ys[i]=focusY+center-s*side
+  bounds[i]=h
+ }
+ for(let t=end;t>=start;t-=step){
+  const dx=s*t,dy=c*t,back=h*.5+t*forward
+  for(let i=0;i<w;i++){
+   const x=xs[i]+dx,y=ys[i]+dy
    if(x<0||x>=size||y<0||y>=size)continue
-   n=(x>>1)+(y>>1)*stride
-   const col=columns[n],z=col>>>24
-   if(!z)continue
-   back=h*.5+t*forward
-   cell=area[n];shift=change[cell]
-   if(back-(z+shift+level[cell])*vertical>=bottom)continue
-   base=col&0xffffff;last=(columns[n+1]&0xffffff)-1
-   masks=cover[n];groundZ=(ranges[base]>>>8)&255
-   for(k=last;k>=base&&bottom>0;k--){
-    const run=ranges[k],top=(run>>>8)&255
-    if(k!==base&&back-(top+shift)*vertical>=bottom&&back-(groundZ+level[cell]+shift)*vertical>=bottom)break
-    const code=(run&255)|((run>>>16)&0xff00),tag=byRun[k]
+   const idx=(x>>1)+(y>>1)*stride,col=columns[idx],z=col>>>24
+   const edge=bounds[i]
+   if(!z||!edge)continue
+   const j=area[idx],dz=change[j]
+   if(back-(z+dz+level[j])*vertical>=edge)continue
+   let bottom=edge
+   const first=col&0xffffff,final=(columns[idx+1]&0xffffff)-1
+   const mask=cover[idx],groundLevel=(ranges[first]>>>8)&255
+   const plain=!flags[j]&&!heat[idx]
+   for(let r=final;r>=first&&bottom>0;r--){
+    const run=ranges[r],top=(run>>>8)&255
+    if(r!==first&&back-(top+dz)*vertical>=bottom&&back-(groundLevel+level[j]+dz)*vertical>=bottom)break
+    const code=(run&255)|((run>>>16)&0xff00),tag=byRun[r]
+    // 无树冠归属和特殊效果的柱段可直接投影，仍保留草地命中、积水和阴影。
+    if(plain&&tag===0){
+     const ground=r===first,earth=ground&&mask&5
+     const high=back-(top+(earth?level[j]:0)+dz)*vertical
+     const y0=Math.max(0,high|0)
+     if(y0>=bottom)continue
+     const stop=ground?bottom:Math.min(bottom,(back+projected-(((run>>>16)&255)+dz)*vertical)|0)
+     const ridge=ground&&first===final?stop:Math.min(stop,(high+projected)|0)
+     const target=ground&&(mask&4)?idx+1:0
+     const hit=target|((earth?water[j]:0)<<21)|(Math.imul(idx^(idx>>>9),0x9e3779b1)&0xfc000000)
+     for(let v=y0;v<stop;v++){
+      const p=v*w+i
+      if(!out[p]){out[p]=v<ridge?roof[code]:wall[code];hits[p]=hit}
+     }
+     if(stop===bottom)bottom=y0
+     continue
+    }
+    // 仅复杂段进入原有的分冠、残桩与灾害着色逻辑。
+    n=idx;cell=j;shift=dz;u=i;k=r
+    base=first;last=final;masks=mask;groundZ=groundLevel
     if(k===base&&(masks&8)&&heat[n]>=3&&stubs.has(n)&&!(masks&2)){
      // 叶片写入覆盖树干时，依据种植位置补回断桩，绝不在未种树的位置生成树桩。
      const stump=stubs.get(n)
      if(stump>0){
       k++
-      span(groundZ+stump,groundZ,21,n+1)
+      bottom=span(bottom,back,groundZ+stump,groundZ,21,n+1)
       k--
      }
     }
-    if(tag>=0)span(top,(run>>>16)&255,code,tag)
+    if(tag>=0)bottom=span(bottom,back,top,(run>>>16)&255,code,tag)
     else{
-     let j=-tag-1,end=j
+     let start=-tag-1,end=start
      while(splits[end]===k)end+=4
      // 相邻树冠即使同色也要分别命中。沿用原段的顶面光照，避免人为插入亮边。
      let high=top
-     for(let q=end-4;q>=j;q-=4){
+     for(let q=end-4;q>=start;q-=4){
       const a=splits[q+3]
-      span(high,splits[q+1],code,a,top);high=splits[q+1]
+      bottom=span(bottom,back,high,splits[q+1],code,a,top);high=splits[q+1]
      }
     }
    }
-   while(bottom>0&&out[(bottom-1)*w+u])bottom--
+   while(bottom>0&&out[(bottom-1)*w+i])bottom--
+   bounds[i]=bottom
   }
  }
 }
@@ -702,7 +741,7 @@ function nativeScene(){
   return keys
  }
  // 按射线实际穿过的区间积分。切换分块只换数组，不重置像素高度、射线位置或阴影。
- function draw(meta,chunks,cam,hits,out=new Uint32Array(cam.w*cam.h)){
+ function draw(meta,chunks,cam,hits,out=new Uint32Array(cam.w*cam.h),left=0,right=cam.w){
   const {w,h,s,c,rise,lift,scale,focusX,focusY}=cam
   const wall=table(Math.round(28-6*s+5*c)),vertical=scale*lift,forward=scale*rise
   const near=(h*.5+meta.maximum*vertical+1)/forward,far=(-h*.5-1)/forward
@@ -710,9 +749,9 @@ function nativeScene(){
   const sx=s<0?1:-1,sy=c<0?1:-1
   const tx=Math.abs(s)<epsilon?Infinity:Math.abs(1/s),ty=Math.abs(c)<epsilon?Infinity:Math.abs(1/c)
   const mid=h*.5-.5
-  out.fill(0)
-  if(hits)hits.fill(0)
-  for(let u=0;u<w;u++){
+  if(!left)out.fill(0)
+  if(hits&&!left)hits.fill(0)
+  for(let u=left;u<right;u++){
    const dx=(u+.5-w/2)/scale
    const fx=focusX+center+c*dx+s*near,fy=focusY+center-s*dx+c*near
    let x=Math.floor(fx),y=Math.floor(fy),bottom=h
@@ -1923,8 +1962,12 @@ function trialPaint(scene){
  }
  function render(cam,buffer){
   const len=cam.w*cam.h
-  if(hits?.length!==len)hits=new Uint32Array(len)
-  else hits.fill(0)
+  // 缩小预览只缩短视图，松手时复用同一命中缓冲。pick 仍以本帧长度判界。
+  if(!hits||hits.buffer.byteLength<4*len)hits=new Uint32Array(len)
+  else{
+   if(hits.length!==len)hits=new Uint32Array(hits.buffer,0,len)
+   hits.fill(0)
+  }
   frameWidth=cam.w
   const pixels=buffer?.byteLength>=4*len?new Uint32Array(buffer,0,len):new Uint32Array(len)
   pixels.fill(0)
@@ -2003,15 +2046,78 @@ async function trialDraw(d,cam){
  }
 }
 
+function split(meta,d,cam){
+ const plan=[]
+ function part(a,b){
+  const delta=((a+b)-cam.w)/2/cam.scale
+  const slice={...cam,w:b-a,focusX:cam.focusX+cam.c*delta,focusY:cam.focusY-cam.s*delta}
+  const keys=d.select(meta,slice)
+  const bytes=keys.reduce((v,i)=>v+meta.tiles[i][2],0)
+  if(bytes<=d.limit){plan.push({a,b,keys,bytes});return true}
+  const m=(a+b)>>1
+  if(b-a<=16)return false
+  return part(a,m)&&part(m,b)
+ }
+ return part(0,cam.w)?plan:null
+}
+function cover(meta,d,cam){
+ const first=split(meta,d,cam)
+ if(first)return first
+ const {w,h,c,s,rise,lift,scale,focusX,focusY}=cam
+ const alongX=Math.abs(c)<1e-9
+ if(!alongX&&Math.abs(s)>=1e-9)return null
+ const near=(h*.5+meta.maximum*scale*lift+1)/(scale*rise)
+ const center=meta.size/2
+ const row=u=>{
+  const dx=(u+.5-w/2)/scale
+  const fixed=alongX?focusY+center-s*dx+c*near:focusX+center+c*dx+s*near
+  return Math.floor(fixed/meta.tile)
+ }
+ const plan=[],eligible=d.select(meta,cam)
+ for(let a=0,b;a<w;a=b){
+  const index=row(a)
+  b=a+1
+  while(b<w&&row(b)===index)b++
+  const keys=eligible.filter(k=>(alongX?Math.floor(k/meta.M):k%meta.M)===index)
+  const bytes=keys.reduce((v,i)=>v+meta.tiles[i][2],0)
+  if(bytes>d.limit)return null
+  plan.push({a,b,keys,bytes})
+ }
+ return plan
+}
 // 复用画图 Worker。只在本次相机仍有效时交付一张完整的细柱图。
 let fineVersion=0,fineIndex,finePainter,fineCache,finePacks
-async function fineRead(url,sha,signal){
- const response=await fetch(url,{signal})
- if(!response.ok)throw Error('缺少近景')
- const data=await response.arrayBuffer()
+async function fineCheck(data,sha){
  const a=new Uint8Array(await crypto.subtle.digest('SHA-256',data))
  if(Array.from(a,x=>x.toString(16).padStart(2,'0')).join('')!==sha)throw Error('近景校验失败')
  return data
+}
+async function fineRead(url,sha,signal){
+ const response=await fetch(url,{signal})
+ if(!response.ok)throw Error('缺少近景')
+ return fineCheck(await response.arrayBuffer(),sha)
+}
+async function fineGroup(meta,group,url,signal,frame){
+ const sum=meta.packs[group]
+ if(!meta.ranges)return fineRead(new URL(sum.slice(0,20)+'.bin',url),sum,signal)
+ const [file,start,length]=meta.ranges[group],end=start+length-1
+ const [digest,total]=meta.files[file],path=new URL(digest.slice(0,20)+'.bin',url)
+ const key='file'+file
+ // 每帧首次请求看服务器是否支持 Range。回整包的本地服务器也只取一次。
+ const get=()=>fetch(path,{headers:{Range:'bytes='+start+'-'+end},signal})
+ const first=!frame[key]
+ if(first)frame[key]=get().then(async r=>{
+  if(r.status===206)return {part:r}
+  if(r.status!==200)throw Error('缺少近景')
+  const all=await r.arrayBuffer()
+  if(all.byteLength!==total)throw Error('近景长度不符')
+  return {all:await fineCheck(all,digest)}
+ })
+ const {part,all}=await frame[key]
+ if(all)return fineCheck(all.slice(start,end+1),sum)
+ const r=first?part:await get()
+ if(r.status!==206||r.headers.get('Content-Range')!=='bytes '+start+'-'+end+'/'+total)throw Error('近景范围不符')
+ return fineCheck(await r.arrayBuffer(),sum)
 }
 async function fineFrame(d){
  const version=++fineVersion
@@ -2033,9 +2139,8 @@ async function fineFrame(d){
    if(version!==fineVersion)return
    finePainter=model.nativeScene()
    fineCache=finePainter.cache(meta,async(id,[,len,,group,start],signal)=>{
-    const sum=meta.packs[group]
     // 同一帧的多个原块可能来自同一包，共用读取和摘要校验。
-    const pack=await (finePacks[group]??=fineRead(new URL(sum.slice(0,20)+'.bin',url),sum,signal))
+    const pack=await (finePacks[group]??=fineGroup(meta,group,url,signal,finePacks))
     const part=new Uint8Array(pack,start,len)
     return new Response(new Blob([part]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
    })
@@ -2043,10 +2148,16 @@ async function fineFrame(d){
   const meta=await fineIndex
   if(version!==fineVersion)return
   finePacks=[]
-  const keys=finePainter.select(meta,cam)
-  if(!keys.length||!await fineCache.load(keys))throw Error('近景超限')
-  if(version!==fineVersion)return
-  const pixels=finePainter.draw(meta,fineCache.chunks,cam).buffer
+  // 超出解码预算时按屏幕列分带。仍按原相机射线绘制，整幅成功后才交帧。
+  const parts=cover(meta,finePainter,cam)
+  if(!parts?.some(p=>p.keys.length))throw Error('近景超限')
+  const image=new Uint32Array(cam.w*cam.h)
+  for(const part of parts){
+   if(!await fineCache.load(part.keys))throw Error('近景已取消')
+   if(version!==fineVersion)return
+   finePainter.draw(meta,fineCache.chunks,cam,null,image,part.a,part.b)
+  }
+  const pixels=image.buffer
   postMessage({detail:'ready',serial,pixels},[pixels])
  }catch{
   if(version===fineVersion)postMessage({detail:'fallback',serial})
@@ -2235,7 +2346,9 @@ const $=id=>document.getElementById(id),stage=$('stage'),canvas=$('scene'),state
 const pressed=(button,on)=>button.setAttribute('aria-pressed',String(on))
 const narrow=()=>stage.clientWidth<600,clamp=(v,min,max)=>Math.max(min,Math.min(v,max))
 const workerURL=URL.createObjectURL(new Blob([$('renderer').textContent],{type:'text/javascript'}))
-const pointers=new Map(),buttons=new Map(),hint='拖动旋转，滚轮或双指缩放。选择观察点查看近景。'
+const pointers=new Map(),buttons=new Map(),hint=matchMedia('(pointer:fine)').matches
+ ?'左键平移 · 右键旋转 · 滚轮缩放'
+ :'单指拖动 · 双指缩放'
 const lowPower=navigator.hardwareConcurrency<=2||navigator.deviceMemory<=2
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 let current,worker,view,cam,mark=-1,tool='turn'
@@ -2277,7 +2390,7 @@ function showMark(i,point){
  if(point){target.style.left=100*point[0]/cam.w+'%';target.style.top=100*point[1]/cam.h+'%'}
  if(state.focus===String(i))return
  for(const [j,b] of [...$('marks').children].entries())pressed(b,i===j)
- $('story').textContent=i<0&&current.ea==='EA121'?'选择观察点或放大后停稳，查看旧校细节。试演沿用原地表。':i<0?hint:current.marks[i].note
+ $('story').textContent=i<0?hint+' · 停稳看高清近景':current.marks[i].note
  state.focus=String(i)
 }
 function choose(k){
@@ -2303,27 +2416,28 @@ function fail(message){
  $('loading').lastElementChild.hidden=false
 }
 // 同一段连续输入可显示中间帧，结束后只接收最新清晰帧。
-const detailIndex={"file":"detail/xiangzhou-c6c992ddbb384395.json","digest":"c6c992ddbb38439526fa52a80e0a33a0e293d589d3961cfd37265add3803c5db"}
+const detailIndex={"EA117":{"file":"detail/yueli-0cc580c990073b85.json","digest":"0cc580c990073b85c8580caae223f18ace2b572f97d4b22edc7427f987306267"},"EA118":{"file":"detail/xianglu-2b468dcfc262d5e2.json","digest":"2b468dcfc262d5e208c2aca126d7923d29cb7b899f1deaab945470c7f6e33f04"},"EA119":{"file":"detail/huitong-5d8896a8a00a6fdb.json","digest":"5d8896a8a00a6fdbe8461544d1d5686fc71612ca2c6ff4f9c74fe688518be4a5"},"EA120":{"file":"detail/qiao-a7715f75f40dddb7.json","digest":"a7715f75f40dddb7e14eef2145e643de20979947e7e6a332fada313bd27e85ca"},"EA121":{"file":"detail/xiangzhou-c6c992ddbb384395.json","digest":"c6c992ddbb38439526fa52a80e0a33a0e293d589d3961cfd37265add3803c5db"},"EA122":{"file":"detail/erzhong-25471e843fc47a27.json","digest":"25471e843fc47a27a18e367c60ca1b20df86b9cfcf52bd670e6408b90ae043a0"},"EA037":{"file":"detail/canton-0fe2b6a720a04332.json","digest":"0fe2b6a720a043328544652834bf81af61e148fbc29c9dfb13b6a818e7cdb355"},"EA038":{"file":"detail/shamian-6c17fb3547466cbd.json","digest":"6c17fb3547466cbdad12b96ade79b3bed7328ab34694601addcfe47796d7a722"},"EA039":{"file":"detail/textile-bb524a2f32e5ef5b.json","digest":"bb524a2f32e5ef5b8b805e1d898a3d6f59a4cc3cd3fabd772ed1e0aa38666102"},"EA040":{"file":"detail/huaqiang-887b6364a58c6a15.json","digest":"887b6364a58c6a155661af5ab93a955a6cfd893154569c0f46fef327fafb0f08"},"EA041":{"file":"detail/yantian-016d4211361c29a3.json","digest":"016d4211361c29a34c5675f7aa428608a0ac132ada506ee43523a5766301ed13"},"EA064":{"file":"detail/taio-bb001346df9ded9a.json","digest":"bb001346df9ded9a20c0e8eddf5c3e3b82d798200b9b6e9bf679a265966f27e2"}}
 let detailTimer,detailUsed=false
 function dropDetail(release=false){
  clearTimeout(detailTimer)
- if(current?.ea!=='EA121')return
+ if(!detailIndex[current?.ea])return
  if(worker&&(release&&detailUsed||state.detail==='loading'))worker.postMessage({detail:'cancel',release})
  if(release)detailUsed=false
  state.detail='base'
 }
 function detailView(){
- return current?.ea==='EA121'&&ready&&cam&&!trial.active&&!motion&&!pending&&!document.hidden&&cam.view===view
+ return !!detailIndex[current?.ea]&&ready&&cam&&!trial.active&&!motion&&!pending&&!document.hidden&&cam.view===view
 }
 function seekDetail(){
- if(current?.ea!=='EA121'||motion||pending||!cam)return
+ const index=detailIndex[current?.ea]
+ if(!index||motion||pending||!cam)return
  if(trial.active||cam.w/cam.scale>405||cam.scale<1){dropDetail(true);return}
  if(!detailView()||!/^https?:$/.test(location.protocol))return
  clearTimeout(detailTimer)
  detailTimer=setTimeout(()=>{
   if(!detailView())return
   detailUsed=true;state.detail='loading'
-  worker.postMessage({detail:'seek',serial,cam,url:new URL(detailIndex.file,document.baseURI).href,digest:detailIndex.digest})
+  worker.postMessage({detail:'seek',serial,cam,url:new URL(index.file,document.baseURI).href,digest:index.digest})
  },120)
 }
 function showDetail(r){
@@ -2465,10 +2579,15 @@ $('turn').onclick=()=>choose('turn');$('pan').onclick=()=>choose('pan')
 $('reset').onclick=()=>setView();$('topView').onclick=()=>setView(-1,true)
 $('plus').onclick=()=>zoom(1.22);$('minus').onclick=()=>zoom(1/1.22)
 stage.ondblclick=e=>{if(!e.target.closest('button'))setView()}
+stage.oncontextmenu=e=>{if(!e.target.closest('button')&&e.button===2)e.preventDefault()}
 stage.onwheel=e=>{if(cam){e.preventDefault();if(e.deltaY)zoom(e.deltaY>0?.88:1/.88,true)}}
 stage.onpointerdown=e=>{
  if(!cam||e.target.closest('button'))return
- stage.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])
+ // 按下时保存鼠标按键，移动事件的 button 通常为 -1。
+ const mouse=e.pointerType==='mouse'
+ if(mouse&&e.button!==0&&e.button!==2)return
+ stage.setPointerCapture(e.pointerId)
+ pointers.set(e.pointerId,[e.clientX,e.clientY,mouse?(e.button===2?'turn':'pan'):null])
 }
 function distance(){
  const [a,b]=pointers.values()
@@ -2482,7 +2601,8 @@ stage.onpointermove=e=>{
  if(!dx&&!dy)return
  if(prev)return zoom(distance()/prev,true)
  mark=-1
- if(tool==='pan'||e.shiftKey)pan(dx,dy)
+ const gesture=p[2]??(e.shiftKey?'pan':tool)
+ if(gesture==='pan')pan(dx,dy)
  else rotate(dx*.36,dy*.23)
  request(true)
 }
@@ -3061,7 +3181,7 @@ function setupTrial(manifest){
   $('trialTip').textContent=pointing?'请点一棵树或一块干草地。屋顶和硬地不能起火。':'已取消选点。'
  }
  stage.addEventListener('pointerdown',e=>{
-  if(!active||!pointing||e.target.closest('button'))return
+  if(!active||!pointing||e.target.closest('button')||e.pointerType==='mouse'&&e.button===2)return
   e.stopImmediatePropagation();e.preventDefault()
   if(!cam||pending||motion||!e.isPrimary||e.button!==0)return
   const box=canvas.getBoundingClientRect()
