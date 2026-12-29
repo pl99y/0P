@@ -395,10 +395,10 @@ self.onmessage=async({data:d})=>{
    model=openScene(raw,site.size)
    return postMessage({loaded:true})
   }
-  const {view,w,h,serial,mark}=d
+  const {view,w,h,mark,buffer}=d
   const cam=view.span?bayViewCamera(view,w,h,site.scale):viewCamera(view,w,h,site.scale)
-  const pixels=model.render(cam,0,w),p=site.marks[mark]
-  postMessage({cam,serial,pixels,point:p?screenAt([p.x,p.y,p.z],cam):null},[pixels])
+  const pixels=model.render(cam,0,w,buffer),p=site.marks[mark]
+  postMessage({cam,pixels,point:p?screenAt([p.x,p.y,p.z],cam):null},[pixels])
  }catch(err){postMessage({error:err.message})}
 }
 </script>
@@ -465,8 +465,11 @@ const pressed=(button,on)=>button.setAttribute('aria-pressed',String(on))
 const narrow=()=>stage.clientWidth<600,clamp=(v,min,max)=>Math.max(min,Math.min(v,max))
 const workerURL=URL.createObjectURL(new Blob([$('renderer').textContent],{type:'text/javascript'}))
 const pointers=new Map(),buttons=new Map(),hint='拖动旋转，滚轮或双指缩放。选择观察点查看近景。'
-let current,worker,view,cam,mark=-1,tool='turn',ready=false,pending=false,queue=false,serial=0,dragging=false
-let showing=false,tick=6,timer=0,playing=false,frame=0
+const lowPower=navigator.hardwareConcurrency<=2||navigator.deviceMemory<=2
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+let current,worker,view,cam,mark=-1,tool='turn'
+let ready=false,serial=0,pending,motion,buffer
+let showing=false,tick=6,timer=0,frame=0
 function menu(open){
  document.body.classList.toggle('menu',open)
  $('pick').setAttribute('aria-expanded',String(open))
@@ -484,35 +487,41 @@ for(const [i,s] of sites.entries()){
  }
  const b=document.createElement('button'),num=document.createElement('b')
  num.textContent=String(i+1).padStart(2,'0');b.append(num,s.name);b.dataset.key=s.key
- b.onclick=()=>{menu(false);if(s===current)reset();else location.hash=s.key}
+ b.onclick=()=>{
+  menu(false)
+  if(s!==linkedSite())location.hash=s.key
+  if(s===current)setView()
+ }
  $('catalog').append(b);buttons.set(s.ea,b)
 }
 $('credit').onclick=$('about').onclick=()=>{menu(false);pause();$('info').showModal()}
 $('close').onclick=()=>$('info').close()
 $('info').onclick=e=>{if(e.target===$('info')&&e.offsetX<0)$('info').close()}
 const home=()=>({...current.views[Number(narrow())]})
-function selectMark(i){
- mark=i
- $('target').hidden=true
+function showMark(i,point){
+ const target=$('target')
+ target.hidden=!point
+ if(point){target.style.left=100*point[0]/cam.w+'%';target.style.top=100*point[1]/cam.h+'%'}
+ if(state.focus===String(i))return
  for(const [j,b] of [...$('marks').children].entries())pressed(b,i===j)
  $('story').textContent=i<0?hint:current.marks[i].note
  state.focus=String(i)
-}
-function reset(){
- view=home();selectMark(-1);choose('turn');request()
 }
 function choose(k){
  tool=k
  for(const id of ['turn','pan'])pressed($(id),k===id)
  stage.classList.toggle('pan',k==='pan')
 }
-function focus(i){
- if(mark===i)return reset()
- const m=current.marks[i]
- view=home()
- const angle=view.yaw*Math.PI/180,d=m.z*.6/Math.tan(view.pitch*Math.PI/180)
- Object.assign(view,{focusX:m.x-Math.sin(angle)*d,focusY:m.y-Math.cos(angle)*d,zoom:Math.max(view.zoom,2.2*current.scale)})
- selectMark(i);request()
+function setView(i=-1,top=false){
+ view=home();mark=i
+ if(top)view.pitch=90
+ if(i<0)choose('turn')
+ else{
+  const m=current.marks[i]
+  const angle=view.yaw*Math.PI/180,d=m.z*.6/Math.tan(view.pitch*Math.PI/180)
+  Object.assign(view,{focusX:m.x-Math.sin(angle)*d,focusY:m.y-Math.cos(angle)*d,zoom:Math.max(view.zoom,2.2*current.scale)})
+ }
+ request()
 }
 function fail(message){
  state.error=message;ready=false;pause()
@@ -520,21 +529,58 @@ function fail(message){
  $('loading').firstElementChild.textContent=message
  $('loading').lastElementChild.hidden=false
 }
-function request(){
- queue=true
- if(pending||!ready||!stage.clientWidth||!stage.clientHeight)return
- pending=true;queue=false
- const factor=Math.min(1,(dragging?810:1750)/stage.clientWidth,(dragging?650:1300)/stage.clientHeight)
- const w=Math.max(1,Math.round(stage.clientWidth*factor)),h=Math.max(1,Math.round(stage.clientHeight*factor))
- worker.postMessage({view,w,h,serial:++serial,mark})
+// 同一段连续输入可显示中间帧，结束后只接收最新清晰帧。
+function request(fast=false){
+ clearTimeout(motion?.timer)
+ if(fast){
+  motion??={}
+  motion.timer=setTimeout(()=>request(),200)
+ }else motion=null
+ serial++
+ if(!pending)draw()
+}
+function draw(){
+ if(!ready||document.hidden)return
+ const width=stage.clientWidth,height=stage.clientHeight
+ if(!width||!height)return
+ const full=Math.min(1,1750/width,1300/height)
+ const factor=motion?Math.min(lowPower?full*.68:full,810/width,650/height):full
+ const w=Math.max(1,Math.round(width*factor)),h=Math.max(1,Math.round(height*factor))
+ pending={serial,motion,view,mark}
+ worker.postMessage({view,w,h,mark,buffer},buffer?[buffer]:[])
+ buffer=null
+}
+function present(r){
+ const sent=pending
+ pending=null
+ buffer=r.pixels
+ const moving=motion&&sent.motion===motion&&sent.mark===mark
+ if(!document.hidden&&(sent.serial===serial||moving)){
+  cam=r.cam
+  cam.view=sent.view
+  const {w,h}=cam
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  const pixels=new Uint8ClampedArray(buffer,0,w*h*4)
+  canvas.getContext('2d').putImageData(new ImageData(pixels,w,h),0,0)
+  showMark(sent.mark,r.point)
+  $('loading').hidden=true
+  state.ready=current.key;state.serial=String(sent.serial);state.view=JSON.stringify(sent.view)
+ }
+ if(sent.serial!==serial)draw()
+}
+// 快速连点时，链接先于 hashchange 更新。
+function linkedSite(){
+ const key=location.hash.slice(1)
+ return sites.find(s=>s.key===key||s.ea===key)||sites[0]
 }
 function change(){
- const key=location.hash.slice(1)
- current=sites.find(s=>s.key===key||s.ea===key)||sites[0]
- const s=current
+ const s=linkedSite()
+ if(s===current&&!state.error)return
+ current=s
  menu(false)
  worker?.terminate()
- ready=false;pending=false;cam=null;dragging=false;pointers.clear()
+ ready=false;pending=cam=buffer=null;pointers.clear()
+ delete state.focus;delete state.view
  delete state.error;state.ready=''
  $('loading').hidden=false;$('loading').lastElementChild.hidden=true
  $('loading').firstElementChild.textContent='正在读取'+s.name+'…'
@@ -546,50 +592,47 @@ function change(){
  for(const [ea,b] of buttons)b.setAttribute('aria-current',String(s.ea===ea))
  buttons.get(s.ea).scrollIntoView({block:'nearest'})
  for(const [i,p] of s.marks.entries()){
-  const button=document.createElement('button');button.textContent=p.name;button.onclick=()=>focus(i)
+  const button=document.createElement('button');button.textContent=p.name;button.onclick=()=>setView(mark===i?-1:i)
   $('marks').append(button)
  }
  $('marks').scrollLeft=0
- reset();refresh()
+ showMark(-1,null)
+ setView();refresh()
  if(!window.Worker||!window.DecompressionStream)return fail('请使用支持压缩流的浏览器')
  const owner=worker=new Worker(workerURL)
  owner.onerror=()=>{if(owner===worker)fail('绘制器启动失败')}
  owner.onmessage=({data:r})=>{
   if(owner!==worker)return
   if(r.error)return fail('未能加载 '+s.name+' · '+r.error)
-  if(r.loaded){ready=true;request();return}
-  if(r.serial!==serial)return
-  pending=false;cam=r.cam
-  if(canvas.width!==cam.w||canvas.height!==cam.h){canvas.width=cam.w;canvas.height=cam.h}
-  canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.pixels),cam.w,cam.h),0,0)
-  $('loading').hidden=true
-  if(queue)return request()
-  state.ready=s.key;state.serial=String(r.serial);state.view=JSON.stringify(view)
-  const target=$('target')
-  target.hidden=!r.point
-  if(r.point){target.style.left=100*r.point[0]/cam.w+'%';target.style.top=100*r.point[1]/cam.h+'%'}
+  if(r.loaded){ready=true;draw();return}
+  present(r)
  }
  const url=new URL(s.file,document.baseURI).href
  owner.postMessage({site:s,url})
 }
-function zoom(f){
- view.zoom=clamp(view.zoom*f,Math.min(home().zoom,1),current.scale*4)
- request()
+function zoom(f,fast=false){
+ const next=clamp(view.zoom*f,Math.min(home().zoom,1),current.scale*4)
+ if(next===view.zoom)return
+ view={...view,zoom:next};request(fast)
+}
+function rotate(yaw,pitch){
+ view={...view,yaw:view.yaw+yaw,pitch:clamp(view.pitch+pitch,20,90)}
 }
 function pan(dx,dy){
+ // 预览和清晰重绘共用同一视角。仅此视角已显示时，才从画面受限的焦点起拖。
+ const start=view===cam.view?cam:view
  const f=cam.w/stage.clientWidth/cam.scale
- view.focusX-=(dx*cam.c+dy*cam.s/cam.rise)*f
- view.focusY+=(dx*cam.s-dy*cam.c/cam.rise)*f
+ view={...view,focusX:start.focusX-(dx*cam.c+dy*cam.s/cam.rise)*f,
+               focusY:start.focusY+(dx*cam.s-dy*cam.c/cam.rise)*f}
 }
 $('loading').lastElementChild.onclick=change
 $('turn').onclick=()=>choose('turn');$('pan').onclick=()=>choose('pan')
-$('reset').onclick=reset;$('topView').onclick=()=>{reset();view.pitch=90;request()}
+$('reset').onclick=()=>setView();$('topView').onclick=()=>setView(-1,true)
 $('plus').onclick=()=>zoom(1.22);$('minus').onclick=()=>zoom(1/1.22)
-stage.ondblclick=e=>{if(!e.target.closest('button'))reset()}
-stage.onwheel=e=>{if(cam){e.preventDefault();zoom(e.deltaY>0?.88:1/.88)}}
+stage.ondblclick=e=>{if(!e.target.closest('button'))setView()}
+stage.onwheel=e=>{if(cam){e.preventDefault();if(e.deltaY)zoom(e.deltaY>0?.88:1/.88,true)}}
 stage.onpointerdown=e=>{
  if(!cam||e.target.closest('button'))return
- if(!pointers.size&&(tool==='pan'||e.shiftKey)){view.focusX=cam.focusX;view.focusY=cam.focusY}
  stage.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])
 }
 function distance(){
@@ -602,33 +645,38 @@ stage.onpointermove=e=>{
  const prev=pointers.size===2?distance():0,dx=e.clientX-p[0],dy=e.clientY-p[1]
  p[0]=e.clientX;p[1]=e.clientY
  if(!dx&&!dy)return
- dragging=true
- if(prev)return zoom(distance()/prev)
- if(mark>=0)selectMark(-1)
+ if(prev)return zoom(distance()/prev,true)
+ mark=-1
  if(tool==='pan'||e.shiftKey)pan(dx,dy)
- else{view.yaw+=dx*.36;view.pitch=clamp(view.pitch+dy*.23,20,90)}
- request()
+ else rotate(dx*.36,dy*.23)
+ request(true)
 }
 stage.onlostpointercapture=stage.onpointercancel=stage.onpointerup=e=>{
- if(pointers.delete(e.pointerId)&&!pointers.size&&dragging){dragging=false;request()}
+ if(pointers.delete(e.pointerId)&&!pointers.size&&motion)request()
 }
+function endMotion(){
+ pointers.clear()
+ if(motion)request()
+}
+window.addEventListener('blur',endMotion)
 stage.onkeydown=e=>{
  if(e.target!==stage)return
  const delta={ArrowLeft:[-15,0],ArrowRight:[15,0],ArrowUp:[0,6],ArrowDown:[0,-6]}[e.key]
- if(delta){view.yaw+=delta[0];view.pitch=clamp(view.pitch+delta[1],20,90);request();e.preventDefault()}
- if(e.key==='Home')reset()
+ if(delta){rotate(...delta);request(true);e.preventDefault()}
+ if(e.key==='Home')setView()
  if(e.key==='+'||e.key==='-')zoom(e.key==='+'?1.2:1/1.2)
 }
 function pause(){
- clearInterval(timer);playing=false
+ clearInterval(timer);timer=0;cancelAnimationFrame(frame)
  $('play').setAttribute('aria-label','播放')
  $('play').querySelector('path').setAttribute('d','M7 4v16l13-8z')
 }
 function play(){
- pause();playing=true
+ pause()
  $('play').setAttribute('aria-label','暂停')
  $('play').querySelector('path').setAttribute('d','M6 5h4v14H6zm8 0h4v14h-4z')
- timer=setInterval(step,Number($('speed').value))
+ timer=setInterval(()=>{if(state.ready&&!document.hidden)step()},Number($('speed').value))
+ refresh()
 }
 function step(){tick=tick%4320+1;refresh()}
 function refresh(){
@@ -648,7 +696,11 @@ function refresh(){
  const shade=night?.72:clamp(.49-.47*sky.light,0,.48)
  tint.style.background=night?'rgba(4,15,48,'+shade+')':sky.hour===7||sky.hour===17?'rgba(110,63,24,'+shade*.78+')':'rgba(53,70,87,'+shade+')'
  if(sky.mm<.1||document.hidden)return
- const ctx=rain.getContext('2d'),w=rain.width=Math.min(1050,stage.clientWidth),h=rain.height=Math.round(w*stage.clientHeight/stage.clientWidth)
+ const w=Math.min(1050,stage.clientWidth)
+ if(!w||!stage.clientHeight)return
+ const h=Math.round(w*stage.clientHeight/stage.clientWidth)
+ if(rain.width!==w||rain.height!==h){rain.width=w;rain.height=h}
+ const ctx=rain.getContext('2d')
  rain.hidden=false
  const count=Math.min(320,Math.round(30+sky.mm*18)),speed=Math.min(13,sky.wind)*.16
  ctx.strokeStyle='rgba(221,242,252,.50)';ctx.lineWidth=.9
@@ -663,7 +715,7 @@ function refresh(){
    }
    ctx.stroke()
   }
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)frame=requestAnimationFrame(paint)
+  if(timer&&!lowPower&&!reduced.matches)frame=requestAnimationFrame(paint)
  }
  paint(performance.now())
 }
@@ -674,8 +726,8 @@ function mode(sky){
  refresh()
 }
 $('artMode').onclick=()=>mode(false);$('skyMode').onclick=()=>mode(true)
-$('play').onclick=()=>playing?pause():play()
-$('speed').onchange=()=>{if(playing)play()}
+$('play').onclick=()=>timer?pause():play()
+$('speed').onchange=()=>{if(timer)play()}
 $('step').onclick=()=>{pause();step()}
 $('rewind').onclick=()=>{pause();tick=6;refresh()}
 $('scrub').oninput=e=>{pause();tick=Number(e.target.value);refresh()}
@@ -687,11 +739,16 @@ $('wet').onclick=()=>{
  }
  refresh()
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();refresh()})
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){pause();endMotion()}
+ else request()
+ refresh()
+})
 let small=narrow()
 new ResizeObserver(()=>{
- if(small!==narrow()){small=narrow();const m=mark;reset();if(m>=0)focus(m)}
- request();refresh()
+ if(small!==narrow()){small=narrow();setView(mark)}
+ else request()
+ refresh()
 }).observe(stage)
 window.onhashchange=change
 change()
