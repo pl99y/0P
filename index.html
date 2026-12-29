@@ -210,6 +210,32 @@ dialog small{display:block;margin-top:10px;color:var(--dim)}
  #trialTip{flex-basis:auto}
  #trialReadings{gap:5px;font-size:11px}
 }
+#trialMore{width:107px;padding:0 8px;border:1px solid #77735c;background:#2f392f;color:#ffe3b9;font-size:13px}
+#trialMore option,#trialMore optgroup{color:#e0ece8;background:#17302a}
+#trialMore option:disabled{color:#90a6a2}
+#trialMore:disabled{opacity:.5}
+#trialTip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:1000px){
+ .trialBar,.trialRow{gap:5px}
+ #trialMore{width:94px;font-size:12px;padding:0 4px}
+ #trialPanel button{padding:0 6px}
+ #trialReadings{gap:7px}
+}
+@media(max-width:825px){
+ .trialBar{display:grid;gap:5px;margin:5px 0}
+ .trialRow{display:grid;grid-template-columns:repeat(4,1fr)}
+ .trialRow:first-child{grid-template-columns:1fr 1fr 1fr 1.9fr 1.42fr}
+ #trialMore{width:100%;min-width:0;min-height:31px}
+ #trialPanel button{font-size:12px;padding:0 3px}
+ #trialTip{margin:0}
+}
+@media(max-width:390px){
+ #trialPanel{padding:6px 7px}
+ #trialHead{font-size:12px}
+ #trialWeather,#trialHour{font-size:10px}
+ #trialMore{font-size:11px;padding:0}
+ .trialRow{gap:3px}
+}
 
 </style></head>
 <body>
@@ -255,7 +281,31 @@ dialog small{display:block;margin-top:10px;color:var(--dim)}
    <button id="trialTyphoon" data-kind="typhoon" aria-pressed="false">台风</button>
    <button id="trialRain" data-kind="rain" aria-pressed="false">暴雨</button>
    <button id="trialFire" data-kind="fire" aria-pressed="false">火灾</button>
-   <button id="trialPick" aria-pressed="false" title="在图中选择一处可燃地表">选点起火</button>
+   <select id="trialMore" aria-label="其他灾害，选择后开始试演">
+    <option value="">更多灾害</option>
+    <optgroup label="风雨与冰雪">
+     <option value="cyclone">强气旋</option>
+     <option value="drizzle">持续降雨</option>
+     <option value="snow">降雪</option>
+     <option value="melt">融雪</option>
+     <option value="dry">干旱</option>
+     <option value="dust">风沙</option>
+    </optgroup>
+    <optgroup label="地质压力测试">
+     <option value="quake">地震与余震</option>
+     <option value="slide">山体滑坡</option>
+     <option value="chain">降雨、地震与滑坡</option>
+     <option value="tectonic">地壳抬升</option>
+     <option value="eruption">假设火山喷发</option>
+     <option value="ash">火山降灰</option>
+    </optgroup>
+    <optgroup label="外海压力测试 · 仅日月贝">
+     <option value="surge">风暴潮</option>
+     <option value="wave">海啸</option>
+     <option value="shore">海岸沉降</option>
+    </optgroup>
+   </select>
+   <button id="trialPick" aria-pressed="false" title="只点燃选中的树或一小块草地">选点起火</button>
   </div>
   <div class="trialRow">
    <button id="trialPlay">播放</button>
@@ -265,7 +315,7 @@ dialog small{display:block;margin-top:10px;color:var(--dim)}
   </div>
  </div>
  <div id="trialReadings" aria-label="地表统计">
-  <span>积水 <b id="trialWet">0</b></span><span>明火 <b id="trialBurn">0</b></span>
+  <span>积水 <b id="trialWet">0</b></span><span>明火格 <b id="trialBurn">0</b></span>
   <span>受损 <b id="trialDamaged">0</b></span><span>坍塌 <b id="trialCollapsed">0</b></span>
   <small id="trialTip"></small>
  </div>
@@ -302,10 +352,10 @@ dialog small{display:block;margin-top:10px;color:var(--dim)}
  <h3>气象模拟</h3>
  <p>每刻为两小时，时钟显示时段中点。每月 30 天，一年 360 天，年末循环。天气按游戏日期和位置估算。切换地点保留时刻，播放只在本页推进。云、雨和明暗用于展示，不改动建筑、路面或存档。</p>
  <h3>灾害试演 · 本地</h3>
-<p>仅日月贝、珠海二中和沙面开放。选灾害立即推进两小时，继续播放或单步观察。可以中途换灾害，保留已有积水、火情和损伤。复原、切图或离开试演会清除本次变化。试演始终从初始地表出发，与气象模拟和历史回放分别计时。</p>
-<p>暴雨持续 6 小时，随后排水。台风模拟一天的风雨，场心读数与其他位置可不同。直接触发火灾或选一处可燃地表，都会以落点所在格为中心，在约 70 米半径内引燃。火势按燃料、坡度、风和路面蔓延。这里不模拟外海倒灌、海堤失守或道路通行。</p>
-<p>云带按模拟风场绘制，尺度经过压缩。点树冠按树根所在格起火，能确认归属的树冠和树干会随该格炭化。树木不单独计算燃烧和倒伏。</p>
-<p>数字按环境格统计。蓝色表示地面积水，超过 12 厘米计入积水格。橙红为火，炭黑为烧过的区域，棕色标出结构受损处。只对可确认的画面位置着色。坍塌统计完整度归零的结构格，不能据此认定整栋楼倒塌。</p>
+<p>日月贝、珠海二中与沙面可选台风、暴雨、火灾，其他过程在「更多灾害」。点选后开始，可暂停、单步或看现场。海啸每步 5 分钟，其他过程每步 2 小时。换灾害保留现场，切图、离开或复原会清除这次试演。独立气象和五年回放使用各自的时钟。</p>
+<p>「选点起火」只点燃一棵树或一小块草地。火沿相连植被传播，干旱加快蔓延，降雨、积水和积雪能阻火。硬地、楼顶和水面不能直接点燃。叶片脱落后露出林下地面，焦痕跟随实际过火范围。一个环境格可以有多根投影柱。「明火」统计受影响的环境格，火情详情按柱计。</p>
+<p>台风可观察云墙、风眼和风向反转，强气旋不设风眼。显示时段累计雨量与场心峰值风速。蓝色表示积水，超过 12 厘米计入积水格。融雪时若无积雪会先降雪。沙尘与降灰能留下覆盖层。</p>
+<p>地震、滑坡、抬升、喷发等为假设条件。风暴潮、海啸和海岸沉降只在登记了外海入口的日月贝开放。高潮与海啸按外水连通和已登记的防护高度试算，不代表真实淹没或道路通行。图中水面、裂隙、岩浆及位移是模拟示意，结构完整度归零只计对应格，不推断整栋楼倒塌。</p>
 
 <h3>灾害回放</h3>
  <p>选取五年离线联验中的十场风暴和一次起火，首年没有这几类事件。时间轴每步两小时，点时间标签可跳到现场，切换地点可对照同一刻。片段播完即停，独立气象另有自己的时钟。</p>
@@ -476,59 +526,137 @@ function drawHits(cam,first,last,out){
     }
   }
 return out;}
- function trialFrame(cam,first,last,out,hits){
-  const {s,c,rise,lift,w,h,scale,focusX,focusY}=cam;
-  const width=last-first;
-  const vertical=scale*lift,forward=scale*rise;
-  const step=clamp(1.65/forward,1.15,4.4);
-  const projected=step*forward;
-  const wall=table(Math.round(28-6*s+5*c));
-  const end=h/(2*forward)+186*lift/rise;
-  const start=-h/(2*forward)-step;
-  for(let u=first;u<last;u++){
-    const side=(u+.5-w/2)/scale;
-    const ox=focusX+center+c*side,oy=focusY+center-s*side;
-    let bottom=h;
-    for(let t=end;t>=start && bottom>0;t-=step){
-      const x=Math.floor(ox+s*t),y=Math.floor(oy+c*t);
-      if(x<0 || x>=size || y<0 || y>=size)continue;
-      const n=(x>>1)+(y>>1)*stride,column=columns[n];
-      const z=column>>>24;
-      if(!z)continue;
-      const back=h*.5+t*forward;
-      if(back-z*vertical>=bottom)continue;
-      const floor=column&0xffffff;
-      const lastRun=(columns[n+1]&0xffffff)-1;
-      if(lastRun===floor){
-        const run=ranges[floor];
-        const color=(run&255)|((run>>>16)&0xff00);
-        const top=Math.max(0,(back-z*vertical)|0);
-        while(bottom>top){
-          const p=(--bottom)*width+u-first;
-          if(!out[p]){out[p]=roof[color];hits[p]=(n+1)|((run&0xff0000)?((run&127)<<22)|(((run>>>8)&255)===z?0x20000000:0):0);}
-        }
-        continue;
-      }
-      for(let k=lastRun;k>=floor;k--){
-        const run=ranges[k];
-        const top=Math.max(0,(back-((run>>>8)&255)*vertical)|0);
-        if(top>=bottom)break;
-        const split=Math.min(bottom,(back+projected-((run>>>8)&255)*vertical)|0);
-        const stop=k===floor?bottom:Math.min(bottom,(back+projected-((run>>>16)&255)*vertical)|0);
-        const color=(run&255)|((run>>>16)&0xff00);
-        for(let v=top;v<stop;v++){
-          const p=v*width+u-first;
-          if(!out[p]){out[p]=v<split?roof[color]:wall[color];hits[p]=(n+1)|((run&0xff0000)?((run&127)<<22)|(((run>>>8)&255)===z?0x20000000:0):0);}
-        }
-        if(stop===bottom)bottom=top;
-      }
-      // 相邻楼板和墙面可拼成连续遮挡。只越过已写入的像素，保留桥下与窗间的空隙。
-      while(bottom>0 && out[(bottom-1)*width+u-first])bottom--;
-    }
+ // 与 distant 相同的投影顺序。先按场景状态裁去已消失的段，再求遮挡与命中。
+// 低 20 位是可点选的根柱或地被柱 + 1，高位记录该段的着色类别。
+function trialFrame(cam,out,hits,scene){
+ const {s,c,rise,lift,w,h,scale,focusX,focusY}=cam
+ const {area,cover,trees,fire,land,level,change,water,deposit,facade,drape,leaf,stubs,fracture}=scene
+ const {byRun,splits}=trees,heat=fire.heat
+ const vertical=scale*lift,forward=scale*rise,step=clamp(1.65/forward,1.15,4.4)
+ const projected=step*forward,wall=table(Math.round(28-6*s+5*c))
+ const end=h/(2*forward)+186*lift/rise,start=-h/(2*forward)-step
+ let bottom,back,u,n,k,base,last,shift,cell,masks,groundZ
+ function span(topZ,lowZ,code,tag,roofZ=0){
+  const root=tag-1,material=code&127,ground=k===base,exposed=k===last
+  const grow=tag>0,canBurn=ground&&(masks&4)
+  const target=grow?tag:canBurn?n+1:0
+  let char=target?heat[target-1]:0
+  const hash=Math.imul(n^(n>>>9),0x9e3779b1)>>>0
+  const earth=ground&&masks&5
+  // 日月贝港池实际主色是 29。必须同时满足常水格和底段约束，保留泊船和桥面。
+  const sea=ground&&scene.bed[cell]&&(material<6||material===29||material===69||material===59||material>=61&&material<=64)
+  let style=0
+  if(grow){
+   // 叶团退去后，原本被挡住的草面、树桩、后方物体都重新参与深度测试。
+   if(land[area[root]]===16||land[area[root]]===17)char=5
+   if(char&&leaf[material]){
+    if(char>=3||char===2&&(hash&7)<5)return
+   }else if(char>=3){
+    topZ=Math.min(topZ,groundZ+3+(hash&3))
+    if(topZ<=lowZ)return
+   }
   }
+  if(masks&2&&!ground&&!grow){
+   if(facade[cell]===9){
+    if(lowZ>=groundZ+1)return
+    topZ=groundZ+1+(hash&3);style=9
+   }else if(facade[cell]&&(hash&7)<(facade[cell]===18?4:2))style=facade[cell]
+  }
+  if(ground){
+   if(earth||sea){
+    topZ+=level[cell]
+    if(earth)style=land[cell]
+    if(sea){
+     style=water[cell]
+     if(style===20){
+      const x=n%stride,y=Math.floor(n/stride)
+      // 浪尖跟随外水传播的先后到达。相邻水格间插值，靠岸碎浪不越过陆格。
+      const dx=(x+5)%10-4.5,dy=(y+5)%10-4.5
+      const a=area[n+(dx>0?10:-10)],b=area[n+(dy>0?10:-10)*stride]
+      const w0=scene.wave[cell]
+      const crest=w0+(scene.bed[a]?scene.wave[a]-w0:0)*Math.abs(dx)*.1+
+       (scene.bed[b]?scene.wave[b]-w0:0)*Math.abs(dy)*.1
+      const eddy=Math.sin(x*.11+Math.cos(y*.074)*2)+Math.sin(y*.16+Math.sin(x*.19)*2)
+      const spray=(hash>>>24)/255
+      if(crest+eddy*.076+spray*.26<.927&&spray>.044*crest)style=19
+     }
+    }
+    if(earth&&fracture[cell]){
+     const x=n%stride,y=Math.floor(n/stride)
+     if(Math.abs((y%10)-4.5+1.8*Math.sin(x*.41)+Math.sin(x*1.2))<1.05){
+      style=11;topZ-=.8
+     }
+    }
+   }
+   if(earth&&deposit[cell]&&(hash&255)<deposit[cell])style=10
+  }
+  if((!ground&&exposed||earth)&&drape[cell]&&!(style===16||style===17||style===9)){
+   const coat=drape[cell]
+   if(((hash>>>10)&255)<(coat&255))style=coat>>>8
+  }
+  if(char&&(!style||style===12||style===11||style===18||style===22))style=char
+  if(grow&&char>=3&&!leaf[material])style=24
+  if(earth&&water[cell]&&water[cell]<=8)style=water[cell]
+  if(earth&&land[cell]===12&&!(masks&4)&&style===12)style=0
+  const high=back-(topZ+shift)*vertical
+  const top=Math.max(0,high|0)
+  if(top>=bottom)return
+  const stop=ground?bottom:Math.min(bottom,(back+projected-(lowZ+shift)*vertical)|0)
+  const ridge=ground&&last===base?stop:Math.min(stop,((roofZ?back-(roofZ+shift)*vertical:high)+projected)|0)
+  if(stop<=top)return
+  const upper=roof[code],side=wall[code]
+  const hit=(target|(style<<20)|((hash>>>26)<<25))>>>0
+  for(let v=top;v<stop;v++){
+   const p=v*w+u
+   if(!out[p]){out[p]=v<ridge?upper:side;hits[p]=hit}
+  }
+  if(stop===bottom)bottom=top
+ }
+ for(u=0;u<w;u++){
+  const side=(u+.5-w/2)/scale,ox=focusX+center+c*side,oy=focusY+center-s*side
+  bottom=h
+  for(let t=end;t>=start&&bottom>0;t-=step){
+   const x=Math.floor(ox+s*t),y=Math.floor(oy+c*t)
+   if(x<0||x>=size||y<0||y>=size)continue
+   n=(x>>1)+(y>>1)*stride
+   const col=columns[n],z=col>>>24
+   if(!z)continue
+   back=h*.5+t*forward
+   cell=area[n];shift=change[cell]
+   if(back-(z+shift+level[cell])*vertical>=bottom)continue
+   base=col&0xffffff;last=(columns[n+1]&0xffffff)-1
+   masks=cover[n];groundZ=(ranges[base]>>>8)&255
+   for(k=last;k>=base&&bottom>0;k--){
+    const run=ranges[k],top=(run>>>8)&255
+    if(k!==base&&back-(top+shift)*vertical>=bottom&&back-(groundZ+level[cell]+shift)*vertical>=bottom)break
+    const code=(run&255)|((run>>>16)&0xff00),tag=byRun[k]
+    if(k===base&&(masks&8)&&heat[n]>=3&&stubs.has(n)&&!(masks&2)){
+     // 叶片写入覆盖树干时，依据种植位置补回断桩，绝不在未种树的位置生成树桩。
+     const stump=stubs.get(n)
+     if(stump>0){
+      k++
+      span(groundZ+stump,groundZ,21,n+1)
+      k--
+     }
+    }
+    if(tag>=0)span(top,(run>>>16)&255,code,tag)
+    else{
+     let j=-tag-1,end=j
+     while(splits[end]===k)end+=4
+     // 相邻树冠即使同色也要分别命中。沿用原段的顶面光照，避免人为插入亮边。
+     let high=top
+     for(let q=end-4;q>=j;q-=4){
+      const a=splits[q+3]
+      span(high,splits[q+1],code,a,top);high=splits[q+1]
+     }
+    }
+   }
+   while(bottom>0&&out[(bottom-1)*w+u])bottom--
+  }
+ }
 }
 
- return {render,trialFrame,top:(x,y)=>columns[((x+center)>>1)+((y+center)>>1)*stride]>>>24,
+ return {render,trialFrame,columns,ranges,top:(x,y)=>columns[((x+center)>>1)+((y+center)>>1)*stride]>>>24,
    hit(cam){return drawHits(cam,0,cam.w,new Uint32Array(cam.w*cam.h))}}
 }
 function viewCamera(view,w,h,mapScale){
@@ -580,9 +708,8 @@ function bayViewCamera(view,w,h,scale){
  const p=limit(c-s,s+c,x+y),q=limit(c+s,s-c,x-y)
  return {w,h,s,c,rise,lift,scale:k,focusX:(p+q)/2,focusY:(p-q)/2}
 }
-// 手动试演共用游戏的逐小时事件核。只检验降雨径流、风场和火势，
-// 不叠加事件核自带的合成潮位，不计算海堤内水、路权或正式世界的老化。
-function trialPhysics(data,allowed){
+// 手动试演。以原始地表为初态，不启动自然日历，不计算道路权限和设施老化。
+function trialPhysics(data,allowed,fireLayer){
  'use strict'
  function random(i,j,k=0){
   let n=Math.imul(i,60493)^Math.imul(j,19990303)^Math.imul(k,1376312589);
@@ -1161,7 +1288,7 @@ function siteEvents(cells, cfg, random){
   return {force,spread,reset,step,monthlyWear,wearUnits,stormPhase,stormAt,windMS,travelSeconds:c=>arrival.get(c),materials,marine,waveState,quietTide,refreshShore};
 }
 
- const {key,scale,cellMeters,drainMm,target}=data
+ const {key,scale,cellMeters,drainMm,target,coast}=data
  const cfg={areaId:key,cellMeters,aspect:2,flowSteps:2,openBoundary:true,drainMm,ocean:false,river:false}
  const coords=new Map()
  const cells=data.cells.map(([i,j,initial,flags,infiltration,fuel,deckElevation])=>{
@@ -1171,7 +1298,7 @@ function siteEvents(cells, cfg, random){
    infiltration,fuel,adjacent:[],lifeMonths:undefined,elevation:0,depth:0,pool:0,silt:0,
    damaged:false,integrity:0,connected:false,crack:false,shaking:0,arrivalS:0,
    ash:0,sand:0,dry:0,snow:0,wind:0,wave:0,wx:0,wy:0,runup:0,lifted:false,
-   fire:0,burnt:false,hot:0,rock:false,debris:0,moving:0,deposit:0,incoming:0,delta:0}
+   fire:0,burnt:false,hot:0,rock:false,debris:0,moving:0,deposit:0,incoming:0,delta:0,slideHit:false}
   coords.set(i+128*j,c)
   return c
  })
@@ -1181,15 +1308,53 @@ function siteEvents(cells, cfg, random){
  }
  const center=coords.get(0)
  coords.clear()
+
+ // 地质过程作假设试演。滑坡选场内有下坡的陆地，喷口取相邻地面较低的局部高处。
+ // 用环境格的高程和相邻关系选点，不从画面投影取高度。
+ const land=cells.filter(c=>!c.bed)
+ const hills=land.filter(c=>!c.road&&!c.structure&&Math.abs(c.i)+Math.abs(c.j)<=25&&
+  c.adjacent.length===4&&c.adjacent.every(n=>!n.bed))
+ const drop=c=>c.initial-Math.min(...c.adjacent.map(n=>n.initial))
+ const slope=hills.filter(c=>drop(c)>.45).sort((a,b)=>drop(b)-drop(a))[0]
+ const summit=hills.filter(c=>drop(c)>0&&c.adjacent.every(n=>n.initial<=c.initial)).sort((a,b)=>b.initial-a.initial)[0]
+ Object.assign(cfg,{fault:[560,360,.15,110],dust:[-140],ash:[-160],uplift:[.25,650]})
+ if(slope)cfg.slide=[slope.x,slope.y,55]
+ if(summit)cfg.vent=[summit.x,summit.y,50*scale]
+ const limits={typhoon:36,cyclone:36,rain:24,drizzle:8,fire:14,quake:8,slide:8,chain:10,
+  surge:12,wave:2,shore:10,snow:8,melt:10,dry:10,dust:10,eruption:32,ash:10,tectonic:8}
+ const kinds=Object.keys(limits),disabled={}
+ if(!slope)disabled.slide=disabled.quake=disabled.chain='没有核实可滑落的坡面'
+ if(!summit)disabled.eruption='没有合适的假设喷口'
  const engine=siteEvents(cells,cfg,random)
- const limits={rain:24,typhoon:36,fire:14}
- let kind,hour,total,mm,wind,ignition
+ const localFire=fireLayer?.(cells,cfg,data)
+
+ // 外水压力单独驱动，其他场景绝不自动叠加潮水。只把原图外海口相连的常水纳入。
+ // 临时挡水面仅供海岸情景，越顶后按超顶水深展示，不推断真实堤内积水或路权。
+ let seaEngine
+ const shields=[]
+ if(coast){
+  const mouth=cells[coast.inlet]
+  if(!mouth?.bed)throw Error('海岸试演缺外海口')
+  const sea=new Set([mouth])
+  for(const c of sea)for(const n of c.adjacent)if(n.bed)sea.add(n)
+  const bank=new Set(land.filter(c=>c.adjacent.some(n=>sea.has(n))))
+  for(const [i,crest] of coast.barriers){
+   if(!cells[i]||cells[i].bed||!(crest>0))throw Error('异常防护格')
+   shields.push({c:cells[i],crest,ground:0})
+   bank.delete(cells[i])
+  }
+  seaEngine=siteEvents(cells,{...cfg,ocean:true,inlet:[mouth.x,mouth.y],shore:[560,550],coastal:c=>bank.has(c)},random)
+ }else disabled.wave=disabled.shore=disabled.surge='本图没有核定外海水口'
+ const coastal=k=>k==='wave'||k==='shore'||k==='surge'
+ // 无风眼的偏心气旋。按自然事件的风场接口计算，避免凭台风改名替代。
+ const cyclone={kind:'cyclone',start:1,strength:.8,storm:{speed:18,peak:32,eye:0,wall:32,gale:180,angle:Math.PI+.38,offset:35}}
+ let kind,total,minutes,mm,wind,ignition,tide,shock,wavePeak,preSnow
  function canIgnite(index){
   const c=Number.isInteger(index)?cells[index]:null
-  return !!c&&!c.bed&&c.fuel>0&&!c.fire&&!c.burnt&&!c.rock&&c.snow<=.2&&c.depth<=.12&&(!allowed||!!allowed(index))
+  return !!c&&!c.bed&&c.fuel>0&&!c.rock&&c.snow<=.2&&c.depth<=.12&&(!allowed||!!allowed(index))&&
+   (localFire?localFire.accept(index):!c.fire&&!c.burnt)
  }
  function defaultIgnition(){
-  // 三个初始示例均在原图双机位可见。前次事件破坏该格后，只从剩余可燃陆地另选。
   if(canIgnite(target))return target
   let best=null,score=-Infinity
   for(let k=0;k<cells.length;k++)if(canIgnite(k)){
@@ -1199,12 +1364,28 @@ function siteEvents(cells, cfg, random){
   return best
  }
  function summary(){
+  const hour=minutes/60
   let wet=0,peak=0,burning=0,burnt=0,damaged=0,collapsed=0,minIntegrity=100
+  let cracks=0,deposits=0,lifted=0,sunk=0,hot=0,rock=0,ash=0,sand=0,snow=0,dry=0,runup=0,drawdown=0
   for(const c of cells){
    if(!c.bed){
     if(c.depth>.12)wet++
     peak=Math.max(peak,c.depth)
+    if(c.crack)cracks++
+    if(c.lifted)lifted++
+    if(c.elevation<c.initial-.001)sunk++
+    if(c.snow>.001)snow++
+    if(c.ash>0)ash++
+    if(c.sand>0)sand++
+    if(c.hot>0)hot++
+    if(c.rock)rock++
+    dry=Math.max(dry,c.dry)
    }
+   if(kind==='wave'){
+    runup=Math.max(runup,c.runup)
+    drawdown=Math.min(drawdown,c.runup)
+   }
+   if(c.debris>0)deposits++
    if(c.fire>0)burning++
    if(c.burnt)burnt++
    if(c.structure){
@@ -1213,41 +1394,117 @@ function siteEvents(cells, cfg, random){
     minIntegrity=Math.min(minIntegrity,c.integrity)
    }
   }
-  const phase=kind==='typhoon'?(hour>24?'风雨过后 · 退水':engine.stormPhase(hour)):
-   kind==='rain'?(hour>6?'降雨结束 · 退水':'强降雨'):
-   kind==='fire'?(burning?'持续燃烧':'明火已熄'):'初始地表'
-  // 雨量、风速是两小时统计，云带随这一刻结束时的台风中心移动。
-  const storm=kind==='typhoon'?{...engine.stormAt(hour),wx:center.wx,wy:center.wy,cellMeters,scale}:null
-  return {kind,hour,total,done:hour>=total,phase,mm,wind,wet,peak,burning,burnt,damaged,collapsed,minIntegrity,ignition,storm}
+  const storm=kind==='typhoon'||kind==='cyclone'?
+    {...engine.stormAt(hour,kind==='cyclone'?cyclone:null),wx:center.wx,wy:center.wy,cellMeters,scale}:null
+  const vent=kind==='eruption'?[20*summit.i,20*summit.j]:null
+  const snowfall=kind==='snow'&&hour<=7||kind==='melt'&&hour<=preSnow
+  let phase='初始地表',detail=''
+  switch(kind){
+   case 'typhoon':case 'cyclone':
+    phase=hour>24?'风雨过后 · 退水':kind==='typhoon'?storm.phase:hour<=12?'气旋接近':'气旋远离'
+    detail='场心 '+mm.toFixed(1)+' mm/2h · '+wind.toFixed(1)+' m/s';break
+   case 'rain':case 'drizzle':
+    phase=mm?(kind==='rain'?'强降雨':'持续降雨'):'降雨结束 · 退水'
+    detail=mm?'雨量 '+mm.toFixed(1)+' mm/2h':'最深 '+peak.toFixed(2)+' m';break
+   case 'fire':
+    phase=burning?'持续燃烧':'明火已熄';detail='已烧过 '+burnt+' 格';break
+   case 'quake':case 'chain':
+    phase=shock===1?'主震':shock?'余震':mm?'震前降雨':'震后现场'
+    detail='裂隙 '+cracks+' · 沉积 '+deposits+' 格';break
+   case 'slide':
+    phase=hour===2?'坡体下滑':'坡脚沉积';detail='碎屑 '+deposits+' 格';break
+   case 'tectonic':
+    phase=hour<=6?'地壳抬升':'抬升结束';detail='抬升 '+lifted+' 格';break
+   case 'shore':
+    phase=hour<=8?'海岸沉降':'沉降结束';detail='降至原地表下 '+sunk+' 格';break
+   case 'surge':
+    phase=hour<=5?'海水增高':'增水回落';detail='外海增水 '+tide.toFixed(2)+' m';break
+   case 'wave':
+    phase=minutes<=5?'海水回撤':minutes<=30?'第一波':minutes<50?'波间回撤':minutes<=75?'第二波':'海面平复'
+    detail=drawdown<0&&!runup?'最大回撤 '+(-drawdown).toFixed(2)+' m':'最大增水 '+runup.toFixed(2)+' m';break
+   case 'snow':case 'melt':
+    phase=kind==='snow'?(hour<=7?'降雪':'雪停'):hour<=preSnow?'先降雪':'融雪'
+    detail='积雪 '+snow+' 格';break
+   case 'dry':
+    phase='地表变干';detail='干燥度 '+Math.round(100*dry)+'%';break
+   case 'dust':case 'ash':
+    phase=kind==='dust'?(hour<=7?'风沙':'风沙过后'):(hour<=7?'火山降灰':'降灰结束')
+    detail='覆盖 '+(kind==='dust'?sand:ash)+' 格';break
+   case 'eruption':
+    phase=hour<8?'熔岩外溢':hot?'熔岩冷却':'凝固'
+    detail='炽热 '+hot+' · 凝固 '+rock+' 格';break
+  }
+  return {kind,kinds,hour,total,done:minutes>=total*60,phase,mm,wind,wet,peak,burning,burnt,damaged,collapsed,minIntegrity,ignition,storm,
+   minutes,totalMinutes:total*60,stepMinutes:kind==='wave'?5:120,disabled,detail,shock,tide,wavePeak,vent,snowfall}
  }
  function reset(){
   engine.reset()
-  kind='';hour=total=mm=wind=0;ignition=null
+  for(const c of cells)c.slideHit=false
+  seaEngine?.waveState([])
+  localFire?.reset()
+  kind='';minutes=total=mm=wind=tide=shock=wavePeak=preSnow=0;ignition=null
   return summary()
  }
  function start(next,index){
   if(!Object.hasOwn(limits,next))throw Error('未知灾害类型')
+  if(disabled[next])throw Error(disabled[next])
   if(next==='fire'){
    index??=defaultIgnition()
    if(!canIgnite(index))throw Error('此处不能点火，请改选干燥且未烧过的可燃陆地')
    cfg.ignition=[cells[index].x,cells[index].y]
+   localFire?.ignite(index)
   }
-  // 切换只替换当前外力。已经积下的水、尚未熄灭的火和所有结构损伤均保留。
-  kind=next;total=limits[next];hour=0;ignition=next==='fire'?index:null
+  if(!coastal(next))tide=0
+  // 已有积雪直接融化。无积雪则先通过原有降雪过程积累，不能重置现场。
+  preSnow=next==='melt'&&!land.some(c=>c.snow>0)?4:0
+  kind=next;total=limits[next]+preSnow;minutes=0;ignition=next==='fire'?index:null
   return step()
  }
  function step(){
-  if(hour>=total)return summary()
-  const scenario=kind==='rain'?'storm':kind
-  mm=wind=0
-  for(let pass=0;pass<2;pass++){
-   engine.step({scenario,age:hour,hour:hour+1})
-   hour++
-   if(kind==='rain'&&hour<=6)mm+=36
-   if(kind==='typhoon'&&hour<=24){
-    mm+=1+22*center.wind**2
+  if(minutes>=total*60)return summary()
+  if(shock)for(const c of cells)c.shaking=0
+  mm=wind=shock=wavePeak=0
+  const wave=kind==='wave',dt=wave?5:60,marine=coastal(kind)
+  for(let pass=0;pass<(wave?1:2);pass++){
+   const age=minutes/dt,hour=Math.floor(minutes/60)+1
+   let scenario=kind,rain=0,natural
+   if(kind==='rain'){scenario='storm';rain=hour<=6?36:0}
+   if(kind==='drizzle'){scenario='rain';rain=hour<=4?4:0}
+   if(kind==='chain'&&hour<=5)rain=4
+   if(kind==='surge'&&hour<=5)rain=18
+   if(kind==='melt'&&hour<=preSnow)scenario='snow'
+   if(kind==='cyclone'){
+    const p=engine.stormAt(hour,cyclone)
+    rain=hour<=24?1+22*(engine.windMS(p,p.distance)/40)**2:0
+    natural={events:hour<=24?[cyclone]:[],surge:0,rainMm:rain,spreadAge:hour,lavaAge:hour}
+   }
+   if(localFire&&kind==='fire')scenario=''
+   localFire?.before()
+   // 关闭通用正弦。仅在显式海岸试演中，将已登记防护格临时视作堤顶。
+   // 每个子步恢复原始标高，真实的沉积与冲刷变化仍保留。
+   if(marine)for(const b of shields){
+    b.ground=b.c.elevation
+    b.c.elevation=Math.max(b.crest,b.ground)
+   }
+   const result=(marine?seaEngine:engine).step({scenario,age,hour,tide,tideHour:0,natural})
+   if(marine)for(const b of shields){
+    const change=b.c.elevation-Math.max(b.crest,b.ground)
+    b.c.elevation=b.ground+change
+   }
+   tide=result.tide;shock=Math.max(shock,result.shock);wavePeak=Math.max(wavePeak,result.wavePeak)
+   if((kind==='typhoon'||kind==='cyclone')&&hour<=24){
+    if(kind==='typhoon')rain=1+22*center.wind**2
     wind=Math.max(wind,center.wind*40)
    }
+   // 旧情景各自从零开始，连续试演要解除已经失效的干旱加速。
+   // 复用细火线的湿润判据。风场按格判雨，不能让场心的风眼代表全图。
+   for(const c of land)if(c.dry){
+    const mmHere=kind==='typhoon'&&hour<=24?1+22*c.wind**2:rain
+    if(mmHere*60/dt>=4||c.snow>.2||c.depth>.12)c.dry=0
+   }
+   mm+=rain
+   localFire?.after(dt,kind,rain)
+   minutes+=dt
   }
   return summary()
  }
@@ -1255,126 +1512,301 @@ function siteEvents(cells, cfg, random){
  return {cells,start,step,reset,canIgnite,defaultIgnition}
 }
 
-// 只保留本图的可着色柱和一帧底图。每次转动相机同步更新颜色与命中，静止时只合成现场颜色。
-function trialPaint(site,model,rows,sim,canopy){
- const width=site.size/2,owner=new Uint16Array(width*width)
- if(rows.length!==sim.cells.length||rows.length>=32768||canopy.rows.length!==rows.length||owner.length>=0x400000)throw Error('试演格数不符')
- const centers=new Int32Array(rows.length*3).fill(-1)
- // 树冠可伸到邻格上空，同一柱下方仍可看见地面。只有画笔核准的上层树材才读根格。
- const roots=new Uint16Array(owner.length),wood=new Uint8Array(256),scorch=new Uint8Array(rows.length+1)
- for(const m of canopy.leaves)wood[m]=1
- for(const m of canopy.trunks)wood[m]=2
- for(let i=0;i<rows.length;i++){
-  const cell=sim.cells[i]
-  for(let layer=0;layer<4;layer++){
+function trialTrees({stems,soil,leaves,trunks,trace},rangesLength){
+ function check(ok){if(!ok)throw Error('植被分段数据不符')}
+ check(Number.isInteger(rangesLength)&&rangesLength>0&&rangesLength<0x1000000)
+ const raw=atob(trace),byRun=new Int32Array(rangesLength),splits=[]
+ let pos=0
+ function get(){
+  let n=0,bits=0
+  for(;;){
+   check(pos<raw.length&&bits<28)
+   const x=raw.charCodeAt(pos++)
+   n|=(x&127)<<bits
+   if(x<128)return n
+   bits+=7
+  }
+ }
+ let end=0,previous=0
+ function root(){
+  const x=get()
+  previous+=(x>>>1)^-(x&1)
+  check(previous>=0&&previous<=0x400000)
+  return previous
+ }
+ for(let left=get();left>0;left--){
+  const first=end+get(),len=get(),tag=root()
+  end=first+len
+  check(tag&&len&&end<=rangesLength)
+  byRun.fill(tag,first,end)
+ }
+ end=0;previous=0
+ for(let left=get();left>0;left--){
+  const k=end+get(),low=raw.charCodeAt(pos++),high=raw.charCodeAt(pos++)
+  check(k<rangesLength&&low<high)
+  if(!byRun[k])byRun[k]=-splits.length-1
+  else check(byRun[k]<0&&k===end&&splits.at(-2)===low)
+  splits.push(k,low,high,root())
+  end=k
+ }
+ check(pos===raw.length)
+ return {stems,soil,leaves,trunks,byRun,splits}
+}
+// 试演火线只走当前图中能确认的地被和树根，按投影柱的实际格距计时。
+// 0 未燃，1 初燃，2 盛燃，3 将熄，4 余烟，5 炭化。楼基、水域和硬地没有传播边。
+function trialFire(scene,cells,data){
+ const {area,cover,width,columns,ranges}=scene
+ const heat=new Uint8Array(area.length),active=new Map(),queue=new Map(),smoke=new Map()
+ const affected=new Set(),fuelled=cells.map(()=>[])
+ const delta=[1,-1,width,-width],spacing=data.cellMeters/10
+ let clock=0,chosen=-1,origin=-1,scarCount=0
+ for(let n=0;n<cover.length;n++)if(cover[n]&12){
+  const i=area[n]-1
+  if(i>=0&&cells[i].fuel>0&&!cells[i].bed&&cells[i].structure!=='bridge')fuelled[i].push(n)
+ }
+ function valid(n){
+  if(n<0||!(cover[n]&12)||heat[n])return false
+  const c=cells[area[n]-1]
+  return c&&c.fuel>0&&!c.bed&&c.structure!=='bridge'&&!c.rock&&!c.hot&&c.snow<=.2&&c.depth<=.12
+ }
+ function accept(i){return fuelled[i].some(valid)}
+ function select(n){
+  chosen=valid(n)?n:-1
+  return chosen>=0?area[n]-1:null
+ }
+ function sample(){
+  // 同一处初始树丛供两种机位观察。失效后就近找未烧过的植被。
+  const [u,v]={EA117:[120,78],EA122:[-180,240],EA038:[-180,0]}[data.id]
+  let best=Infinity,point=-1
+  for(const row of fuelled)for(const n of row)if(valid(n)){
+   const x=2*(n%width)-width-u,y=2*Math.floor(n/width)-width-v
+   const rank=x*x+y*y+(cover[n]&8?0:80)
+   if(rank<best){best=rank;point=n}
+  }
+  return select(point)
+ }
+ function light(n){
+  const j=area[n]-1,c=cells[j],woody=!!(cover[n]&8)
+  // 仅作游戏参数。树木燃烧比地被持久，火势不再随切换情景重新计龄。
+  const life=woody?42:28
+  heat[n]=1
+  active.set(n,{start:clock,end:clock+life})
+  affected.add(j)
+  const m=ranges[columns[n]&0xffffff]&127
+  const forest=data.id==='EA117'&&(m===16||m===19)
+  for(const d of delta){
+   if(d===1&&n%width===width-1||d===-1&&n%width===0)continue
+   const next=n+d
+   if(!valid(next))continue
+   const to=cells[area[next]-1]
+   const uphill=Math.max(-.4,Math.min(.4,(to.elevation-c.elevation)/data.cellMeters))
+   const wind=Math.min(1,Math.max(-1,d===1?c.wx:d===-1?-c.wx:d===width?c.wy:-c.wy))
+   const variation=.8+(Math.imul(next^(next>>>9),0x9e3779b1)>>>24)/640
+   const speed=(forest?9:4.5)*(.35+.8*to.fuel)*(1+1.8*to.dry)*Math.exp(uphill+wind*.6)*variation
+   const wait=Math.ceil(12*spacing/speed)
+   if(wait>life)continue
+   const time=clock+wait
+   if(!queue.has(time))queue.set(time,[])
+   queue.get(time).push(n,next)
+  }
+ }
+ function ignite(i){
+  const n=area[chosen]===i+1&&valid(chosen)?chosen:fuelled[i].find(valid)
+  if(n==null)throw Error('起火点失效')
+  origin=n;chosen=-1;light(n)
+ }
+ function before(){
+  // 引擎保留水、风、冰雪和结构结算。不能再把细部火点当成整格火源传播第二次。
+  for(const j of affected){cells[j].fire=0;cells[j].burnt=false}
+ }
+ function after(minutes,kind,rainMm){
+  // 台风降雨随当地风场变化，风眼里的读数不能替整个沙盒决定灭火。
+  const wet=c=>kind==='typhoon'?1+22*c.wind**2>=4:rainMm*60/minutes>=4
+  for(let tick=0;tick<minutes;tick+=5){
+   clock++
+   if(!active.size&&!smoke.size&&!queue.size)continue
+   const events=queue.get(clock)
+   queue.delete(clock)
+   if(events)for(let k=0;k<events.length;k+=2){
+    const n=events[k],next=events[k+1],c=cells[area[n]-1]
+    if(active.has(n)&&!wet(c)&&c.depth<=.12&&c.snow<=.2&&!c.hot&&!c.rock&&valid(next)&&!wet(cells[area[next]-1]))light(next)
+   }
+   for(const [n,until] of smoke)if(clock>=until||wet(cells[area[n]-1])){smoke.delete(n);heat[n]=5}
+   for(const [n,r] of active){
+    const c=cells[area[n]-1],rain=wet(c)
+    if(clock>=r.end||c.depth>.12||c.snow>.2||rain||c.hot||c.rock){
+     active.delete(n);scarCount++
+     heat[n]=rain?5:4
+     if(!rain)smoke.set(n,clock+12)
+    }else heat[n]=r.end-clock<=8?3:clock-r.start<6?1:2
+   }
+  }
+  for(const j of affected)cells[j].burnt=true
+  for(const [n,r] of active){
+   const c=cells[area[n]-1]
+   c.burnt=false;c.fire=Math.max(c.fire,(r.end-clock)/12)
+  }
+ }
+ function reset(){
+  heat.fill(0);active.clear();queue.clear();smoke.clear();affected.clear()
+  clock=scarCount=0;origin=chosen=-1
+ }
+ return {accept,select,sample,ignite,before,after,reset,heat,active,
+  get origin(){return origin},get scars(){return scarCount},get clock(){return clock}}
+}
+
+// 只有试演才解码当前场景的每层归属。画笔保留投影柱的原始段，复原无需重新下载。
+function trialScene(site,model,data,rows,canopy){
+ const width=site.size/2,size=width*width,len=rows.length+1
+ if(rows.length!==data.cells.length||len>65535||size>=1048576)throw Error('试演范围不符')
+ const {columns,ranges}=model,trees=trialTrees(canopy,ranges.length)
+ const cover=new Uint8Array(size),area=new Uint16Array(size),stubs=new Map(),leaf=new Uint8Array(128)
+ const land=new Uint8Array(len),deposit=land.slice(),facade=land.slice(),water=land.slice(),fracture=land.slice()
+ const drape=new Uint16Array(len),change=new Float32Array(len),level=change.slice()
+ const centers=new Int32Array(len)
+ for(const m of trees.leaves)leaf[m]=1
+ for(const [i,[x,y]]of data.cells.entries()){
+  const first=(width/2+y*10-5)*width+width/2+x*10-5
+  for(let k=first;k<first+10*width;k+=width)area.fill(i+1,k,k+10)
+  centers[i+1]=first+width*5+5
+  for(const [layer,bit] of [[rows[i][0],1],[rows[i][1],2],[trees.soil[i],4]]){
    let best=Infinity
-   const a=layer===3?canopy.tops[i]:layer===2?canopy.rows[i]:rows[i][layer]
-   for(let j=0;j<a.length;j+=2){
-    const first=a[j],end=first+a[j+1]
-    if(first<0||end>owner.length||end<=first)throw Error('试演范围错误')
-    if(layer>=2)roots.fill((i+1)|(layer===3?32768:0),first,end)
-    else owner.fill((i+1)|(layer<<15),first,end)
-    if(layer===3&&centers[3*i+2]>=0)continue
-    for(let n=first;n<end;n++){
-     const x=(n%width)*2-width-cell.i*20,y=Math.floor(n/width)*2-width-cell.j*20
-     const d=x*x+y*y
-     if(d<best){best=d;centers[3*i+Math.min(2,layer)]=n}
+   for(let j=0;j<layer.length;j+=2){
+    const end=layer[j]+layer[j+1]
+    if(layer[j]<0||end>size)throw Error('柱号越界')
+    for(let n=layer[j];n<end;n++){
+     if(area[n]!==i+1)throw Error('试演底面错位')
+     cover[n]|=bit
+     const d=Math.abs(n%width-width/2-x*10)+Math.abs(Math.floor(n/width)-width/2-y*10)
+     if(d<best){centers[i+1]=n;best=d}
     }
    }
   }
- }
- // 调色保留原有明暗。水只上地面，结构损耗只上来源唯一的楼基，均不代表整楼结论。
- const styles=new Uint8Array(65536)
- const palette=[
-  [0,0,0,0],[30,171,235,88],[19,150,237,145],[15,95,211,184],
-  [223,146,65,62],[193,86,37,147],[116,58,38,177],[65,49,46,208],
-  [241,71,18,180],[255,191,54,216],[47,38,35,172]
- ]
- const red=new Uint32Array(256*palette.length),green=red.slice(),blue=red.slice()
- for(const [k,[r,g,b,a]] of palette.entries())for(let v=0;v<256;v++){
-  const base=v*(256-a)
-  red[256*k+v]=(base+r*a)>>>8
-  green[256*k+v]=(base+g*a)&0xff00
-  blue[256*k+v]=((base+b*a)&0xff00)<<8
- }
- let focus=null,key,base,hits,heat=0
- const embers=[]
- function update(state){
-  let best=-1
-  focus=null;heat=state.hour
-  for(let i=0;i<rows.length;i++){
-   const c=sim.cells[i],k=i+1
-   const loss=c.structure&&c.structure!=='bridge'?100-c.integrity:0
-   const depth=c.bed?0:c.pool
-   const fire=c.fire>0?8:c.burnt?10:0
-   scorch[k]=fire
-   styles[k]=fire===8?8:depth>=.01?(depth>.35?3:depth>.12?2:1):fire
-   styles[k|32768]=fire===8?8:loss>=100?7:fire||(loss>=50?6:loss>=25?5:loss>0?4:0)
-   const floor=centers[3*i],wall=centers[3*i+1],tree=centers[3*i+2]
-   const flood=floor>=0&&depth>=.01
-   const ruined=wall>=0&&loss>=100
-   const rank=fire===8?1000+(i===state.ignition?100:0):ruined?800:
-     flood?200+Math.min(100,depth*10):fire?120:wall>=0?loss:0
-   const n=fire===8||(!flood&&fire)?(tree>=0?tree:wall>=0?wall:floor):flood&&!ruined?floor:wall
-   if(n<0)continue
-   if(rank>best&&rank>0){
-    best=rank
-    const x=2*(n%width)-width,y=2*Math.floor(n/width)-width
-    focus={x,y,z:model.top(x,y)}
-   }
+  const a=trees.stems[i]
+  for(let j=0;j<a.length;j+=3){
+   const n=a[j]
+   if(area[n]!==i+1)throw Error('树根错位')
+   cover[n]|=8
+   stubs.set(n,Math.min(3+(n%3),Math.max(0,a[j+2]-a[j+1])))
   }
  }
- function rootFor(hit,n,tissue){
-  const k=tissue&&roots[n]
-  // 同一垂线上有多棵树时，只有最上段确认了归属。
-  return k&32768&&!(hit&0x20000000)?0:k&32767
+ const bed=Uint8Array.from([0,...data.cells.map(row=>row[3]&1)])
+ const scene={site,bed,wave:new Float32Array(len),cellMeters:data.cellMeters,model,columns,ranges,trees,area,width,cover,leaf,stubs,centers,land,change,level,water,drape,deposit,facade,fracture}
+ scene.sim=trialPhysics(data,null,cells=>scene.fire=trialFire(scene,cells,data))
+ scene.paint=trialPaint(scene)
+ return scene
+}
+
+function trialPaint(scene){
+ const {site,model,centers,sim,width,land,change,level,water,drape,deposit,facade,fracture,fire}=scene
+ let focus=null,hits,frameWidth=0
+ const embers=[],smoke=[]
+ function point(n){
+  const x=2*(n%width)-width,y=2*Math.floor(n/width)-width,j=scene.area[n]
+  return {x,y,z:model.top(x,y)+change[j]+level[j]}
+ }
+ function update(state){
+  let best=0
+  focus=null
+  const {kind}=state,step=10/scene.cellMeters
+  const slide=kind==='slide'&&state.hour===2
+  const debris=(state.shock||slide)?[]:null
+  const factor=Math.min(2,Math.max(.55,step))
+  for(let i=0;i<sim.cells.length;i++){
+   const c=sim.cells[i],k=i+1,dz=c.elevation-c.initial
+   const loss=c.structure&&c.structure!=='bridge'?100-c.integrity:0
+   change[k]=Math.max(-12,Math.min(16,dz*factor))
+   const depth=c.bed?0:c.depth
+   level[k]=c.bed?Math.max(-3,Math.min(9,(state.tide+c.runup)*factor)):
+     Math.min(8,depth*factor+Math.min(1,c.debris)+.6*c.snow)
+   scene.wave[k]=c.wave
+   water[k]=c.bed?(c.wave>.11?20:c.runup<-.3?21:c.runup>.25||state.tide>.25?19:0):
+     depth>=.01?(depth>.35?8:depth>.12?7:6):0
+   land[k]=c.hot?16:c.rock?17:c.dry>.2?12:c.silt>.15?22:0
+   deposit[k]=Math.min(255,Math.round(c.debris*390))
+   facade[k]=loss>=100?9:loss>=40?18:loss>=10?23:0
+   fracture[k]=c.crack?1:0
+   drape[k]=c.snow>.03?(14<<8)|Math.min(255,Math.round(c.snow*260)):
+    c.ash>.01?(15<<8)|Math.round(c.ash*234):
+    c.sand>.01?(13<<8)|Math.round(c.sand*223):0
+   const center=centers[k],distance=Math.abs(c.i)+Math.abs(c.j)
+   if(debris&&debris.length<64&&(slide?c.debris>.05:c.crack))debris.push(point(center))
+   let rank=c.hot?220:loss>=100?195:c.debris>.05?140:depth>=.01?80+Math.min(depth*4,30):
+    c.crack?70:Math.abs(dz)>.15?60:drape[k]?50:c.dry?30:loss?15:0
+   if(kind==='quake'||kind==='chain')rank+=c.crack?250:0
+   if(kind==='slide')rank+=c.debris*400
+   if(kind==='shore')rank+=dz<-.05?240+depth:0
+   if(kind==='wave'||kind==='surge')rank+=c.bed?c.wave*110:depth>.05?240:0
+   if(kind==='tectonic'&&c.lifted)rank+=220-Math.abs(c.x+.25*c.y-650)
+   rank-=distance*.2
+   if(rank>best){best=rank;focus=point(center)}
+  }
+  if(debris?.length)state.dustSites=debris
+  if(state.vent){
+   const [x,y]=state.vent
+   state.vent=[x,y,model.top(x,y)+change[scene.area[(y+width)/2*width+(x+width)/2]]]
+  }
+  if(kind==='fire'){
+   const n=fire.active.size?fire.active.keys().next().value:fire.origin
+   if(n>=0)focus=point(n)
+   state.fireColumns=fire.active.size;state.burntColumns=fire.scars
+   state.detail='燃烧 '+fire.active.size+' 柱 · 焦痕 '+fire.scars+' 柱'
+  }
  }
  function pick(x,y){
-  const hit=hits?.[y*base.w+x],n=(hit&0x3fffff)-1
-  const i=(rootFor(hit,n,wood[(hit>>>22)&127])||(owner[n]&32767))-1
-  return i>=0&&sim.canIgnite(i)?i:null
+  if(!hits||x<0||y<0||x>=frameWidth||y>=hits.length/frameWidth)return null
+  return fire.select((hits[y*frameWidth+x]&1048575)-1)
+ }
+ // 颜色只加在可见段，保持原有光照。火不再整面填橙，亮焰由可见着火位置另绘。
+ const palette=[[0,0,0,0],[112,63,33,102],[96,49,26,158],[63,43,33,196],[0,0,0,0],[0,0,0,0],
+  [66,151,184,74],[47,135,166,147],[25,96,135,201],[117,105,93,185],[144,105,72,192],
+  [48,36,30,213],[196,154,80,132],[200,161,99,132],[234,243,249,207],[134,132,130,168],
+  [247,88,19,232],[59,53,55,209],[89,73,62,128],[53,152,174,99],[214,246,239,198],[113,97,74,155],
+  [128,99,74,109],[127,107,89,75]]
+ const lut=new Uint32Array(palette.length*3*256)
+ for(const [s,channels]of palette.entries())for(let b=0;b<3;b++)for(let v=0;v<256;v++){
+  const a=channels[3]
+  lut[(s*3+b)*256+v]=((v*(256-a)+channels[b]*a)>>>8)<<(8*b)
  }
  function render(cam,buffer){
-  const token=JSON.stringify(cam),len=cam.w*cam.h
-  if(key!==token){
-   if(!base||base.pixels.length<len){
-    base={pixels:new Uint32Array(len),w:cam.w}
-    hits=new Uint32Array(len)
-   }else{base.pixels.fill(0,0,len);hits.fill(0,0,len);base.w=cam.w}
-   model.trialFrame(cam,0,cam.w,base.pixels,hits)
-   key=token
-  }
-  const src=base.pixels
-  const out=buffer?.byteLength>=len*4?new Uint32Array(buffer,0,len):new Uint32Array(len)
-  embers.length=0
-  let fires=0
+  const len=cam.w*cam.h
+  if(hits?.length!==len)hits=new Uint32Array(len)
+  else hits.fill(0)
+  frameWidth=cam.w
+  const pixels=buffer?.byteLength>=4*len?new Uint32Array(buffer,0,len):new Uint32Array(len)
+  pixels.fill(0)
+  model.trialFrame(cam,pixels,hits,scene)
+  embers.length=smoke.length=0
+  let count=0,fading=0
   for(let i=0;i<len;i++){
-   const p=src[i],hit=hits[i],n=(hit&0x3fffff)-1
-   const tissue=wood[(hit>>>22)&127],root=rootFor(hit,n,tissue)
-   let style=n<0?0:root?scorch[root]:styles[owner[n]]
-   if(!style){out[i]=p;continue}
-   if(root&&style===10){
-    // 火熄后保留树冠的朝向、明暗和少量灰烬纹理。炭化不随步进闪烁。
-    const shade=((p&255)+2*((p>>>8)&255)+((p>>>16)&255))>>>4
-    const ash=(tissue===2?10:19)+shade+(Math.imul(n^(n>>>9),0x9e3779b1)>>>28)
-    out[i]=0xff000000|(ash+8)|(ash<<8)|((ash-3)<<16)
-    continue
-   }
-   if(style===8){
-    // 火星只取自当前画面上实际可见的燃烧格。限制烟羽数量，不随火场面积增长。
-    const h=Math.imul(n^(n>>>9)^heat,0x9e3779b1)>>>0
-    if(h>>>30===0)style=9
-    const j=fires++<48?fires-1:(Math.imul(i^(i>>>7),0x9e3779b1)>>>0)%fires
+   const hit=hits[i],s=(hit>>>20)&31
+   if(!s)continue
+   const p=pixels[i],q=hit>>>25
+   if(s<=3){
+    const j=count++<48?count-1:(Math.imul(i^(i>>>7),0x9e3779b1)>>>0)%count
     if(j<48)embers[j]=i
    }
-   const o=style<<8
-   out[i]=0xff000000|red[o+(p&255)]|green[o+((p>>>8)&255)]|blue[o+((p>>>16)&255)]
+   if(s===4||s===5){
+    if(s===4){
+     const j=fading++<24?fading-1:(Math.imul(i^(i>>>7),0x9e3779b1)>>>0)%fading
+     if(j<24)smoke[j]=-i-1
+    }
+    const n=(hit&1048575)-1
+    const charPatch=Math.imul(((n%width)>>2)+173*((n/width)>>2),0x6eac37d5)>>>28
+    const a=9+(((p&255)+2*((p>>>8)&255)+((p>>>16)&255))>>>4)+(q>>>2)+charPatch+(q>58?27:0)
+    pixels[i]=0xff000000|(a+8)|(a<<8)|((a-3)<<16)
+   }else{
+    if(s===24){pixels[i]=q<35?0xff171820:0xff262831;continue}
+    if(s===16&&q<19){pixels[i]=0xff25bbff;continue}
+    const a=768*s
+    pixels[i]=0xff000000|lut[a+(p&255)]|lut[a+256+((p>>>8)&255)]|lut[a+512+((p>>>16)&255)]
+   }
   }
-  return out.buffer
+  embers.push(...smoke)
+  return pixels.buffer
  }
  return {render,pick,update,embers,get focus(){return focus}}
 }
-
 // 只在用户选中试演时读取一份带签名的地表与配准数据。离开或换图即释放。
 let localTrial
 async function trialDraw(d,cam){
@@ -1390,9 +1822,10 @@ async function trialDraw(d,cam){
    if(digest!==cmd.digest)throw Error('试演包校验失败')
    const {data,rows,canopy}=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
    if(data.artHash!==site.digest||data.id!==site.ea)throw Error('试演与场景版本不匹配')
-   const sim=trialPhysics(data,i=>!!(rows[i][0].length||rows[i][1].length||canopy.rows[i].length||canopy.tops[i].length))
-   const state=sim.reset(),paint=trialPaint(site,model,rows,sim,canopy)
-   localTrial={epoch:cmd.epoch,sim,paint,state}
+   const scene=trialScene(site,model,data,rows,canopy)
+   const state=scene.sim.reset()
+   scene.paint.update(state)
+   localTrial={epoch:cmd.epoch,...scene,state}
   }
   const session=localTrial,{sim,paint}=session
   if(cmd.action){
@@ -1402,8 +1835,8 @@ async function trialDraw(d,cam){
    else{
     let index
     if(cmd.action==='fire'){
-     index=cmd.point?paint.pick(...cmd.point):sim.defaultIgnition()
-     if(index==null)session.note=cmd.point?'此处无法确认可燃地表，请换一处干燥的陆地。':'没有可用火点，请先复原。'
+     index=cmd.point?paint.pick(...cmd.point):session.fire.sample()
+     if(index==null)session.note=cmd.point?'请选择干燥的树木或草地。道路、屋顶和水面不能起火。':'没有可用火点，请先复原。'
     }
     if(index!==null)session.state=sim.start(cmd.action,index)
    }
@@ -2039,9 +2472,195 @@ function trialStorm(ctx,w,h,cam,s){
  ctx.restore()
 }
 
+// 每次试演回帧合成一次。空气中的粒子只作示意，永不回写地表、积水或能见度。
+function trialSky(ctx,w,h,cam,s,embers){
+ const {hour:t,kind,storm}=s
+ const typhoon=storm&&t<=26
+ const rain=!storm&&s.mm>=.1
+ const snow=kind==='snow'||(kind==='melt'&&s.snowfall)
+ const dust=kind==='dust',ash=kind==='ash',dry=kind==='dry'
+ const fall=(snow||dust||ash)&&t<=8
+ const vent=kind==='eruption'&&s.vent&&t<=10
+ if(!w||!h||(!typhoon&&!rain&&!fall&&!dry&&!vent&&!embers.length&&!s.dustSites))return false
+ if(typhoon)trialStorm(ctx,w,h,cam,s)
+ if(typhoon&&!embers.length)return true
+ const {s:sn,c,rise,lift,focusX,focusY}=cam
+ const k=cam.scale*w/cam.w,clamp=x=>Math.max(0,Math.min(1,x))
+ const noise=n=>{
+  const a=Math.imul(n^(n>>>16),0x45d9f3b)
+  return (Math.imul(a^(a>>>16),0x45d9f3b)>>>0)/4294967296
+ }
+ // 一张小图复用于层云、雨幕、风沙和烟尘。边缘分级，近看保留像素轮廓。
+ if(!trialSky.mist){
+  const palette=[[13,35,55],[172,202,223],[233,246,255],[207,133,53],[255,219,143],
+   [55,52,65],[157,144,147],[46,39,42],[141,137,133],[255,190,95]]
+  const a=document.createElement('canvas')
+  a.width=48;a.height=48*palette.length
+  const brush=a.getContext('2d'),img=brush.createImageData(a.width,a.height)
+  for(let i=0;i<48*48;i++){
+   const x=i%48,y=i/48|0
+   const dx=(x-23.5)/22,dy=(y-23.5)/22
+   const lobes=.14*Math.sin(.53*x+Math.sin(.4*y))*Math.cos(.47*y)
+   const v=clamp(1-dx*dx-dy*dy+lobes+.09*(noise(i)-.5))
+   for(let j=0;j<palette.length;j++){
+    const z=4*(j*48*48+i),color=palette[j]
+    img.data[z]=color[0];img.data[z+1]=color[1];img.data[z+2]=color[2]
+    img.data[z+3]=Math.round(v*v*12)*21
+   }
+  }
+  brush.putImageData(img,0,0)
+  trialSky.mist=a
+ }
+ ctx.save()
+ ctx.imageSmoothingEnabled=false
+ function puff(index,x,y,rx,ry,alpha,target=ctx){
+  target.globalAlpha=alpha
+  target.drawImage(trialSky.mist,0,index*48,48,48,Math.round(x-rx),Math.round(y-ry),2*rx,2*ry)
+ }
+ // 用相机逆推可见的场内格。各格种子固定，移动相机时不会重新抛洒粒子。
+ function field(spacing,drift,depth,draw){
+  const mx=(Math.abs(c)*w+Math.abs(sn)*h/rise)/(2*k)
+  const my=(Math.abs(sn)*w+Math.abs(c)*h/rise)/(2*k)
+  const travel=t*drift
+  const margin=spacing*1.5+depth*lift/rise
+  const x0=Math.floor((focusX-travel-mx-margin)/spacing)
+  const y0=Math.floor((focusY-my-margin)/spacing)
+  const x1=Math.ceil((focusX-travel+mx+margin)/spacing)
+  const y1=Math.ceil((focusY+my+margin)/spacing)
+  for(let i=x0;i<=x1;i++)for(let j=y0;j<=y1;j++){
+   const seed=Math.imul(i,46703)^Math.imul(j,31847)^197
+   const u=(i+noise(seed))*spacing+travel-focusX
+   const v=(j+noise(seed+1))*spacing-focusY
+   const z=depth*noise(seed+2)
+   const x=w*.5+(c*u-sn*v)*k,y=h*.5+((sn*u+c*v)*rise-z*lift)*k
+   const pad=spacing*k*1.6
+   if(x>=-pad&&x<=w+pad&&y>=-pad&&y<=h+pad)draw(x,y,noise(seed+3),seed)
+  }
+ }
+ if(rain||fall||dry){
+  // 手动雪、沙、灰只在头七小时注入。第八小时画上一小时残留的薄幕。
+  const power=rain ? .32+.68*clamp(s.mm/72) : dry ? clamp(t/8) : t===8 ? .32 : 1
+  // 大片云烟先在低分辨率面板合成，避免每一团都重绘数万像素。
+  const scale=Math.min(.35,Math.sqrt(20000/(w*h)))
+  const air=trialSky.air??=document.createElement('canvas')
+  const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale))
+  if(air.width!==width||air.height!==height){air.width=width;air.height=height}
+  const brush=air.getContext('2d')
+  brush.clearRect(0,0,width,height)
+  brush.imageSmoothingEnabled=false
+  brush.fillStyle=rain?'#092439':dry?'#ffb33a':snow?'#b3cde8':dust?'#b56628':'#302b3a'
+  brush.globalAlpha=(rain ? .25 : dry ? .10 : .17)*power
+  brush.fillRect(0,0,width,height)
+  const span=Math.max(w,h/rise)/k
+  const size=Math.max(64,span/6)
+  const bank=dry?9:rain?0:snow?1:dust?3:5
+  field(size,dust?58:rain?33:dry?0:18,64,(u,v,q)=>{
+   const x=u*scale,y=v*scale,r=size*k*(1+.54*q)*scale
+   const alpha=(dry ? .13 : rain ? .23 : .31)*power
+   puff(bank,x,y,r,r*(dust ? .34 : .72),alpha,brush)
+   if(!dry){
+    if(rain)puff(1,x,y+r*.47,r*.27,r*.92,.21*power,brush)
+    else puff(bank+1,x-r*.13,y-r*.27,r*.85,r*.28,alpha*.65,brush)
+   }
+  })
+  ctx.drawImage(air,0,0,w,h)
+  if(!dry&&(!fall||t<=7)){
+   // 雨幕中只画断续水珠，雪为带亮芯的晶片，细沙和火山灰以色泽及疏密区分。
+   const spacing=Math.max(7,span/(rain?45:snow?38:34))
+   if(rain||snow)ctx.fillStyle=rain?'#d8eeff':'#fcffff'
+   field(spacing,dust?43:rain?11:9,20,(x,y,q,seed)=>{
+    if(x<0||y<0||x>=w||y>=h||q>power)return
+    const bright=noise(seed+4)
+    ctx.globalAlpha=(.35+bright*.63)*(rain ? .88 : 1)
+    if(dust)ctx.fillStyle=bright>.55?'#ffdda1':'#754628'
+    if(ash)ctx.fillStyle=bright>.55?'#d1c9bc':'#251e26'
+    const a=Math.floor(x),b=Math.floor(y),p=bright>.60?2:1
+    if(rain){
+     ctx.fillRect(a,b,1,1+Math.floor(q*4))
+     if(bright>.83)ctx.fillRect(a,b+6,1,1)
+    }else{
+     ctx.fillRect(a,b,p,p)
+     if(snow&&bright>.77){
+      ctx.fillRect(a-1,b,5,1);ctx.fillRect(a,b-1,1,5)
+     }
+    }
+   })
+  }
+ }
+ let plume=false
+ // 只在本轮震动的裂隙或正在滑落的碎屑处扬尘，后续留给玩家观察地表。
+ for(const p of s.dustSites||[]){
+  const u=p.x-focusX,v=p.y-focusY
+  const x=w*.5+(c*u-sn*v)*k,y=h*.5+((sn*u+c*v)*rise-p.z*lift)*k
+  const r=(11+noise(p.x+577*p.y)*12)*k*(s.shock&&s.shock<1 ? .6 : 1)
+  if(x+r<0||x-r>w||y+r<0||y-2*r>h)continue
+  plume=true
+  puff(8,x,y-r*.35,r,r*.9,.53)
+  puff(4,x+r*.24,y-r*.73,r*.86,r*.76,.34)
+ }
+ if(vent){
+  const [a,b,z=0]=s.vent,u=a-focusX,v=b-focusY
+  const x=w*.5+(c*u-sn*v)*k,y=h*.5+((sn*u+c*v)*rise-z*lift)*k
+  const force=clamp((12-t)/6)
+  for(let n=14;n>=1;n--){
+   const m=n/14,r=(10+n*3)*k
+   const tx=x+(c+.32*sn)*100*m*m*k,ty=y+((sn-.32*c)*rise*100*m*m-140*lift*m)*k
+   if(tx+r<0||tx-r>w||ty+r<0||ty-r>h)continue
+   plume=true
+   puff(5,tx,ty,r,r*.9,(.65-.32*m)*force)
+   puff(6,tx-r*.25,ty-r*.3,r*.77,r*.68,.35*force)
+  }
+ }
+ // 火源只取工作线程投影出的可见像素。负号表示刚熄灭，只送出一缕渐散的余烟。
+ const wx=storm?.wx??1,wy=storm?.wy??0
+ const wind=Math.hypot(wx,wy)||1
+ const dx=(wx*c-wy*sn)/wind,dy=(wx*sn+wy*c)*rise/wind
+ const size=Math.min(2.3,Math.max(.85,Math.sqrt(k)))
+ const sparks=[]
+ for(const e of embers){
+  const i=e<0?-e-1:e
+  const x=Math.floor((i%cam.w+.5)*w/cam.w),y=Math.floor((Math.floor(i/cam.w)+.5)*h/cam.h)
+  // 相邻像素共用同一股烟，避开密集区几十次重叠成一团黑斑。
+  let gap=Infinity
+  for(const p of sparks)gap=Math.min(gap,(p.x-x)**2+(p.y-y)**2)
+  if(gap<25*size*size)continue
+  const q=noise(i+t*741)
+  const h0=(7+12*q)*size,smoke=gap>150*size*size
+  sparks.push({x,y,q,h0,cold:e<0})
+  if(!smoke)continue
+  for(let n=1;n<=6;n++){
+   const m=n/6,f=(.14+m*m)*h0*1.5,r=h0*(.34+.94*m)
+   const a=x+dx*f+Math.sin(n+q*7)*r*.3
+   const b=y+dy*f-(.68+2.1*m)*h0*lift
+   puff(n<5&&e>=0?7:8,a,b,r,r*1.16,(e<0 ? .23 : .46)*(1-.8*m))
+  }
+ }
+ for(const {x,y,q,h0,cold} of sparks){
+  if(cold)continue
+  const unit=Math.max(1,Math.round(size)),n=Math.ceil(h0*(.35+.65*lift)/unit)
+  puff(9,x,y-h0*.24,h0*.75,h0*.8,.30)
+  ctx.globalAlpha=1
+  for(let j=0;j<n;j++){
+   const f=j/n,offset=Math.round(dx*f*f*3+Math.sin(f*5+q*7)*f)
+   const a=x+offset*unit,b=y-j*unit,width=Math.floor((1-f)*(1.9+q*1.8))
+   ctx.fillStyle=f<.25?'#d83b0e':'#ff6714'
+   ctx.fillRect(a-width*unit,b,(width*2+1)*unit,unit)
+   if(j<.68*n){
+    ctx.fillStyle=j<.35*n?'#fff6ad':'#ffcb37'
+    ctx.fillRect(a-(width>>1)*unit,b,((width>>1)*2+1)*unit,unit)
+   }
+   if(j>n*.16&&j<n*.55)ctx.fillRect(a+(q<.5?-3:3)*unit,b,unit,unit)
+  }
+  ctx.fillStyle='#ffcc52'
+  ctx.fillRect(Math.round(x+dx*h0*.6),Math.round(y-h0*1.3),unit,unit)
+ }
+ ctx.restore()
+ return !!(typhoon||rain||fall||dry||plume||sparks.length)
+}
+
 // 由观察站闭包安装，沿用当前图的绘图线程。一次只发送一条命令，场景和读数在同一帧提交。
 function setupTrial(manifest){
- const panel=$('trialPanel'),toggle=$('trialMode'),hazards=[...panel.querySelectorAll('[data-kind]')]
+ const more=$('trialMore'),panel=$('trialPanel'),toggle=$('trialMode'),hazards=[...panel.querySelectorAll('[data-kind]')]
  let active=false,epoch=0,entry,queue,latest,clock=0,playing=false,pointing=false
  const clickPick=on=>{
   pointing=on
@@ -2054,6 +2673,9 @@ function setupTrial(manifest){
   $('trialPlay').disabled=!playing&&(busy||!s||s.done)
   $('trialStep').disabled=busy||!s||s.done
   $('trialPick').disabled=busy||!s
+  more.disabled=busy||!s
+  $('trialStep').textContent=s?.stepMinutes===5?'+5分':'+2h'
+  $('trialStep').setAttribute('aria-label',s?.stepMinutes===5?'推进五分钟':'推进两小时')
   $('trialLocate').disabled=busy||!latest?.focus
   for(const button of hazards){
    button.disabled=busy||!s
@@ -2127,37 +2749,13 @@ function setupTrial(manifest){
  // 试演的雨和烟只在新画面到达时绘一次，暂停期间没有粒子计时器。
  function weather({state:s,embers}){
   const layer=$('rain'),tint=$('tint')
-  const storm=s.storm&&s.hour<=26,wet=!s.storm&&s.mm>=.1
-  tint.hidden=!wet
-  if(wet)tint.style.background='rgba(16,38,58,'+Math.min(.31,.11+s.mm*.004)+')'
-  layer.hidden=!storm&&!wet&&!embers.length
-  if(layer.hidden)return
-  const w=Math.min(cam.w,1050),h=Math.round(cam.h*w/cam.w)
+  tint.hidden=true
+  if(!s.kind&&!embers.length){layer.hidden=true;return}
+  const w=Math.min(cam.w,1050),h=Math.max(1,Math.round(cam.h*w/cam.w))
   if(w!==layer.width||h!==layer.height){layer.width=w;layer.height=h}
   const ctx=layer.getContext('2d')
   ctx.clearRect(0,0,w,h)
-  if(storm)trialStorm(ctx,w,h,cam,s)
-  if(wet){
-   const drops=Math.min(720,(110+s.mm*10)*w/800),drift=1+s.wind*.38
-   ctx.strokeStyle='rgba(210,233,245,.46)';ctx.lineWidth=.85;ctx.beginPath()
-   for(let i=0;i<drops;i++){
-    const x=(i*281.7+17*s.hour)%w,y=(i*193.37+s.hour*(13+i%7))%h
-    ctx.moveTo(x,y);ctx.lineTo(x-drift*(.4+i%8/10),y-3-i%8)
-   }
-   ctx.stroke()
-  }
-  for(const i of embers){
-   const x=i%cam.w*w/cam.w,y=Math.floor(i/cam.w)*h/cam.h
-   const z=2+(i%7)*.6
-   ctx.fillStyle='rgba(41,38,36,.17)'
-   for(let j=1;j<=4;j++){
-    ctx.beginPath()
-    ctx.arc(x+j*j*.6,y-j*z*1.3,z*(.6+j*.2),0,Math.PI*2)
-    ctx.fill()
-   }
-   ctx.fillStyle='#f65314';ctx.fillRect(x-1,y-z,3,z)
-   ctx.fillStyle='#ffda62';ctx.fillRect(x,y-z*.7,2,z*.7)
-  }
+  layer.hidden=!trialSky(ctx,w,h,cam,s,embers)
  }
  function shown(result){
   if(!active||!result||result.epoch!==epoch)return
@@ -2177,20 +2775,32 @@ function setupTrial(manifest){
   state.trialState=JSON.stringify(s)
   if(s.done||result.note)stop()
   $('trialPhase').textContent=s.phase
-  $('trialHour').textContent=s.kind?s.hour+' / '+s.total+' h':''
+  $('trialHour').textContent=s.kind?(s.stepMinutes===5?s.minutes+' / '+s.totalMinutes+' 分':s.hour+' / '+s.total+' h'):''
   $('trialProgress').max=s.total||1
   $('trialProgress').value=s.hour
-  $('trialWeather').textContent=!s.kind?'每步 2 小时':s.kind==='fire'?'已烧过 '+s.burnt+' 格':
-   '场心 '+s.mm.toFixed(1)+' mm / 2h'+(s.kind==='typhoon'?' · '+s.wind.toFixed(1)+' m/s':'')
+  for(const o of more.options)if(o.value){
+   o.disabled=!!s.disabled[o.value]
+   o.title=s.disabled[o.value]||''
+  }
+  $('trialWeather').textContent=s.kind?s.detail:'每步 2 小时 · 海啸 5 分钟'
   $('trialWet').textContent=s.wet
   $('trialBurn').textContent=s.burning
   $('trialDamaged').textContent=s.damaged
   $('trialCollapsed').textContent=s.collapsed
-  $('trialTip').textContent=result.note||(!s.kind?'选灾害开始。切图或离开试演会复原。':
-    '按格统计 · '+(s.damaged||s.collapsed?'最低完整度 '+s.minIntegrity.toFixed(2)+'%':'积水超过 12 cm')+
-    ' · '+(s.done?'本轮结束，可接续灾害':'换灾害保留影响'))
+  const special=['eruption','ash','wave','surge','shore','quake','tectonic','slide','chain'].includes(s.kind)
+  const label=more.querySelector('[value="'+s.kind+'"]')?.textContent
+  const tail=s.done?'本轮结束，可接续灾害':s.kind==='fire'?'树木和草地可燃，硬地隔火':
+    special?'压力测试，不代表当地风险':'换灾害保留影响'
+  $('trialTip').textContent=result.note||(!s.kind?'选灾害开始，切图复原。海岸事件仅日月贝。':
+    (label?label+' · ':'')+tail)
   controls();schedule()
  }
+ more.onchange=()=>{
+  const k=more.value
+  more.value=''
+  if(k&&!latest?.state.disabled[k])send(k,true)
+ }
+ more.addEventListener('pointerdown',stop)
  toggle.onclick=enter
  for(const b of hazards)b.onclick=()=>send(b.dataset.kind,true)
  $('trialReset').onclick=()=>state.trialError?enter():send('reset')
@@ -2200,12 +2810,12 @@ function setupTrial(manifest){
   if(!latest?.focus)return
   const {x,y,z}=latest.focus
   const angle=view.yaw*Math.PI/180,pitch=Math.max(50,view.pitch),d=z/Math.tan(pitch*Math.PI/180)
-  view={...view,pitch,focusX:x-Math.sin(angle)*d,focusY:y-Math.cos(angle)*d,zoom:Math.max(view.zoom,2.35*current.scale)}
+  view={...view,pitch,focusX:x-Math.sin(angle)*d,focusY:y-Math.cos(angle)*d,zoom:Math.max(view.zoom,(latest.state.kind==='fire'?3.1:2.35)*current.scale)}
   mark=-1;request()
  }
  $('trialPick').onclick=()=>{
   stop();clickPick(!pointing)
-  $('trialTip').textContent=pointing?'请点一处干燥的树冠、可燃地面或楼基。':'已取消选点。'
+  $('trialTip').textContent=pointing?'请点一棵树或一块干草地。屋顶和硬地不能起火。':'已取消选点。'
  }
  stage.addEventListener('pointerdown',e=>{
   if(!active||!pointing||e.target.closest('button'))return
@@ -2225,7 +2835,7 @@ function setupTrial(manifest){
  return {get active(){return active},enter,leave,site,packet,shown}
 }
 
-const trial=setupTrial({"EA117":{"file":"trial/yueli-cdaf16a3c1f5.bin","digest":"cdaf16a3c1f550df1c582fe98053ac0c2b9255bad47a5d43ead9e8df5e31e8bb"},"EA122":{"file":"trial/erzhong-1c202b2a15fd.bin","digest":"1c202b2a15fd3f42907a8303f7040bb6ca9ccc7ac7a51637f3309fb165fb9997"},"EA038":{"file":"trial/shamian-3181bd82f0fc.bin","digest":"3181bd82f0fcfe0176b129545164c9e1249575b4c658b4f7162df77290f32a0e"}})
+const trial=setupTrial({"EA117":{"file":"trial/yueli-1eab8d161a22.bin","digest":"1eab8d161a22e0389b3543fc82dab46734d352905247353cfaa250a056a7cb57"},"EA122":{"file":"trial/erzhong-e782c37b5c6f.bin","digest":"e782c37b5c6fe2bd2a720193454017159031b6dffc6b242611024ab491785ee2"},"EA038":{"file":"trial/shamian-600b3ae659d2.bin","digest":"600b3ae659d28547dcd84786b1a66bc1e11923b4bcffc6df94e0892fb653667a"}})
 window.onhashchange=change
 change()
 if(new URLSearchParams(location.search).get('mode')==='trial')trial.enter()
