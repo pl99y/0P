@@ -417,56 +417,63 @@ colors.length=96;colors.splice(96,0,0xf4eee1,0xd3e3e8,0xffffff,0x203e52,0x62b1b1
   0xf7e8ca,0x573d35,0x54616e,0xb8b3a3,0xc78d44,0xb7c7bc,
   0x824832,0xad6447,0xe4ae78,0xc78a62,0x376658,0x78a078);const roof=table(0);
 // 远景每条投影射线按像素间距采样。采样只取决于镜头尺度，和鼠标状态无关。
+// 同一深度横扫相邻屏幕列。每列独立保留遮挡边界，采样起点、步长和叠色顺序不变。
+let originX,originY,edges
 function distant(cam,first,last,out){
-  const {s,c,rise,lift,w,h,scale,focusX,focusY}=cam;
-  const width=last-first;
-  const vertical=scale*lift,forward=scale*rise;
-  const step=clamp(1.65/forward,1.15,4.4);
-  const projected=step*forward;
-  const wall=table(Math.round(28-6*s+5*c));
-  const end=h/(2*forward)+186*lift/rise;
-  const start=-h/(2*forward)-step;
-  for(let u=first;u<last;u++){
-    const side=(u+.5-w/2)/scale;
-    const ox=focusX+center+c*side,oy=focusY+center-s*side;
-    let bottom=h;
-    for(let t=end;t>=start && bottom>0;t-=step){
-      const x=Math.floor(ox+s*t),y=Math.floor(oy+c*t);
-      if(x<0 || x>=size || y<0 || y>=size)continue;
-      const n=(x>>1)+(y>>1)*stride,column=columns[n];
-      const z=column>>>24;
-      if(!z)continue;
-      const back=h*.5+t*forward;
-      if(back-z*vertical>=bottom)continue;
-      const floor=column&0xffffff;
-      const lastRun=(columns[n+1]&0xffffff)-1;
-      if(lastRun===floor){
-        const run=ranges[floor];
-        const color=(run&255)|((run>>>16)&0xff00);
-        const top=Math.max(0,(back-z*vertical)|0);
-        while(bottom>top){
-          const p=(--bottom)*width+u-first;
-          if(!out[p])out[p]=roof[color];
-        }
-        continue;
-      }
-      for(let k=lastRun;k>=floor;k--){
-        const run=ranges[k];
-        const top=Math.max(0,(back-((run>>>8)&255)*vertical)|0);
-        if(top>=bottom)break;
-        const split=Math.min(bottom,(back+projected-((run>>>8)&255)*vertical)|0);
-        const stop=k===floor?bottom:Math.min(bottom,(back+projected-((run>>>16)&255)*vertical)|0);
-        const color=(run&255)|((run>>>16)&0xff00);
-        for(let v=top;v<stop;v++){
-          const p=v*width+u-first;
-          if(!out[p])out[p]=v<split?roof[color]:wall[color];
-        }
-        if(stop===bottom)bottom=top;
-      }
-      // 相邻楼板和墙面可拼成连续遮挡。只越过已写入的像素，保留桥下与窗间的空隙。
-      while(bottom>0 && out[(bottom-1)*width+u-first])bottom--;
+ const {s,c,rise,lift,w,h,scale,focusX,focusY}=cam
+ const width=last-first,vertical=scale*lift,forward=scale*rise
+ const step=clamp(1.65/forward,1.15,4.4),projected=step*forward
+ const wall=table(Math.round(28-6*s+5*c))
+ const end=h/(2*forward)+186*lift/rise,start=-h/(2*forward)-step
+ if(!edges||edges.length<width){
+  originX=new Float64Array(width)
+  originY=new Float64Array(width)
+  edges=new Int32Array(width)
+ }
+ const xs=originX,ys=originY,bounds=edges
+ for(let i=0;i<width;i++){
+  const side=(first+i+.5-w/2)/scale
+  xs[i]=focusX+center+c*side
+  ys[i]=focusY+center-s*side
+  bounds[i]=h
+ }
+ for(let t=end;t>=start;t-=step){
+  const dx=s*t,dy=c*t,back=h*.5+t*forward
+  for(let i=0;i<width;i++){
+   const x=xs[i]+dx,y=ys[i]+dy
+   if(x<0||x>=size||y<0||y>=size)continue
+   const n=(x>>1)+(y>>1)*stride,column=columns[n],z=column>>>24
+   let bottom=bounds[i]
+   const high=back-z*vertical
+   if(!bottom||!z||high>=bottom)continue
+   const floor=column&0xffffff,lastRun=(columns[n+1]&0xffffff)-1
+   if(lastRun===floor){
+    const run=ranges[floor],color=(run&255)|((run>>>16)&0xff00)
+    const top=Math.max(0,high|0)
+    while(bottom>top){
+     const p=(--bottom)*width+i
+     if(!out[p])out[p]=roof[color]
     }
+   }else{
+    for(let k=lastRun;k>=floor;k--){
+     const run=ranges[k],zTop=(run>>>8)&255
+     const top=Math.max(0,(back-zTop*vertical)|0)
+     if(top>=bottom)break
+     const split=Math.min(bottom,(back+projected-zTop*vertical)|0)
+     const stop=k===floor?bottom:Math.min(bottom,(back+projected-((run>>>16)&255)*vertical)|0)
+     const color=(run&255)|((run>>>16)&0xff00)
+     for(let v=top;v<stop;v++){
+      const p=v*width+i
+      if(!out[p])out[p]=v<split?roof[color]:wall[color]
+     }
+     if(stop===bottom)bottom=top
+    }
+    // 桥下、窗间可能有空隙，只跳过连续遮挡。
+    while(bottom>0&&out[(bottom-1)*width+i])bottom--
+   }
+   bounds[i]=bottom
   }
+ }
 }
 function render(cam,first,last,buffer){
   const length=(last-first)*cam.h;
