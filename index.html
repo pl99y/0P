@@ -304,6 +304,7 @@ dialog small{display:block;margin-top:10px;color:var(--dim)}
  <h3>灾害试演 · 本地</h3>
 <p>仅日月贝、珠海二中和沙面开放。选灾害立即推进两小时，继续播放或单步观察。可以中途换灾害，保留已有积水、火情和损伤。复原、切图或离开试演会清除本次变化。试演始终从初始地表出发，与气象模拟和历史回放分别计时。</p>
 <p>暴雨持续 6 小时，随后排水。台风模拟一天的风雨，场心读数与其他位置可不同。直接触发火灾或选一处可燃地表，都会以落点所在格为中心，在约 70 米半径内引燃。火势按燃料、坡度、风和路面蔓延。这里不模拟外海倒灌、海堤失守或道路通行。</p>
+<p>云带按模拟风场绘制，尺度经过压缩。点树冠按树根所在格起火，能确认归属的树冠和树干会随该格炭化。树木不单独计算燃烧和倒伏。</p>
 <p>数字按环境格统计。蓝色表示地面积水，超过 12 厘米计入积水格。橙红为火，炭黑为烧过的区域，棕色标出结构受损处。只对可确认的画面位置着色。坍塌统计完整度归零的结构格，不能据此认定整栋楼倒塌。</p>
 
 <h3>灾害回放</h3>
@@ -504,7 +505,7 @@ return out;}
         const top=Math.max(0,(back-z*vertical)|0);
         while(bottom>top){
           const p=(--bottom)*width+u-first;
-          if(!out[p]){out[p]=roof[color];hits[p]=n+1;}
+          if(!out[p]){out[p]=roof[color];hits[p]=(n+1)|((run&0xff0000)?((run&127)<<22)|(((run>>>8)&255)===z?0x20000000:0):0);}
         }
         continue;
       }
@@ -517,7 +518,7 @@ return out;}
         const color=(run&255)|((run>>>16)&0xff00);
         for(let v=top;v<stop;v++){
           const p=v*width+u-first;
-          if(!out[p]){out[p]=v<split?roof[color]:wall[color];hits[p]=n+1;}
+          if(!out[p]){out[p]=v<split?roof[color]:wall[color];hits[p]=(n+1)|((run&0xff0000)?((run&127)<<22)|(((run>>>8)&255)===z?0x20000000:0):0);}
         }
         if(stop===bottom)bottom=top;
       }
@@ -1215,7 +1216,9 @@ function siteEvents(cells, cfg, random){
   const phase=kind==='typhoon'?(hour>24?'风雨过后 · 退水':engine.stormPhase(hour)):
    kind==='rain'?(hour>6?'降雨结束 · 退水':'强降雨'):
    kind==='fire'?(burning?'持续燃烧':'明火已熄'):'初始地表'
-  return {kind,hour,total,done:hour>=total,phase,mm,wind,wet,peak,burning,burnt,damaged,collapsed,minIntegrity,ignition}
+  // 雨量、风速是两小时统计，云带随这一刻结束时的台风中心移动。
+  const storm=kind==='typhoon'?{...engine.stormAt(hour),wx:center.wx,wy:center.wy,cellMeters,scale}:null
+  return {kind,hour,total,done:hour>=total,phase,mm,wind,wet,peak,burning,burnt,damaged,collapsed,minIntegrity,ignition,storm}
  }
  function reset(){
   engine.reset()
@@ -1253,23 +1256,29 @@ function siteEvents(cells, cfg, random){
 }
 
 // 只保留本图的可着色柱和一帧底图。每次转动相机同步更新颜色与命中，静止时只合成现场颜色。
-function trialPaint(site,model,rows,sim){
+function trialPaint(site,model,rows,sim,canopy){
  const width=site.size/2,owner=new Uint16Array(width*width)
- if(rows.length!==sim.cells.length||rows.length>=32768)throw Error('试演格数不符')
- const centers=new Int32Array(rows.length*2).fill(-1)
+ if(rows.length!==sim.cells.length||rows.length>=32768||canopy.rows.length!==rows.length||owner.length>=0x400000)throw Error('试演格数不符')
+ const centers=new Int32Array(rows.length*3).fill(-1)
+ // 树冠可伸到邻格上空，同一柱下方仍可看见地面。只有画笔核准的上层树材才读根格。
+ const roots=new Uint16Array(owner.length),wood=new Uint8Array(256),scorch=new Uint8Array(rows.length+1)
+ for(const m of canopy.leaves)wood[m]=1
+ for(const m of canopy.trunks)wood[m]=2
  for(let i=0;i<rows.length;i++){
   const cell=sim.cells[i]
-  for(let layer=0;layer<2;layer++){
+  for(let layer=0;layer<4;layer++){
    let best=Infinity
-   const a=rows[i][layer]
+   const a=layer===3?canopy.tops[i]:layer===2?canopy.rows[i]:rows[i][layer]
    for(let j=0;j<a.length;j+=2){
     const first=a[j],end=first+a[j+1]
     if(first<0||end>owner.length||end<=first)throw Error('试演范围错误')
-    owner.fill((i+1)|(layer<<15),first,end)
+    if(layer>=2)roots.fill((i+1)|(layer===3?32768:0),first,end)
+    else owner.fill((i+1)|(layer<<15),first,end)
+    if(layer===3&&centers[3*i+2]>=0)continue
     for(let n=first;n<end;n++){
      const x=(n%width)*2-width-cell.i*20,y=Math.floor(n/width)*2-width-cell.j*20
      const d=x*x+y*y
-     if(d<best){best=d;centers[2*i+layer]=n}
+     if(d<best){best=d;centers[3*i+Math.min(2,layer)]=n}
     }
    }
   }
@@ -1298,14 +1307,15 @@ function trialPaint(site,model,rows,sim){
    const loss=c.structure&&c.structure!=='bridge'?100-c.integrity:0
    const depth=c.bed?0:c.pool
    const fire=c.fire>0?8:c.burnt?10:0
+   scorch[k]=fire
    styles[k]=fire===8?8:depth>=.01?(depth>.35?3:depth>.12?2:1):fire
    styles[k|32768]=fire===8?8:loss>=100?7:fire||(loss>=50?6:loss>=25?5:loss>0?4:0)
-   const floor=centers[2*i],wall=centers[2*i+1]
+   const floor=centers[3*i],wall=centers[3*i+1],tree=centers[3*i+2]
    const flood=floor>=0&&depth>=.01
    const ruined=wall>=0&&loss>=100
    const rank=fire===8?1000+(i===state.ignition?100:0):ruined?800:
      flood?200+Math.min(100,depth*10):fire?120:wall>=0?loss:0
-   const n=fire===8||(!flood&&fire)?(wall>=0?wall:floor):flood&&!ruined?floor:wall
+   const n=fire===8||(!flood&&fire)?(tree>=0?tree:wall>=0?wall:floor):flood&&!ruined?floor:wall
    if(n<0)continue
    if(rank>best&&rank>0){
     best=rank
@@ -1314,9 +1324,14 @@ function trialPaint(site,model,rows,sim){
    }
   }
  }
+ function rootFor(hit,n,tissue){
+  const k=tissue&&roots[n]
+  // 同一垂线上有多棵树时，只有最上段确认了归属。
+  return k&32768&&!(hit&0x20000000)?0:k&32767
+ }
  function pick(x,y){
-  const n=hits?.[y*base.w+x]-1
-  const i=(owner[n]&32767)-1
+  const hit=hits?.[y*base.w+x],n=(hit&0x3fffff)-1
+  const i=(rootFor(hit,n,wood[(hit>>>22)&127])||(owner[n]&32767))-1
   return i>=0&&sim.canIgnite(i)?i:null
  }
  function render(cam,buffer){
@@ -1334,9 +1349,17 @@ function trialPaint(site,model,rows,sim){
   embers.length=0
   let fires=0
   for(let i=0;i<len;i++){
-   const p=src[i],n=hits[i]-1
-   let style=n<0?0:styles[owner[n]]
+   const p=src[i],hit=hits[i],n=(hit&0x3fffff)-1
+   const tissue=wood[(hit>>>22)&127],root=rootFor(hit,n,tissue)
+   let style=n<0?0:root?scorch[root]:styles[owner[n]]
    if(!style){out[i]=p;continue}
+   if(root&&style===10){
+    // 火熄后保留树冠的朝向、明暗和少量灰烬纹理。炭化不随步进闪烁。
+    const shade=((p&255)+2*((p>>>8)&255)+((p>>>16)&255))>>>4
+    const ash=(tissue===2?10:19)+shade+(Math.imul(n^(n>>>9),0x9e3779b1)>>>28)
+    out[i]=0xff000000|(ash+8)|(ash<<8)|((ash-3)<<16)
+    continue
+   }
    if(style===8){
     // 火星只取自当前画面上实际可见的燃烧格。限制烟羽数量，不随火场面积增长。
     const h=Math.imul(n^(n>>>9)^heat,0x9e3779b1)>>>0
@@ -1365,9 +1388,10 @@ async function trialDraw(d,cam){
    const bytes=await res.arrayBuffer()
    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')
    if(digest!==cmd.digest)throw Error('试演包校验失败')
-   const {data,rows}=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+   const {data,rows,canopy}=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
    if(data.artHash!==site.digest||data.id!==site.ea)throw Error('试演与场景版本不匹配')
-   const sim=trialPhysics(data,i=>!!(rows[i][0].length||rows[i][1].length)),state=sim.reset(),paint=trialPaint(site,model,rows,sim)
+   const sim=trialPhysics(data,i=>!!(rows[i][0].length||rows[i][1].length||canopy.rows[i].length||canopy.tops[i].length))
+   const state=sim.reset(),paint=trialPaint(site,model,rows,sim,canopy)
    localTrial={epoch:cmd.epoch,sim,paint,state}
   }
   const session=localTrial,{sim,paint}=session
@@ -1917,6 +1941,104 @@ new ResizeObserver(()=>{
  else request()
  refresh()
 }).observe(stage)
+// 手动台风每次回帧只合成一次。风眼和风速取时刻末的场心值，雨量为两小时累计。
+// 云高、云团尺度和位移为美术示意，不把几十公里外的风眼缩成场内的小漩涡。
+function trialStorm(ctx,w,h,cam,s){
+ const p=s.storm
+ if(!p||s.hour>=28||!w||!h)return
+ const clamp=x=>Math.max(0,Math.min(1,x))
+ // 加整数个周期，负坐标也先移到正半轴再取整。
+ const at=(u,v)=>(((v+8192)&255)<<8)|((u+8192)&255)
+ // 群峰叠出母云、积云塔及破碎的外缘。固定种子，只生成一张可环绕的浮雕。
+ if(!trialStorm.bank){
+  const field=new Uint8Array(65536),canvas=document.createElement('canvas')
+  let seed=1731
+  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  for(let size=64;size>=4;size>>=1){
+   for(let n=0;n<50000/(size*size);n++){
+    const u=rnd()*256,v=rnd()*256,r=size*(.5+rnd()*.5)
+    const cap=Math.sqrt(size)*(4+6*rnd())
+    for(let y=Math.floor(v-r);y<v+r;y++){
+     const dy=(v-y)/r
+     for(let x=Math.floor(u-r);x<u+r;x++){
+      const dx=(u-x)/r,q=1-dx*dx-dy*dy
+      if(q<=0)continue
+      const k=at(x,y)
+      field[k]=Math.min(255,field[k]+cap*Math.sqrt(q))
+     }
+    }
+   }
+  }
+  trialStorm.bank={field,canvas,brush:canvas.getContext('2d')}
+ }
+ const bank=trialStorm.bank,{field,canvas,brush}=bank
+ // 缩放时限制合成面，窄屏保留同样的像素颗粒。永不修改原场景画布。
+ const step=Math.max(3,Math.sqrt(w*h/30000))
+ const nx=Math.max(1,Math.round(w/step)),ny=Math.max(1,Math.round(h/step))
+ if(nx!==canvas.width||ny!==canvas.height||!bank.image){
+  canvas.width=nx;canvas.height=ny
+  bank.image=brush.createImageData(nx,ny)
+ }
+ const pixels=bank.image.data
+ const eye=p.distance<p.eye
+ const wind=Math.hypot(p.wx,p.wy)
+ const force=clamp(wind*40/p.peak)
+ const near=clamp(1-(p.distance-p.wall)/(p.gale-p.wall))
+ const overcast=eye ? .08 : clamp(.65*near+.5*force)
+ const fade=clamp((28-s.hour)/6)
+ const strength=clamp(.23+overcast)
+ // 事件核 x、y 已按等距格归一化。旋入风流坐标后在不同高度逆投影，
+ // 让云顶、云底与地上投影随相机发生视差。视线中心减淡以便读图。
+ const dx=wind?p.wx/wind:Math.cos(p.angle)
+ const dy=wind?p.wy/wind:Math.sin(p.angle)
+ const sn=dx*cam.s+dy*cam.c,cs=dx*cam.c-dy*cam.s
+ const span=cam.w/cam.scale,scale=1/4
+ const advance=s.hour*17
+ const u0=(cam.focusX*dx+cam.focusY*dy)*scale-advance+316
+ const v0=(cam.focusY*dx-cam.focusX*dy)*scale
+ const altitude=70*cam.lift/cam.rise*scale
+ const topU=altitude*sn,topV=altitude*cs
+ const rain=eye?0:clamp(s.mm/30)
+ const stretch=1+overcast*.4
+ let i=0
+ for(let y=0;y<ny;y++){
+  const b=(y+.5)/ny-.5,d=b*h/w*span/cam.rise*scale
+  for(let x=0;x<nx;x++){
+   const a=(x+.5)/nx-.5,r=a*span*scale
+   const u=u0+cs*r+sn*d,v=v0-sn*r+cs*d
+   const tu=u+topU,tv=v+topV
+   const base=field[at(u+5,(v+9)*stretch+48)]
+   const high=field[at(tu,tv*stretch+48)]
+   const slope=high-field[at(tu-5,tv*stretch+41)]
+   const low=field[at(u+topU*.48,(v+topV*.48)*stretch+48)]
+   const edge=clamp((a*a+b*b)*4.8)
+   // 中央透明梯度只调节观察，不改变投影位置或场心风雨。
+   const clear=eye?edge*edge:.23+edge*.77
+   const band=field[at(tu*.5+70,tv*1.8+208)]-100
+   const deck=clamp((high+band*.44+90*overcast-166)/50)
+   // 云下阵雨被风拉成长条，在下风侧形成暗色雨幡。
+   const wet=rain*clamp((field[at(u*.4-16,v*4+64)]+base-165)/160)
+   const mist=clamp((low+55*rain-122)/70)
+   const shade=clamp((base-45)/135)
+   const shadow=(.10+.35*shade+.20*wet)*strength*(eye?edge:1)
+   const cloud=clear*clamp(.80*deck+.35*mist)*(.5+.5*strength)
+   const alpha=shadow*(1-cloud)+cloud
+   const mix=cloud/(alpha||1)
+   const light=16*Math.floor(clamp((high+slope-62)/210)*9)
+   const body=60+light+(1-overcast)*36-wet*38
+   pixels[i++]=10+mix*(body-10)
+   pixels[i++]=27+mix*(body-11)
+   pixels[i++]=49+mix*(body-22)
+   pixels[i++]=alpha*fade*255
+  }
+ }
+ brush.putImageData(bank.image,0,0)
+ ctx.save()
+ ctx.imageSmoothingEnabled=false
+ ctx.drawImage(canvas,0,0,w,h)
+ ctx.restore()
+}
+
 // 由观察站闭包安装，沿用当前图的绘图线程。一次只发送一条命令，场景和读数在同一帧提交。
 function setupTrial(manifest){
  const panel=$('trialPanel'),toggle=$('trialMode'),hazards=[...panel.querySelectorAll('[data-kind]')]
@@ -2005,15 +2127,16 @@ function setupTrial(manifest){
  // 试演的雨和烟只在新画面到达时绘一次，暂停期间没有粒子计时器。
  function weather({state:s,embers}){
   const layer=$('rain'),tint=$('tint')
-  const wet=s.mm>=.1
+  const storm=s.storm&&s.hour<=26,wet=!s.storm&&s.mm>=.1
   tint.hidden=!wet
   if(wet)tint.style.background='rgba(16,38,58,'+Math.min(.31,.11+s.mm*.004)+')'
-  layer.hidden=!wet&&!embers.length
+  layer.hidden=!storm&&!wet&&!embers.length
   if(layer.hidden)return
   const w=Math.min(cam.w,1050),h=Math.round(cam.h*w/cam.w)
   if(w!==layer.width||h!==layer.height){layer.width=w;layer.height=h}
   const ctx=layer.getContext('2d')
   ctx.clearRect(0,0,w,h)
+  if(storm)trialStorm(ctx,w,h,cam,s)
   if(wet){
    const drops=Math.min(720,(110+s.mm*10)*w/800),drift=1+s.wind*.38
    ctx.strokeStyle='rgba(210,233,245,.46)';ctx.lineWidth=.85;ctx.beginPath()
@@ -2082,7 +2205,7 @@ function setupTrial(manifest){
  }
  $('trialPick').onclick=()=>{
   stop();clickPick(!pointing)
-  $('trialTip').textContent=pointing?'请点一处干燥的可燃地面或楼基。':'已取消选点。'
+  $('trialTip').textContent=pointing?'请点一处干燥的树冠、可燃地面或楼基。':'已取消选点。'
  }
  stage.addEventListener('pointerdown',e=>{
   if(!active||!pointing||e.target.closest('button'))return
@@ -2102,7 +2225,7 @@ function setupTrial(manifest){
  return {get active(){return active},enter,leave,site,packet,shown}
 }
 
-const trial=setupTrial({"EA117":{"file":"trial/yueli-53b7fc7d9c1d.bin","digest":"53b7fc7d9c1d2d0fb0e66756cc33ca43af31ec1b06162b519eaad310ec056615"},"EA122":{"file":"trial/erzhong-fbafddda05f9.bin","digest":"fbafddda05f906b7733f04daac67e168e8fe0e9e100a1cd7a8ce1bc97026326c"},"EA038":{"file":"trial/shamian-d5789ae36248.bin","digest":"d5789ae3624861963ad722ef5e7b54436ca8c04e20fb2447c38c5ce6d41eda5f"}})
+const trial=setupTrial({"EA117":{"file":"trial/yueli-cdaf16a3c1f5.bin","digest":"cdaf16a3c1f550df1c582fe98053ac0c2b9255bad47a5d43ead9e8df5e31e8bb"},"EA122":{"file":"trial/erzhong-1c202b2a15fd.bin","digest":"1c202b2a15fd3f42907a8303f7040bb6ca9ccc7ac7a51637f3309fb165fb9997"},"EA038":{"file":"trial/shamian-3181bd82f0fc.bin","digest":"3181bd82f0fcfe0176b129545164c9e1249575b4c658b4f7162df77290f32a0e"}})
 window.onhashchange=change
 change()
 if(new URLSearchParams(location.search).get('mode')==='trial')trial.enter()
