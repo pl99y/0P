@@ -1,807 +1,699 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; frame-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<title>0P · 东亚遗址</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%230d1c1d'/%3E%3Ccircle cx='26' cy='11' r='5' fill='%23ffcc80'/%3E%3Cpath d='M3 30L15 10 24 25 29 18 37 30M10 30L15 22 20 30' fill='none' stroke='%23ffcc80' stroke-width='2'/%3E%3C/svg%3E">
-<style>
-*{box-sizing:border-box} [hidden]{display:none!important}
-:root{color-scheme:dark;--bg:#0d1c1d;--ink:#f5f1df;--gold:#ffcc80;--aqua:#9ce0ce;--line:#ffffff25;--muted:#a7c0b8}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif;overflow:hidden}
-main{height:100vh;height:100dvh;display:flex;flex-direction:column}
-body:has(iframe) main{display:none}iframe{position:fixed;inset:0;height:100%;width:100%;border:none;background:var(--bg)}
-header,.brand,.tools,button,.key,.navtools,.readout,footer,.legend,.heading{display:flex;align-items:center}
-header{padding:0 2.25vw;gap:24px;background:#0d1c1dfc;border-bottom:1px solid var(--line);min-height:76px;justify-content:space-between}
-.brand,.tools{gap:12px}.brand{white-space:nowrap}.brand svg{width:48px;height:44px;color:var(--gold)}
-h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:3px;font-weight:550;line-height:1.25}
-.brand small{display:block;line-height:1;margin-top:6px;color:#b8c8b7;font:10px monospace;letter-spacing:1.7px}
-#total{color:#c8d4c7;font-size:13px;padding-left:22px;border-left:1px solid var(--line);margin-left:10px;font-variant-numeric:tabular-nums}
-button,input{font:inherit;color:inherit}
-button,.key{background:#182a2a;border:1px solid var(--line);height:40px;border-radius:6px;cursor:pointer;padding:0 15px;gap:8px;justify-content:center}
-svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;width:18px;height:18px;flex:none}
-button:hover,.key:focus-within{color:var(--gold);border-color:#e5c18a99;background:#233633}
-button:focus-visible,#map:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
-.key{width:clamp(190px,23vw,370px);padding:0 11px;cursor:text;background:#0a1617;color:var(--muted)}
-input{border:0;background:none;outline:none;min-width:0;width:100%;height:100%;color:var(--ink)}input::placeholder{color:#9db3ac}
-#recent{background:none;border-color:transparent;color:#d7e2d7;padding:0 6px}
-#recent:before{content:'';width:28px;height:16px;border-radius:9px;background:radial-gradient(circle at 8px,#d2e3db 5px,transparent 6px),#415451}
-#recent[aria-pressed=true]:before{background:radial-gradient(circle at 20px,#132422 5px,transparent 6px),var(--gold)}
-#recent:hover,#recent[aria-pressed=true],#list[aria-expanded=true]{color:var(--gold)}
-#stage{position:relative;flex:1;overflow:hidden;min-height:0;isolation:isolate;background:#0c2027}
-#map{position:absolute;inset:0;touch-action:none;cursor:grab;user-select:none;overflow:hidden;-webkit-user-select:none}
-#map.drag{cursor:grabbing}
-#sheet,#grid,#pins,#shade{position:absolute;inset:0;pointer-events:none}
-#sheet{width:100%;height:100%;transform-origin:0 0;mask-image:linear-gradient(to bottom,transparent,#000 16%,#000 84%,transparent),linear-gradient(to right,transparent,#000 12%,#000 88%,transparent);mask-composite:intersect}
-#grid{opacity:.18;background-image:linear-gradient(#c0dabe80 1px,transparent 1px),linear-gradient(90deg,#c0dabe80 1px,transparent 1px)}
-#shade{background:radial-gradient(ellipse at 49% 49%,transparent 45%,#06161a26 72%,#031215a6 110%),linear-gradient(#04131130,transparent 12%,transparent 87%,#04121466)}
-#pins{transform-origin:0 0}
-.marker{position:absolute;width:36px;height:36px;border-radius:50%;padding:0;transform:translate(-50%,-50%);border:0;background:none;color:var(--ink);pointer-events:auto;user-select:none}
-.marker b{display:grid;place-items:center;font:600 13px ui-monospace,monospace;color:var(--gold);background:#162725ed;border-radius:50%;border:1.6px solid #ffce82;min-width:27px;height:27px;box-shadow:0 0 0 3px #eab26030,0 2px 5px #0007}
-.marker.one b{min-width:11px;height:11px;border:2px solid #103539;background:var(--aqua);box-shadow:0 0 0 1px #a5f3de66,0 0 0 5px #86e4c322,0 1px 4px #001920}
-.marker span{position:absolute;white-space:nowrap;font-weight:550;font-size:13px;text-shadow:0 1px 2px #001617,0 0 3px #061b17,0 0 8px #051815,0 0 12px #071f1b;line-height:20px}
-.marker:hover,.marker:focus-visible,.marker.active{z-index:4;outline:0;background:transparent}
-.marker:is(:hover,:focus-visible,.active) b{background:#ffdb90;color:#192922;box-shadow:0 0 0 6px #ffdc8650,0 0 20px #ffc771aa}
-.marker:is(:hover,:focus-visible) span{background:var(--bg);padding:2px 7px;margin:-2px -7px;color:var(--gold);border-radius:4px;display:block!important}
-#map.drag .marker{pointer-events:none}
-#labels span{position:absolute;font:500 15px serif;color:#c1e3e382;letter-spacing:.45em;pointer-events:none;white-space:nowrap;transform:translate(-50%,-50%)}
-#compass,.navtools,.readout,.legend{position:absolute;right:25px;user-select:none}
-#compass{top:24px;color:#f1eeda;width:44px;height:66px;pointer-events:none;text-shadow:0 2px 8px black}
-.navtools{flex-direction:column;bottom:34px;background:#0d1d1dee;border:1px solid var(--line);border-radius:8px;box-shadow:0 3px 12px #0004;overflow:hidden}
-.navtools button{border:none;border-radius:0;background:none;width:43px;height:43px;padding:0}
-.navtools button:hover{background:#40534e}.navtools button+button{border-top:1px solid var(--line)}
-.navtools svg{width:21px;height:21px}
-.readout{bottom:31px;right:92px;gap:14px;pointer-events:none;color:#c6d6cb;font:11px monospace;text-shadow:0 1px 2px black}
-#scale{display:block;text-align:center;border:solid #c6d6cb;border-width:0 1px 1px;height:6px;line-height:0;padding-bottom:9px;white-space:nowrap}
-.legend{right:auto;left:26px;bottom:26px;gap:14px;background:#0d1d1ddd;border:1px solid var(--line);border-radius:6px;padding:11px 15px;font-size:12px;color:#dedecd;pointer-events:none}
-.legend i{display:inline-block;width:9px;height:9px;background:var(--aqua);border-radius:50%;margin-right:7px}
-.legend b{color:var(--gold);border:1px solid;border-radius:50%;margin-right:6px;font:11px/16px monospace;text-align:center;width:18px;display:inline-block}
-#drawer{position:absolute;left:18px;top:18px;bottom:18px;width:min(358px,42%);display:flex;flex-direction:column;background:#0b1b1bf7;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #03141655;overflow:hidden}
-.heading{padding:15px 16px;border-bottom:1px solid var(--line);gap:10px;justify-content:space-between}
-#drawerTitle{font-size:16px;font-weight:550;letter-spacing:1px}#close{border:none;background:none;padding:5px;height:auto}
-#drawer:where(:not([hidden]))~.legend{display:none}
-#districts{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 18px 12px;scrollbar-color:#4b6360 transparent}
-h2{color:var(--gold);font-size:13px;font-weight:500;letter-spacing:1px;margin:16px 0 4px}
-nav button{border:0;background:none;border-radius:0;border-bottom:1px solid #ffffff12;width:100%;justify-content:space-between;text-align:left;padding:0 4px;min-height:43px;height:auto}
-nav button:after{content:'↗';color:#a7c0b8}
-nav button:hover{background:#c5ebcd10}
-#empty{padding:8px 18px 20px;color:var(--muted)}
-footer{min-height:34px;justify-content:space-between;font-size:12px;color:var(--muted);padding:4px 2.25vw;gap:16px;border-top:1px solid var(--line)}
-footer small{font:10px monospace;letter-spacing:1.3px;white-space:nowrap}
-#status{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:870px){#total{margin-left:0;padding-left:12px}.brand small{letter-spacing:1px}.tools{gap:6px}header{gap:8px}#coords{display:none}}
-@media(max-width:760px){
- header{position:relative;display:block;padding:12px 14px;min-height:auto}
- .brand{gap:9px;margin-bottom:12px}.brand svg{width:35px;height:32px}h1{font-size:19px;letter-spacing:2px}.brand small{font-size:8px;margin-top:3px}
- #total{font-size:11px}#list{position:absolute;right:14px;top:12px;padding:0 9px;height:32px;font-size:12px}
- .key{height:36px;flex:1}.key input{font-size:16px}.key input::placeholder{font-size:13px}.tools{font-size:13px;gap:9px}#recent{height:36px;padding-right:0}
- #drawer{inset:auto 0 0;width:100%;max-height:43%;border-radius:13px 13px 0 0}
- .heading{padding:8px 14px}#drawerTitle{font-size:14px}#compass{width:32px;right:12px;top:5px}
- .navtools{right:12px;bottom:15px}.navtools button{height:39px;width:39px}
- .legend{bottom:15px;left:12px;font-size:11px;padding:8px 10px;gap:9px}
- .readout{bottom:30px;right:70px;font-size:10px}
- .marker span{font-size:12px}
- footer{font-size:11px;min-height:29px;padding:4px 12px}footer small{font-size:8px;letter-spacing:0}
- #stage:has(#drawer:not([hidden])) .navtools,#stage:has(#drawer:not([hidden])) .readout{display:none}
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#112221">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>0P · 珠三角观察站</title><link rel="icon" href="data:,">
+<style>:root{--ink:#112120;--paper:#172927;--line:#314441;--dim:#a3bab4;--mint:#94edc3;--glass:#102220eb;--head:62px;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--ink);color:#ecf6f0;font:14px/1.5 system-ui,"PingFang SC","Microsoft Yahei",sans-serif;height:100vh;height:100dvh;overflow:hidden;margin:0}
+button,select,input{font:inherit;color:inherit;accent-color:var(--mint)}
+button,select{border:0;border-radius:7px;cursor:pointer;background:transparent;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:0 12px;touch-action:manipulation}
+button:hover{background:#ffffff13;color:white}
+button:active{transform:translateY(1px)}
+:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
+svg{flex:none}
+button svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;width:20px;height:20px}
+header,.brand,#tabs,#weather,#markline,.navhead{display:flex;align-items:center}
+header{height:var(--head);padding:0 22px;gap:18px;border-bottom:1px solid var(--line)}
+.brand{gap:16px;font-size:17px;font-weight:650;letter-spacing:.08em;white-space:nowrap}
+.brand svg{color:var(--mint)}
+.brand span{line-height:21px;border-left:1px solid #47615a;padding-left:16px}
+#tabs{margin-left:auto;padding:3px;border-radius:10px;background:#0a1716;border:1px solid var(--line)}
+#tabs button{color:#b8c9c3}
+#tabs [aria-pressed=true]{background:#294842;color:var(--mint)}
+#about,#close{padding:0;width:34px;color:var(--dim)}
+#pick,#shade{display:none}
+main{height:calc(100% - var(--head));display:flex;position:relative}
+nav{width:216px;flex:none;border-right:1px solid var(--line);overflow:auto;scrollbar-width:thin;scrollbar-color:#32554c transparent;padding:18px 12px;background:var(--ink)}
+.navhead{margin:0 10px 16px;letter-spacing:.1em;font-weight:600}
+.navhead span{margin-left:auto;font:12px ui-monospace,monospace;color:var(--mint);background:#243e37;padding:2px 6px;border-radius:4px}
+#catalog h2{font-size:12px;letter-spacing:.2em;font-weight:500;color:var(--dim);margin:16px 10px 6px;display:flex;align-items:center;gap:11px}
+#catalog h2:after{content:"";height:1px;background:var(--line);flex:1}
+#catalog button{justify-content:flex-start;width:100%;gap:15px;min-height:clamp(35px,4.9vh,48px);padding:0 11px;font-size:15px;color:#e1eae5}
+#catalog b{font:12px ui-monospace,monospace;color:#87a29a}
+#catalog button[aria-current=true]{color:var(--mint);background:#26473e}
+#catalog button[aria-current=true] b{color:var(--mint)}
+#catalog button[aria-current=true]:after{margin-left:auto;content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+#work{display:flex;min-width:0;flex-direction:column;flex:auto}
+#stage{overflow:hidden;position:relative;cursor:grab;flex:auto;min-height:0;background:#1e3533;isolation:isolate;touch-action:none;user-select:none}
+#stage:active{cursor:grabbing}
+#stage.pan{cursor:move}
+#scene,#rain,#tint,#loading{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#tint{transition:background .3s}
+#loading{background:#203834;display:flex;align-items:center;justify-content:center;color:#cbe3da;gap:12px;z-index:4}
+#loading button{background:var(--mint);color:var(--ink);pointer-events:auto}
+#location,#tools,#reading,#credit{position:absolute;background:var(--glass);box-shadow:0 2px 10px #05161328}
+#location,#reading{pointer-events:none;left:20px;padding:11px 17px;border-radius:9px}
+#location{top:20px}
+#locCity{color:var(--mint);font-size:12px;letter-spacing:.12em}
+h1{font-size:22px;line-height:1.4;margin:3px 0 0;font-weight:600;letter-spacing:.05em}
+#reading{bottom:38px;font-variant-numeric:tabular-nums}
+#reading strong{font-size:17px;margin-right:13px}
+#temperature{font-size:17px;color:var(--mint)}
+#details{display:block;margin-top:4px;color:#deede6;font-size:13px}
+#tools{right:18px;top:50%;transform:translateY(-50%);padding:4px;display:grid;gap:2px;border-radius:10px}
+#tools button{padding:0;width:39px;height:39px}
+#tools [aria-pressed=true]{background:#386354;color:var(--mint)}
+#tools button:nth-child(5){border-top:1px solid var(--line);border-radius:0}
+#credit{bottom:0;right:0;min-height:23px;font-size:11px;border-radius:5px 0 0;padding:1px 8px;color:#f4f8f5}
+#target{position:absolute;pointer-events:none;width:19px;height:19px;transform:translate(-50%,-50%);border-radius:50%;border:3px solid #ffea9e;box-shadow:0 1px 4px #000,0 0 0 5px #14272050}
+footer{border-top:1px solid var(--line);padding:14px 22px;min-width:0;background:var(--paper)}
+#markline{gap:17px}
+#markline label{color:var(--dim);flex:none}
+#marks{display:flex;overflow-x:auto;gap:7px;scrollbar-width:thin;scrollbar-color:#587972 transparent}
+#marks button,#weather button,select{border:1px solid #426059;background:#1e3531}
+#marks button:hover,#weather button:hover{background:#35554d}
+#marks button[aria-pressed=true],#weather #play{background:var(--mint);color:var(--ink);border-color:var(--mint)}
+#story{color:#bbcdc6;font-size:13px;margin-top:10px;min-height:20px;max-height:60px;overflow:auto}
+#weather{padding:10px 22px;background:var(--ink);gap:10px;font-variant-numeric:tabular-nums;flex:none}
+.clock{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.clock small{font-size:13px;color:var(--dim)}
+.clock b{color:var(--mint);font:18px ui-monospace,monospace}
+#play svg{fill:currentColor}
+#scrub{flex:auto;min-width:40px;height:22px;cursor:pointer}
+#weather button,select{padding:0 10px;font-size:13px}
+dialog{border:1px solid #426059;background:var(--paper);color:inherit;border-radius:14px;width:min(500px,93vw);max-height:88dvh;padding:24px 27px}
+dialog::backdrop{background:#071512ac}
+#close{float:right;font-size:24px}
+dialog h2{font-size:20px;margin:0}
+dialog h3{font-size:15px;color:var(--mint);margin:18px 0 5px}
+dialog p{margin:0;color:#d4e2db;line-height:1.8}
+dialog a{color:var(--mint)}
+dialog small{display:block;margin-top:10px;color:var(--dim)}
+@media(max-height:720px){.navhead{display:none}nav{padding-top:0}#catalog h2{margin-top:10px}#catalog button{min-height:32px}}
+@media(max-width:1000px){#weather{gap:6px;padding:8px 12px}.clock{display:grid;gap:0}nav{width:186px}footer{padding:12px}}
+@media(max-width:820px){
+ :root{--head:56px}header{padding:0 12px;gap:9px}.brand span{display:none}.brand svg{width:30px}
+ #pick{display:flex;min-width:0;padding:0;gap:3px;font-weight:600;font-size:15px}
+ #pick span{overflow:hidden;text-overflow:ellipsis}#pick svg{width:15px}
+ nav{position:absolute;z-index:7;inset:0 auto 0 0;width:min(275px,80vw);display:none}
+ body.menu nav,body.menu #shade{display:block}
+ #shade{position:absolute;inset:0;z-index:6;background:#0a16169e;border-radius:0}
+ #tabs button{font-size:13px;min-height:32px;padding:0 9px}
+ #location{left:12px;top:12px;padding:8px 12px}
+ h1{font-size:18px}#tools{right:10px}#tools button{width:34px;height:34px}
+ #reading{bottom:29px;left:12px;padding:8px 12px}
+ #markline{display:block}#markline label{display:none}#marks{scrollbar-width:none}
+ #story{font-size:12px;line-height:18px;margin-top:8px;min-height:36px}
+ footer{padding:10px 12px max(10px,env(safe-area-inset-bottom))}
 }
-@media(max-height:500px){header{min-height:auto;padding-block:6px;display:flex}.brand{margin:0}.brand small,#total,#compass,footer,#list svg{display:none}.brand svg{height:26px;width:26px}h1{font-size:16px}.tools{flex:1;justify-content:flex-end}.tools button,.key{height:32px;font-size:12px}#list{position:static}#drawer{inset:0 auto 0 0;width:min(350px,70%);max-height:none;border-radius:0}.legend{bottom:10px;left:10px}}
-#linked{color:var(--aqua);white-space:nowrap}
-#linked[aria-pressed=true],#play{background:var(--aqua);color:#102e2b}
-#network{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.showLinks .marker.lit b{color:#321b0d;background:#ffad75;border-color:#fff6ce;box-shadow:0 0 0 6px #ff8c524d,0 0 20px #ff8c52}
-.showLinks .marker.lit span,nav button.lit{color:#ffd3a6}
-#timebar{display:flex;gap:14px;align-items:center;padding:12px 2.25vw;background:#102323;border-top:1px solid var(--line)}
-#timebar button,#track{white-space:nowrap;height:36px;padding:0 12px;border-radius:6px}
-#track{font:inherit;color:var(--ink);background:#1c3030;border:1px solid var(--line)}
-#clock{font-variant-numeric:tabular-nums;color:var(--gold);white-space:nowrap}
-#seek{flex:1;height:30px;cursor:pointer;accent-color:var(--gold)}
-#affected{color:#ffbc91;min-width:104px}#affected:disabled{opacity:.6;cursor:default}
-nav button[data-when]{display:block;padding-block:6px}
-nav button[data-when]:after{display:block;content:attr(data-when);margin-top:4px;font-size:12px}
-@media(max-width:980px){#total{display:none}.tools{gap:5px}#linked{padding-inline:9px}}
-@media(max-width:760px){
-  .key{min-width:0}#recent{font-size:12px;padding:0}#linked{font-size:12px;height:36px}
-  #timebar{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;padding:9px 12px;font-size:12px}
-  #track{grid-column:1/3;min-width:0}#affected{grid-column:3;grid-row:1}#clock{grid-column:3;grid-row:2;text-align:center}
-  #seek{grid-column:2;grid-row:2}#play{grid-column:1;grid-row:2}
+@media(max-width:620px){
+ header{gap:6px;padding:0 8px}#tabs button svg{display:none}#about{width:26px}#tabs button{padding:0 7px}
+ #weather{flex-wrap:wrap;justify-content:space-between;gap:5px 6px}
+ #scrub{order:-1;flex:1 1 100%;margin:0}
+ #weather button,select{padding:0 7px;min-height:32px}
+ #marks button{padding:0 10px;font-size:13px}
+ #details{font-size:12px}#location h1{font-size:16px}
 }
-@media(max-width:390px){#recent:before{display:none}.brand small{display:none}}
-</style>
+@media(max-height:510px){
+ :root{--head:44px}#tools{display:flex;right:8px;top:8px;transform:none}#tools button{width:31px;min-height:30px;height:30px}
+ #location{display:none}footer{padding:5px 9px}#story{min-height:0;margin:2px 0;max-height:22px}
+ #weather{padding:3px 10px}#reading{bottom:5px;left:8px}#marks button{min-height:29px}
+}
+</style></head>
+<body>
+<header>
+ <div class="brand"><svg width="37" height="35" viewBox="0 0 38 34" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M1 5h17v24H1zM6 10v14h7V10zM21 5h16v16H26v8h-5zM26 10v6h6v-6z"/><path d="M8 16h3v3H8z"/></svg><span>珠三角观察站</span></div>
+ <button id="pick" aria-controls="places" aria-expanded="false"><span id="pickName"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+ <div id="tabs" role="group" aria-label="观察方式">
+  <button id="artMode" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>看图</button>
+  <button id="skyMode" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 12a4.7 4.7 0 1 1 8.6-4M3 4 2 3m5-1V1m7 4 1-2M8 20a4 4 0 1 1 .5-8 6 6 0 0 1 11.2 1A3.6 3.6 0 0 1 19 20z"/></svg>气象模拟</button>
+ </div>
+ <button id="about" title="操作与来源" aria-label="操作与来源"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.5"/></svg></button>
+</header>
 <main>
-<header><div class="brand">
-<svg viewBox="0 0 50 44" aria-hidden="true"><circle cx="31" cy="13" r="7" fill="currentColor" stroke="none"/><path d="M2 32 18 9l12 18 7-9 11 14M6 35l12-17 9 13 3-4m-18 9 6-9 7 10m10-7 2-3 6 8M7 40h34" stroke-width="2.3"/></svg>
-<div><h1>东亚遗址</h1><small>0P / POSTHUMAN EARTH</small></div><span id="total" aria-live="polite"></span></div>
-<div class="tools"><label class="key"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="搜索地区或遗址" aria-label="搜索地区或遗址" autocomplete="off"></label>
-<button id="linked" aria-pressed="false">联动回放</button>
-<button id="recent" aria-pressed="false">只看新增</button>
-<button id="list" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></svg>目录</button></div></header>
-<div id="stage">
-<div id="map" role="region" tabindex="0" aria-label="东亚选点地图，可用方向键移动，加减号缩放">
-<img id="sheet" alt="" src="east-relief.webp?v=3f971e437a2c" draggable="false">
-<div id="grid"></div><div id="shade"></div><canvas id="network" hidden></canvas><div id="labels"></div><div id="pins"></div>
-</div>
-<svg id="compass" viewBox="0 0 50 76" aria-hidden="true"><text x="25" y="13" font-family="serif" text-anchor="middle" font-size="15" stroke="none" fill="currentColor">N</text>
-<circle cx="25" cy="46" r="17" stroke-width=".9" opacity=".6"/><path d="M3 46h44M25 22v48" opacity=".6"/>
-<path d="M25 19 18 50 25 45 32 50Z" fill="#fff2ce" stroke-width="1"/><path d="M25 71 18 50 25 45 32 50Z" fill="#132526" stroke-width="1"/></svg>
-<div class="navtools">
-<button id="plus" title="放大" aria-label="放大"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-<button id="minus" title="缩小" aria-label="缩小"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-<button id="home" title="回到全图" aria-label="回到全图"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1"/></svg></button>
-</div>
-<div class="readout"><span id="coords"></span><span id="scale"></span></div>
-<aside id="drawer" hidden aria-label="选择遗址">
-<div class="heading"><div id="drawerTitle"></div><button aria-label="收起目录" id="close"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
-<div id="districts"></div><p id="empty" hidden>没有符合条件的地点</p></aside>
-<div class="legend" id="legend"><span><i></i>单处遗址</span><span><b>3</b>多处遗址</span></div>
-</div>
-<div id="timebar" hidden>
-<select id="track" aria-label="聚焦事件"><option value="">全部事件</option><option value="south-sea">台风 · 南海至珠江口</option><option value="east-sea">台风 · 东海至黄海</option><option value="sagami">地震 · 相模湾</option><option value="rain">雨带</option><option value="cold">冷锋</option><option value="wave">海啸 · 各海域</option></select>
-<button id="play">播放</button><output id="clock"></output><input type="range" id="seek" min="0" max="36" value="5" aria-label="联动时刻">
-<button id="affected" title="查看本刻受影响的遗址"></button></div>
-<footer><span id="status" role="status"></span><small>NOAA · ETOPO 2022</small></footer></main>
-<script>
-const manifest={"yueli": ["珠海 · 日月贝与香洲港", "sites/yueli.json?v=ca5f0954388a", "zhuhai", "climate/zhuhai.json?v=803f245c8727", false], "xianglu": ["珠海 · 香炉湾", "sites/xianglu.json?v=e6e483b82b1c", "zhuhai", "climate/zhuhai.json?v=803f245c8727", false], "huitong": ["珠海 · 会同村", "sites/huitong.json?v=e5df86d38c04", "zhuhai", "climate/zhuhai.json?v=803f245c8727", false], "qiao": ["珠海 · 淇澳岛", "sites/qiao.json?v=544cd8eabf2b", "zhuhai", "climate/zhuhai.json?v=803f245c8727", false], "xiangzhou": ["珠海 · 紫荆中学旧校园", "sites/xiangzhou.json?v=e014739234da", "zhuhai", "climate/zhuhai.json?v=803f245c8727", false], "canton": ["广州 · 广州塔江岸", "sites/canton.json?v=81074e53cb85", "guangzhou", "climate/guangzhou.json?v=8fc44b9d3680", false], "shamian": ["广州 · 沙面", "sites/shamian.json?v=8321a1a737b4", "guangzhou", "climate/guangzhou.json?v=8fc44b9d3680", false], "textile": ["广州 · 纺机厂", "sites/textile.json?v=d5e472980251", "guangzhou", "climate/guangzhou.json?v=8fc44b9d3680", false], "victoria": ["香港 · 维港北望", "sites/victoria.json?v=4cd5c6ed47a5", "hongkong", "climate/hongkong.json?v=b3a28400dd15", false], "taio": ["香港 · 大澳", "sites/taio.json?v=cdc5cb2ac4e0", "hongkong", "climate/hongkong.json?v=b3a28400dd15", false], "mongkok": ["香港 · 旺角招牌街", "sites/mongkok.json?v=1d7f8249f746", "hongkong", "climate/hongkong.json?v=b3a28400dd15", false], "huaqiang": ["深圳 · 华强北", "sites/huaqiang.json?v=942c603a9424", "shenzhen", "climate/shenzhen.json?v=6328bf129ef6", false], "yantian": ["深圳 · 盐田港", "sites/yantian.json?v=9b165a0f2729", "shenzhen", "climate/shenzhen.json?v=6328bf129ef6", false], "hzmb": ["港珠澳 · 大桥西人工岛", "sites/hzmb.json?v=ad53890180cb", "zhuhai", "climate/zhuhai.json?v=803f245c8727", false], "shanghai": ["上海 · 黄浦江", "sites/shanghai.json?v=e7a2b010d38a", "shanghai", "climate/shanghai.json?v=1409c3eb3105", false], "yangshupu": ["上海 · 杨树浦工业岸", "sites/yangshupu.json?v=9b4887df68a0", "shanghai", "climate/shanghai.json?v=1409c3eb3105", false], "shikumen": ["上海 · 石库门里弄", "sites/shikumen.json?v=51e026d12fc5", "shanghai", "climate/shanghai.json?v=1409c3eb3105", false], "dongtan": ["上海 · 崇明东滩", "sites/dongtan.json?v=91b62464a020", "dongtan", "climate/dongtan.json?v=e625cc9cdd72", false], "beijing": ["北京 · 景山与故宫", "sites/beijing.json?v=804c390697ea", "beijing", "climate/beijing.json?v=d41f3bed3a34", false], "shougang": ["北京 · 首钢高炉群", "sites/shougang.json?v=51b7faae0164", "beijing", "climate/beijing.json?v=d41f3bed3a34", false], "shichahai": ["北京 · 什刹海胡同", "sites/shichahai.json?v=27408b10f440", "beijing", "climate/beijing.json?v=d41f3bed3a34", false], "mutianyu": ["北京 · 慕田峪山脊", "sites/mutianyu.json?v=728f5c823132", "mutianyu", "climate/mutianyu.json?v=2491865c6fca", false], "chongqing": ["重庆 · 李子坝", "sites/chongqing.json?v=1d390f23f122", "chongqing", "climate/chongqing.json?v=de419aae8bc2", false], "chaotianmen": ["重庆 · 朝天门", "sites/chaotianmen.json?v=23ee86d99293", "chongqing", "climate/chongqing.json?v=de419aae8bc2", false], "cableway": ["重庆 · 长江索道南岸", "sites/cableway.json?v=4b7fca03d3b1", "chongqing", "climate/chongqing.json?v=de419aae8bc2", false], "dunhuang": ["敦煌 · 戈壁镜场", "sites/dunhuang.json?v=9200f4fb4e0d", "dunhuang", "climate/dunhuang.json?v=de6f91c0f739", false], "crescent": ["敦煌 · 鸣沙山月牙泉", "sites/crescent.json?v=47767b938c1b", "dunhuang", "climate/dunhuang.json?v=de6f91c0f739", false], "mogao": ["敦煌 · 莫高窟崖面", "sites/mogao.json?v=ee97483bde35", "dunhuang", "climate/dunhuang.json?v=de6f91c0f739", false], "jinguashi": ["新北 · 金瓜石", "sites/jinguashi.json?v=f341751aa599", "jinguashi", "climate/jinguashi.json?v=5d3aa2444c0e", false], "tokyo": ["东京 · 台场", "sites/tokyo.json?v=c1800661eda2", "tokyo", "climate/tokyo.json?v=61623a151f54", false], "shibuya": ["东京 · 涩谷路口", "sites/shibuya.json?v=8a7e8f501eab", "tokyo", "climate/tokyo.json?v=61623a151f54", false], "asakusa": ["东京 · 浅草吾妻桥", "sites/asakusa.json?v=8bfd5b94ef88", "tokyo", "climate/tokyo.json?v=61623a151f54", false], "shiba": ["东京 · 芝公园铁塔", "sites/shiba.json?v=8e8c90135304", "tokyo", "climate/tokyo.json?v=61623a151f54", false], "marunouchi": ["东京 · 东京站丸之内", "sites/marunouchi.json?v=48a5932aaf63", "tokyo", "climate/tokyo.json?v=61623a151f54", false], "hashima": ["端岛 · 矿城", "sites/hashima.json?v=515034421f7c", "hashima", "climate/hashima.json?v=1116852de736", false], "hollander": ["长崎 · 荷兰坂", "sites/hollander.json?v=eb39e92827de", "hashima", "climate/hashima.json?v=1116852de736", false], "fuji": ["富士山 · 山顶火口", "sites/fuji.json?v=0bd547dcb281", "fuji", "climate/fuji.json?v=d18f58f86cdf", false], "kawaguchi": ["富士山 · 河口湖北岸", "sites/kawaguchi.json?v=0c9bca8b082b", "kawaguchi", "climate/kawaguchi.json?v=3bf015f20784", false], "seoul": ["首尔 · 清溪川", "sites/seoul.json?v=b897d50255b7", "seoul", "climate/seoul.json?v=163c70eb2bf1", false], "banpo": ["首尔 · 盘浦大桥", "sites/banpo.json?v=ba02e49827c2", "seoul", "climate/seoul.json?v=163c70eb2bf1", false], "gyeongbok": ["首尔 · 景福宫", "sites/gyeongbok.json?v=6fe30b8b180b", "seoul", "climate/seoul.json?v=163c70eb2bf1", false], "ulaanbaatar": ["乌兰巴托 · 坡地围院", "sites/ulaanbaatar.json?v=71d64801220f", "ulaanbaatar", "climate/ulaanbaatar.json?v=7c504ffa187d", false], "heatplant": ["乌兰巴托 · 供热厂区", "sites/heatplant.json?v=0be990173a99", "ulaanbaatar", "climate/ulaanbaatar.json?v=7c504ffa187d", false], "xinyi": ["台北 · 信义街区", "sites/xinyi.json?v=b8c533f9379f", "taipei", "climate/taipei.json?v=fbbde5147109", true], "beitou": ["台北 · 北投地热谷", "sites/beitou.json?v=dfb0fa4b97a3", "taipei", "climate/taipei.json?v=fbbde5147109", true], "dadaocheng": ["台北 · 大稻埕码头", "sites/dadaocheng.json?v=47d18aa25c91", "taipei", "climate/taipei.json?v=fbbde5147109", true], "saopaulo": ["澳门 · 大三巴前地", "sites/saopaulo.json?v=ceb48e051dbd", "zhuhai", "climate/zhuhai.json?v=803f245c8727", true], "pierart": ["高雄 · 驳二仓库", "sites/pierart.json?v=450e5ad0b06a", "kaohsiung", "climate/kaohsiung.json?v=3447561d5cfe", true], "qihou": ["高雄 · 旗后灯塔", "sites/qihou.json?v=79c2488eeef3", "kaohsiung", "climate/kaohsiung.json?v=3447561d5cfe", true], "taroko": ["花莲·太鲁阁 · 峡谷旧道", "sites/taroko.json?v=9e3631075b66", "taroko", "climate/taroko.json?v=e47549609754", true], "alishan": ["嘉义·阿里山 · 林铁弯道", "sites/alishan.json?v=1e36d6605026", "alishan", "climate/alishan.json?v=31c473654784", true], "tulou": ["闽西南·土楼 · 闽西南土楼群", "sites/tulou.json?v=fe932f31604a", "tulou", "climate/tulou.json?v=5c3d61a393d1", true], "suzhou": ["苏州 · 园林外墙与河巷", "sites/suzhou.json?v=213136c2046f", "suzhou", "climate/suzhou.json?v=00a5bec9f1f9", true], "westlake": ["杭州 · 西湖堤桥", "sites/westlake.json?v=117ee3ff7b80", "hangzhou", "climate/hangzhou.json?v=ca1c9e675a6f", true], "gongchen": ["杭州 · 拱宸桥北岸", "sites/gongchen.json?v=0792ebd9801f", "hangzhou", "climate/hangzhou.json?v=ca1c9e675a6f", true], "pukou": ["南京 · 浦口引桥", "sites/pukou.json?v=b635809942f8", "nanjing", "climate/nanjing.json?v=114efb0f566f", true], "huangshan": ["黄山 · 花岗岩峰脊", "sites/huangshan.json?v=62541ac951e7", "huangshan", "climate/huangshan.json?v=c37b0defc077", true], "tidal": ["江苏·黄海岸 · 辐射潮沟", "sites/tidal.json?v=540178f41b12", "yancheng", "climate/yancheng.json?v=7fae1161b6be", true], "shiplift": ["三峡·宜昌 · 坝肩与升船机", "sites/shiplift.json?v=ae223522cd74", "yichang", "climate/yichang.json?v=594fcdc6ceda", true], "locks": ["三峡·宜昌 · 五级船闸", "sites/locks.json?v=2f09040a3074", "yichang", "climate/yichang.json?v=594fcdc6ceda", true], "leshan": ["乐山 · 临江大佛", "sites/leshan.json?v=a4b24d3166f9", "leshan", "climate/leshan.json?v=caafa28af43c", true], "wuhan": ["武汉 · 武汉长江大桥", "sites/wuhan.json?v=8d0ee08a5ebc", "wuhan", "climate/wuhan.json?v=7de191b60fbc", true], "hankou": ["武汉 · 汉口江滩", "sites/hankou.json?v=5eb7ffc9547b", "wuhan", "climate/wuhan.json?v=7de191b60fbc", true], "wuling": ["张家界 · 武陵源", "sites/wuling.json?v=727948e97079", "wuling", "climate/wuling.json?v=8625f04f8747", true], "dujiangyan": ["成都·都江堰 · 鱼嘴分水堤", "sites/dujiangyan.json?v=374fd26b0fda", "chengdu", "climate/chengdu.json?v=cae1fc6d3dac", true], "dongjiao": ["成都·都江堰 · 东郊旧厂", "sites/dongjiao.json?v=bb3cc2a5af3b", "chengdu", "climate/chengdu.json?v=cae1fc6d3dac", true], "pingtang": ["贵州·平塘 · 天眼", "sites/pingtang.json?v=d2e408bc5d82", "pingtang", "climate/pingtang.json?v=849154bffebc", true], "yongning": ["西安·临潼 · 南门城垣", "sites/yongning.json?v=6175c2b4c76a", "xian", "climate/xian.json?v=9013d1cf65bd", true], "lishan": ["西安·临潼 · 骊山北麓封土", "sites/lishan.json?v=c9c3ad2081e7", "xian", "climate/xian.json?v=9013d1cf65bd", true], "yungang": ["大同 · 云冈石窟", "sites/yungang.json?v=0cbbb159744e", "datong", "climate/datong.json?v=8c13c145b8b8", true], "jinhuagong": ["大同 · 晋华宫", "sites/jinhuagong.json?v=ee7e446b12e5", "datong", "climate/datong.json?v=8c13c145b8b8", true], "tiexi": ["沈阳·抚顺 · 铁西铸造车间", "sites/tiexi.json?v=2f05d8bfcb47", "shenyang", "climate/shenyang.json?v=7d5b525ac39f", true], "fushun": ["沈阳·抚顺 · 抚顺西露天矿", "sites/fushun.json?v=ae912775bcc7", "shenyang", "climate/shenyang.json?v=7d5b525ac39f", true], "songhua": ["哈尔滨 · 松花江铁路桥", "sites/songhua.json?v=100cbd52f544", "harbin", "climate/harbin.json?v=6e98bef71667", true], "sophia": ["哈尔滨 · 索菲亚广场", "sites/sophia.json?v=930f98f93072", "harbin", "climate/harbin.json?v=6e98bef71667", true], "changchun": ["长春 · 一汽老厂区", "sites/changchun.json?v=7eca8ad8f21c", "changchun", "climate/changchun.json?v=b8faa35af44f", true], "yongle": ["天津 · 永乐桥", "sites/yongle.json?v=574d3f8b9a87", "tianjin", "climate/tianjin.json?v=24a9baf6cfe5", true], "qingdao": ["青岛 · 栈桥与红瓦坡地", "sites/qingdao.json?v=b65af385c642", "qingdao", "climate/qingdao.json?v=2f71f98c0cc6", true], "lushun": ["大连 · 旅顺旧船坞", "sites/lushun.json?v=6088e6c74279", "dalian", "climate/dalian.json?v=8c2e0886d209", true], "yuanyang": ["滇南·元阳 · 哈尼梯田", "sites/yuanyang.json?v=bd2431042f8a", "yuanyang", "climate/yuanyang.json?v=1e225e5bbe10", true], "shilin": ["云南·石林 · 石林", "sites/shilin.json?v=0919f53ca34f", "shilin", "climate/shilin.json?v=7b2fbd60283c", true], "gorges": ["滇西北·三江并流 · 高山河谷", "sites/gorges.json?v=5115480928d7", "bingzhongluo", "climate/bingzhongluo.json?v=30938a75ff83", true], "jiuzhai": ["川西北·岷山 · 九寨沟", "sites/jiuzhai.json?v=6d9b1e87c4a1", "jiuzhai", "climate/jiuzhai.json?v=5fdf36193ac4", true], "huanglong": ["川西北·岷山 · 黄龙", "sites/huanglong.json?v=8dcd8341c51b", "huanglong", "climate/huanglong.json?v=80a1eef16622", true], "paektu": ["长白山·白头山 · 天池火口缘", "sites/paektu.json?v=e6ca75159524", "paektu", "climate/paektu.json?v=e801e353e96f", true], "potala": ["拉萨 · 布达拉宫红山", "sites/potala.json?v=baab7f9f3c10", "lhasa", "climate/lhasa.json?v=dec356e1a851", true], "barkhor": ["拉萨 · 八廓街", "sites/barkhor.json?v=705d024efe13", "lhasa", "climate/lhasa.json?v=dec356e1a851", true], "hohxil": ["青藏高原腹地 · 可可西里", "sites/hohxil.json?v=4f6d062d8aa1", "hohxil", "climate/hohxil.json?v=f3afc38a0afb", true], "qarhan": ["柴达木·格尔木 · 察尔汗盐湖", "sites/qarhan.json?v=1e1c91055d7c", "qarhan", "climate/qarhan.json?v=43f052c37c27", true], "jiuquan": ["河西走廊·酒泉 · 戈壁风场", "sites/jiuquan.json?v=1d923cf99829", "jiuquan", "climate/jiuquan.json?v=ea695dd0fe5a", true], "lopnur": ["新疆·罗布泊 · 干湖岸线", "sites/lopnur.json?v=1e3ae5eb70ab", "lopnur", "climate/lopnur.json?v=0181ee4606c0", true], "tianshan": ["新疆·天山 · 天池", "sites/tianshan.json?v=fee52b12e304", "tianshan", "climate/tianshan.json?v=71ae716dcb67", true], "karez": ["新疆·吐鲁番 · 坎儿井", "sites/karez.json?v=62d10e289312", "turpan", "climate/turpan.json?v=60c9e1e0936b", true], "badain": ["内蒙古·巴丹吉林 · 巨丘间湖", "sites/badain.json?v=b185983a48e9", "badain", "climate/badain.json?v=2484c2ab3678", true], "dotonbori": ["大阪 · 道顿堀", "sites/dotonbori.json?v=4510a62257c0", "osaka", "climate/osaka.json?v=9b9081767d89", true], "osaka": ["大阪 · 大阪城", "sites/osaka.json?v=d8dfe2b03602", "osaka", "climate/osaka.json?v=9b9081767d89", true], "miyajima": ["广岛湾·宫岛 · 严岛潮岸", "sites/miyajima.json?v=5706c40922c9", "miyajima", "climate/miyajima.json?v=580a3d9b41d6", true], "akarenga": ["横滨·川崎 · 红砖仓库", "sites/akarenga.json?v=842a99b43202", "yokohama", "climate/yokohama.json?v=918455837b07", true], "kawasaki": ["横滨·川崎 · 川崎临海工厂", "sites/kawasaki.json?v=32f1b7fc812c", "yokohama", "climate/yokohama.json?v=918455837b07", true], "kiyomizu": ["京都 · 清水寺舞台", "sites/kiyomizu.json?v=fc82602a5a57", "kyoto", "climate/kyoto.json?v=0bce38fbd4e7", true], "arashiyama": ["京都 · 岚山", "sites/arashiyama.json?v=48f5d20e2b82", "kyoto", "climate/kyoto.json?v=0bce38fbd4e7", true], "odori": ["北海道·札幌与小樽 · 大通公园", "sites/odori.json?v=567cbf74762a", "sapporo", "climate/sapporo.json?v=cd31dad47e3d", true], "otaru": ["北海道·札幌与小樽 · 小樽运河", "sites/otaru.json?v=1c86826b4200", "otaru", "climate/otaru.json?v=a2c1e01bfce0", true], "shiretoko": ["北海道·道东 · 知床海岸", "sites/shiretoko.json?v=46f28d83c925", "shiretoko", "climate/shiretoko.json?v=9e6d0aca680d", true], "kushiro": ["北海道·道东 · 钏路湿原", "sites/kushiro.json?v=3e7e73b2a3c5", "kushiro", "climate/kushiro.json?v=7dedfffa236f", true], "yakushima": ["屋久岛 · 杉林溪谷", "sites/yakushima.json?v=9f778d68e770", "yakushima", "climate/yakushima.json?v=c59d5922906c", true], "sakurajima": ["鹿儿岛·樱岛 · 火山脚下", "sites/sakurajima.json?v=4c214935e080", "sakurajima", "climate/sakurajima.json?v=c5de2c3263c9", true], "shuri": ["冲绳·那霸 · 首里城台地", "sites/shuri.json?v=a9100b88a1f5", "naha", "climate/naha.json?v=8aa567667ef3", true], "ogasawara": ["小笠原 · 岩湾孤岛", "sites/ogasawara.json?v=e8b941ef15fa", "ogasawara", "climate/ogasawara.json?v=e7cac8f74e6f", true], "gamcheon": ["釜山 · 甘川文化村", "sites/gamcheon.json?v=b2fa49748835", "busan", "climate/busan.json?v=85d2c9a6a135", true], "yeongdo": ["釜山 · 影岛修船街", "sites/yeongdo.json?v=9795be008c5c", "busan", "climate/busan.json?v=85d2c9a6a135", true], "daereungwon": ["庆州 · 大陵苑", "sites/daereungwon.json?v=b707cbd78dc5", "gyeongju", "climate/gyeongju.json?v=b547f42d7a31", true], "seongsan": ["济州 · 城山日出峰", "sites/seongsan.json?v=9465cd16a50c", "seongsan", "climate/seongsan.json?v=17c68e3cc893", true], "hallasan": ["济州 · 汉拿山", "sites/hallasan.json?v=d4283da9b540", "hallasan", "climate/hallasan.json?v=287e4aac5a78", true], "sinan": ["西南海岸 · 新安滩涂", "sites/sinan.json?v=ac001cfd63de", "sinan", "climate/sinan.json?v=4ce0125926e9", true], "songdo": ["仁川 · 松岛中央公园", "sites/songdo.json?v=116b98ebfef7", "incheon", "climate/incheon.json?v=4cb5d01ae82b", true], "taedong": ["平壤 · 大同江广场岸", "sites/taedong.json?v=43cdd52ad9b6", "pyongyang", "climate/pyongyang.json?v=51f2737ad43b", true], "kaesong": ["开城 · 城垣遗迹", "sites/kaesong.json?v=eaf9a2fa7f97", "kaesong", "climate/kaesong.json?v=2cf0325a3b5f", true], "erdene": ["鄂尔浑河谷 · 额尔德尼召周边", "sites/erdene.json?v=988940712460", "orkhon", "climate/orkhon.json?v=9039204bf725", true], "bayanzag": ["南戈壁 · 巴彦扎格火焰崖", "sites/bayanzag.json?v=c82207bd7b83", "bayanzag", "climate/bayanzag.json?v=cb903b33e3d9", true], "oyu": ["南戈壁 · 奥尤陶勒盖矿区", "sites/oyu.json?v=30ba08d64fc5", "oyu", "climate/oyu.json?v=1c02d0a1dbb5", true], "erzhong": ["珠海 · 珠海二中", "sites/erzhong.json?v=04e598cee20b", "zhuhai", "climate/zhuhai.json?v=803f245c8727", true]}, statusLine=document.querySelector('#status');
-const templates=new Map();let current, token=0, lastButton;
-const climates=new Map();
-function climate(zone,url){
- if(!climates.has(zone))climates.set(zone,read(url).then(JSON.parse).catch(e=>{climates.delete(zone);throw e}));
- return climates.get(zone);
+ <button id="shade" aria-label="收起地点"></button>
+ <nav id="places" aria-label="珠三角十二地"><div class="navhead">地点目录 <span>12</span></div><div id="catalog"></div></nav>
+ <section id="work">
+  <section id="stage" aria-label="可旋转场景" tabindex="0">
+   <canvas id="scene"></canvas><div id="tint"></div><canvas id="rain"></canvas><i id="target" hidden></i>
+   <div id="loading" role="status"><span></span><button hidden>重新加载</button></div>
+   <div id="location"><small id="locCity"></small><h1></h1></div>
+   <div id="tools">
+    <button id="turn" aria-pressed="true" title="旋转" aria-label="旋转"><svg viewBox="0 0 24 24"><path d="M14 18c5-.5 8-2.8 8-6s-4.5-6-10-6S2 8.8 2 12s3 5.4 8 6m-3-4 3 4-4 3"/></svg></button>
+    <button id="pan" aria-pressed="false" title="平移" aria-label="平移"><svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3m14-6 3 3-3 3m-4 4-3 3-3-3"/></svg></button>
+    <button id="topView" title="俯视" aria-label="俯视"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zm5 0v18M8 14h13m-6-11v11"/></svg></button>
+    <button id="reset" title="恢复初始视角" aria-label="恢复初始视角"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg></button>
+    <button id="plus" title="放大" aria-label="放大"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
+    <button id="minus" title="缩小" aria-label="缩小"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
+   </div>
+   <button id="credit">© OpenStreetMap 贡献者 · 来源</button>
+   <aside id="reading" hidden><strong id="condition"></strong><span id="temperature"></span><small id="details"></small></aside>
+  </section>
+  <section id="weather" aria-label="气象时间轴" hidden>
+   <div class="clock"><small id="date"></small><b id="time"></b></div>
+   <button id="play" aria-label="播放"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
+   <button id="step" title="推进两小时" aria-label="推进两小时">+2h</button>
+   <input id="scrub" type="range" min="1" max="4320" value="6" aria-label="游戏年内时刻">
+   <select id="speed" title="播放速度" aria-label="播放速度"><option value="1800">慢速</option><option value="950" selected>常速</option><option value="360">快速</option></select>
+   <button id="wet">下一场雨</button><button id="rewind">重置</button>
+  </section>
+  <footer>
+   <div id="markline"><label>观察点</label><div id="marks"></div></div>
+   <div id="story" aria-live="polite"></div>
+  </footer>
+ </section>
+</main>
+<dialog id="info"><button id="close" aria-label="关闭">×</button>
+ <h2>珠三角观察站</h2>
+ <h3>观察场景</h3>
+ <p>拖动旋转，滚轮或双指缩放。选平移后拖动，或按住 Shift 拖动。双击复位。观察点可以带你靠近地标，视线可能受前景遮挡。</p>
+ <h3>气象模拟</h3>
+ <p>每刻为两小时，时钟显示时段中点。每月 30 天，一年 360 天，年末循环。天气按游戏日期和位置估算。切换地点保留时刻，播放只在本页推进。云、雨和明暗用于展示，不改动建筑、路面或存档。</p>
+ <h3 id="scope"></h3><p id="limits"></p>
+ <h3>数据来源</h3>
+ <p>轮廓和道路 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 贡献者</a>（ODbL 1.0），部分经 <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>、© <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>。场景有艺术概括，不能用于实际导航。</p>
+ <p>地形参考 <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a>（<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">来源与署名</a>，含 SRTM / NASA 等）。沙面参考 Copernicus GLO-30。</p>
+ <small>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA. All rights reserved.</small>
+</dialog>
+<script id="renderer" type="text/plain">// 绘制函数由本批冻结的旧绘制器原文注入。所有 view/mark 使用同一个相机。
+function openScene(raw,size) {
+ const center=size/2,stride=center,words=new Uint32Array(raw)
+ const columns=words.subarray(0,stride*stride+1),ranges=words.subarray(columns.length)
+ let offset=0
+ for(let j=0;j<columns.length;j++){
+   const v=columns[j]
+   columns[j]=(v&0xff000000)|offset;offset+=v&0xffffff
+ }
+ if(offset!==ranges.length)throw Error('场景柱段数错误')
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+ const palette=['000000','76745b','877f60','638882','84bbb0','aacbbb',
+  '777151','8b885c','69654e','797972','575c53','a79871','bdb496','716957',
+  '3e4b47','536044','567843','849848','a09f57','37573c','1f473b','5c462d',
+  '965635','bb7940','cf994e','8e4830','a45132','d47a3b','334c50','4b6561',
+  '82918a','d6c6a0','d9a353','b45541','704036','485956','b8b282','af936e','dae6e6','aea9a3','c49d65','3a3331','fc6a23','ffcc58','693c2d','555153','957252','d3eee6','733d32','688376','98a59a','45605e','967c59','b99c71','2b4941','446750','577959','809357','afac6d','6c877c','98aaa0'];
+// 两城材质共用编号，分区线程只需接收压好的柱。128 起为阴影位。
+const material=hex=>palette.push(hex)-1;
+const riverGlint=material('ada276'),sea=material('345976'),swell=material('416784'),seaGlint=material('7399ae');
+const path=material('c4ae87'),brick=material('9d684c'),mud=material('77604b'),ashlar=material('b19b80');
+const glass=material('548589'),silver=material('89aca9'),core=material('31494b'),patina=material('53746a');
+const sand=material('d4bd91'),wetSand=material('a69578'),slate=material('596b78'),asphalt=material('414e5a');
+const enamel=material('c8d4dc'),alloy=material('8a9daa'),windowBand=material('334864'),oxide=material('b75936');
+// 两档基色各有两档叶尖高光，按 canopy 中的偏移连续排列。
+const pine=material('203e40'),needle=material('325850');
+material('52776a');material('779781');
+const lawn=material('536c5c'),grass=material('768961'),stripe=material('c89c52');
+const charcoal=material('302b29'),soot=material('504039'),cinder=material('735442');
+const spall=material('a59781'),split=material('674a34'),rust=material('85543e'),brokenPane=material('263d43');
+const scarTones={timber:split,mixed:split,masonry:spall,concrete:spall,steel:rust,glass:brokenPane,light:rust,mirror:brokenPane};
+const colors=palette.map(hex=>parseInt(hex,16));
+function table(light){
+  const map=new Uint32Array(1280);
+  for(let i=0;i<map.length;i++){
+    const id=i&127,shadow=i&128;
+    const water=id<6 || id>=riverGlint && id<=seaGlint;
+    const factor=light===0 || water ? (shadow?(water?35:30):water?41:45) : light-(shadow?9:0);
+    map[i]=gradeStudy(colors[id],(factor+((i>>8)-2)*2.7)/40,shadow);
+  }
+  return map;
 }
-async function read(name){
- const response=await fetch(name);
- if(!response.ok)throw Error(response.status);
- return response.text();
+function gradeStudy(rgb,f,shade){
+  const r=rgb>>>16,g=(rgb>>>8)&255,b=rgb&255
+  const channel=(v,scale,add)=>clamp(Math.round(v*f*scale+add),0,255)
+  return (255<<24)|(channel(b,shade?1.14:.96,shade?14:4)<<16)|
+    (channel(g,shade?1.02:1,shade?5:2)<<8)|channel(r,shade?.93:1.04,shade?1:5)
 }
-function closeScene(){
- token++;current?.contentWindow.stopScene?.();current?.remove();current=null;
- document.title='0P · 东亚遗址';
- lastButton?.focus({preventScroll:true});
- updateClock();
+colors.length=96;colors.splice(96,0,0xf4eee1,0xd3e3e8,0xffffff,0x203e52,0x62b1b1,0x728489,
+  0xf7e8ca,0x573d35,0x54616e,0xb8b3a3,0xc78d44,0xb7c7bc,
+  0x824832,0xad6447,0xe4ae78,0xc78a62,0x376658,0x78a078);const roof=table(0);
+// 远景每条投影射线按像素间距采样。采样只取决于镜头尺度，和鼠标状态无关。
+function distant(cam,first,last,out){
+  const {s,c,rise,lift,w,h,scale,focusX,focusY}=cam;
+  const width=last-first;
+  const vertical=scale*lift,forward=scale*rise;
+  const step=clamp(1.65/forward,1.15,4.4);
+  const projected=step*forward;
+  const wall=table(Math.round(28-6*s+5*c));
+  const end=h/(2*forward)+186*lift/rise;
+  const start=-h/(2*forward)-step;
+  for(let u=first;u<last;u++){
+    const side=(u+.5-w/2)/scale;
+    const ox=focusX+center+c*side,oy=focusY+center-s*side;
+    let bottom=h;
+    for(let t=end;t>=start && bottom>0;t-=step){
+      const x=Math.floor(ox+s*t),y=Math.floor(oy+c*t);
+      if(x<0 || x>=size || y<0 || y>=size)continue;
+      const n=(x>>1)+(y>>1)*stride,column=columns[n];
+      const z=column>>>24;
+      if(!z)continue;
+      const back=h*.5+t*forward;
+      if(back-z*vertical>=bottom)continue;
+      const floor=column&0xffffff;
+      const lastRun=(columns[n+1]&0xffffff)-1;
+      if(lastRun===floor){
+        const run=ranges[floor];
+        const color=(run&255)|((run>>>16)&0xff00);
+        const top=Math.max(0,(back-z*vertical)|0);
+        while(bottom>top){
+          const p=(--bottom)*width+u-first;
+          if(!out[p])out[p]=roof[color];
+        }
+        continue;
+      }
+      for(let k=lastRun;k>=floor;k--){
+        const run=ranges[k];
+        const top=Math.max(0,(back-((run>>>8)&255)*vertical)|0);
+        if(top>=bottom)break;
+        const split=Math.min(bottom,(back+projected-((run>>>8)&255)*vertical)|0);
+        const stop=k===floor?bottom:Math.min(bottom,(back+projected-((run>>>16)&255)*vertical)|0);
+        const color=(run&255)|((run>>>16)&0xff00);
+        for(let v=top;v<stop;v++){
+          const p=v*width+u-first;
+          if(!out[p])out[p]=v<split?roof[color]:wall[color];
+        }
+        if(stop===bottom)bottom=top;
+      }
+      // 相邻楼板和墙面可拼成连续遮挡。只越过已写入的像素，保留桥下与窗间的空隙。
+      while(bottom>0 && out[(bottom-1)*width+u-first])bottom--;
+    }
+  }
 }
-async function choose(id){
- pause();
- if(!Object.hasOwn(manifest,id))return;
- const [label,url,zone,source]=manifest[id], turn=++token;
- if(!current)lastButton=document.querySelector('[data-id="'+id+'"]');
- statusLine.textContent='正在下载 '+label+'…';
+function render(cam,first,last,buffer){
+  const length=(last-first)*cam.h;
+  const out=buffer?.byteLength>=length*4?new Uint32Array(buffer,0,length):new Uint32Array(length);
+  out.fill(0);
+  distant(cam,first,last,out);
+  return out.buffer;
+}
+function drawHits(cam,first,last,out){
+  const {s,c,rise,lift,w,h,scale,focusX,focusY}=cam;
+  const width=last-first;
+  const vertical=scale*lift,forward=scale*rise;
+  const step=clamp(1.65/forward,1.15,4.4);
+  const projected=step*forward;
+  const wall=table(Math.round(28-6*s+5*c));
+  const end=h/(2*forward)+186*lift/rise;
+  const start=-h/(2*forward)-step;
+  for(let u=first;u<last;u++){
+    const side=(u+.5-w/2)/scale;
+    const ox=focusX+center+c*side,oy=focusY+center-s*side;
+    let bottom=h;
+    for(let t=end;t>=start && bottom>0;t-=step){
+      const x=Math.floor(ox+s*t),y=Math.floor(oy+c*t);
+      if(x<0 || x>=size || y<0 || y>=size)continue;
+      const n=(x>>1)+(y>>1)*stride,column=columns[n];
+      const z=column>>>24;
+      if(!z)continue;
+      const back=h*.5+t*forward;
+      if(back-z*vertical>=bottom)continue;
+      const floor=column&0xffffff;
+      const lastRun=(columns[n+1]&0xffffff)-1;
+      if(lastRun===floor){
+        const run=ranges[floor];
+        const color=(run&255)|((run>>>16)&0xff00);
+        const top=Math.max(0,(back-z*vertical)|0);
+        while(bottom>top){
+          const p=(--bottom)*width+u-first;
+          if(!out[p])out[p]=n+1;
+        }
+        continue;
+      }
+      for(let k=lastRun;k>=floor;k--){
+        const run=ranges[k];
+        const top=Math.max(0,(back-((run>>>8)&255)*vertical)|0);
+        if(top>=bottom)break;
+        const split=Math.min(bottom,(back+projected-((run>>>8)&255)*vertical)|0);
+        const stop=k===floor?bottom:Math.min(bottom,(back+projected-((run>>>16)&255)*vertical)|0);
+        const color=(run&255)|((run>>>16)&0xff00);
+        for(let v=top;v<stop;v++){
+          const p=v*width+u-first;
+          if(!out[p])out[p]=n+1;
+        }
+        if(stop===bottom)bottom=top;
+      }
+      // 相邻楼板和墙面可拼成连续遮挡。只越过已写入的像素，保留桥下与窗间的空隙。
+      while(bottom>0 && out[(bottom-1)*width+u-first])bottom--;
+    }
+  }
+return out;}
+ return {render,top:(x,y)=>columns[((x+center)>>1)+((y+center)>>1)*stride]>>>24,
+   hit(cam){return drawHits(cam,0,cam.w,new Uint32Array(cam.w*cam.h))}}
+}
+function viewCamera(view,w,h,mapScale){
+ const canvas={clientWidth:w,clientHeight:h},clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+ const yaw=view.yaw*Math.PI/180,pitch=view.pitch*Math.PI/180,zoom=view.zoom
+ let {focusX,focusY}=view
+ function camera(){
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  const s=Math.sin(yaw),c=Math.cos(yaw),rise=Math.sin(pitch),lift=Math.cos(pitch);
+  // 有效地面在 x+y 和 x-y 两轴上各延伸 920。用视口对角线
+  // 确定整圈旋转共用的最小倍率，再按实际四角投影限制平移。
+  const safe=920*mapScale-22, near=16*lift/rise;
+  const scale=Math.max(w/870,h/(1080*rise),Math.hypot(w,h/rise)/Math.SQRT2/828)*zoom/mapScale;
+  const half=w/(2*scale),depth=h/(2*scale*rise)+near/2;
+  const bound=(a,b,value)=>{
+    const room=Math.max(0,safe-Math.abs(a)*half-Math.abs(b)*depth);
+    const offset=b*near/2;
+    return clamp(value+offset,-room,room)-offset;
+  };
+  const sum=bound(c-s,s+c,focusX+focusY);
+  const diff=bound(c+s,s-c,focusX-focusY);
+  focusX=(sum+diff)/2;focusY=(sum-diff)/2;
+  return {w,h,s,c,rise,lift,scale,focusX,focusY};
+}
+
+ return camera()
+}
+function screenAt([x,y,z],cam){
+ const {w,h,s,c,scale,rise,lift,focusX,focusY}=cam
+ x-=focusX;y-=focusY
+ return [w*.5+(x*c-y*s)*scale,h*.5+((x*s+y*c)*rise-z*lift)*scale]
+}
+function closeView(m,view,scale){
+ const h=m.z*.6,angle=view.yaw*Math.PI/180,d=h/Math.tan(view.pitch*Math.PI/180)
+ return {...view,focusX:m.x-Math.sin(angle)*d,focusY:m.y-Math.cos(angle)*d,zoom:Math.max(view.zoom,2.2*scale)}
+}
+
+function bayViewCamera(view,w,h,scale){
+ const {yaw,pitch,focusX:x,focusY:y}=view
+ const span=view.span*(view.homeZoom/view.zoom)
+ const a=yaw*Math.PI/180,b=pitch*Math.PI/180,s=Math.sin(a),c=Math.cos(a),rise=Math.sin(b),lift=Math.cos(b)
+ const safe=920*scale-22,near=16*lift/rise
+ const k=Math.max(w/span,Math.hypot(w,h/rise)/Math.SQRT2/(safe-near))
+ const half=w/(2*k),depth=h/(2*k*rise)+near/2
+ const limit=(a,b,t)=>{
+  const room=Math.max(0,safe-Math.abs(a)*half-Math.abs(b)*depth),d=b*near/2
+  return Math.min(room,Math.max(-room,t+d))-d
+ }
+ const p=limit(c-s,s+c,x+y),q=limit(c+s,s-c,x-y)
+ return {w,h,s,c,rise,lift,scale:k,focusX:(p+q)/2,focusY:(p-q)/2}
+}
+let model,site
+self.onmessage=async({data:d})=>{
  try{
-  const sourceFile=["yueli", "xiangzhou", "erzhong"].includes(id)?'zhuhai.txt?v=9e21207f6c47':'runtime.txt?v=096711e1af51';
-  if(!templates.has(sourceFile))templates.set(sourceFile,read(sourceFile).catch(e=>{templates.delete(sourceFile);throw e}));
-  const runtime=templates.get(sourceFile);
-  const [template,pack,profile]=await Promise.all([runtime,read(url).then(JSON.parse),climate(zone,source)]);
-  pack.climate=JSON.stringify({[zone]:profile});
-  if(turn!==token)return;
-  const frame=document.createElement('iframe');
-  frame.title=label;
-  frame.srcdoc=template.replace(/@@(art|models|points|observations|id|menu|climate)@@/g,(_,key)=>key==='menu'?JSON.stringify(manifest):pack[key]);
-  if(id==='yueli')frame.srcdoc=frame.srcdoc.replace('<aside>','<aside><div id="island-source" style="padding:9px 18px;background:#203335;color:#c4d6cc;font-size:12px;line-height:1.6">岛北岸线为视觉预览，通行仍按原地表。<br><a style="color:inherit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者 · ODbL</a> · <a style="color:inherit" href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a></div>');
-  current?.contentWindow.stopScene?.();current?.remove();current=frame;document.body.append(frame);
-  document.title='0P · '+label;
- }catch(e){
-  if(turn!==token)return;
-  closeScene();statusLine.textContent='下载失败，请重新点选 '+label;
+  if(d.site){
+   site=d.site
+   const res=await fetch(d.url)
+   if(!res.ok)throw Error('模型下载失败')
+   const a=await res.arrayBuffer()
+   if(a.byteLength!==site.length)throw Error('模型不完整')
+   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',a))
+   if(Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')!==site.digest)throw Error('版本不一致')
+   const raw=await new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+   model=openScene(raw,site.size)
+   return postMessage({loaded:true})
+  }
+  const {view,w,h,serial,mark}=d
+  const cam=view.span?bayViewCamera(view,w,h,site.scale):viewCamera(view,w,h,site.scale)
+  const pixels=model.render(cam,0,w),p=site.marks[mark]
+  postMessage({cam,serial,pixels,point:p?screenAt([p.x,p.y,p.z],cam):null},[pixels])
+ }catch(err){postMessage({error:err.message})}
+}
+</script>
+<script>const sites=[{"city":"珠海","ea":"EA117","name":"日月贝","size":1920,"scale":1,"views":[{"yaw":-114,"pitch":38,"focusX":0,"focusY":0,"span":820,"zoom":0.9623157773913094,"homeZoom":0.9623157773913094},{"yaw":19,"pitch":49,"focusX":-86,"focusY":-48,"span":640,"zoom":1.2668293882377635,"homeZoom":1.2668293882377635}],"marks":[{"name":"日贝","note":"大剧场立在北端，白色扇面上露出放射状的钢肋。","x":73,"y":-111,"z":44},{"name":"月贝","note":"小剧场向西南错开，低处的玻璃幕墙朝向广场。","x":46,"y":-90,"z":34},{"name":"海韵城长廊","note":"低层长廊朝向新月桥，北端雨篷接入两厅之间。","x":102,"y":-46,"z":21},{"name":"北堤渔用码头","note":"鱼栏下排着水泥货台，吊臂伸向并泊的渔船。","x":-216,"y":-294,"z":33},{"name":"新月桥","note":"弧形桥面从岸边伸向野狸岛，桥墩之间仍能过水。","x":59,"y":82,"z":18},{"name":"防波堤灯塔","note":"沿防波堤望向港口，灯塔立在堤端。","x":206,"y":-220,"z":47}],"key":"yueli","limit":"以大剧院、老渔港、野狸岛和双桥为主。岸线与周边建筑按画幅概括。","file":"art/yueli-452be479a127.bin","digest":"452be479a12786860eeb308941d0709062309f0bb75629d6f8d88560abe69e12","length":936051},{"city":"珠海","ea":"EA118","name":"香炉湾","key":"xianglu","size":2880,"scale":1.5,"views":[{"yaw":-19,"pitch":41,"zoom":1,"focusX":-45,"focusY":-45},{"yaw":-19,"pitch":41,"zoom":1,"focusX":-45,"focusY":-45}],"limit":"用珠海渔女定位，按两湾岸线、露岩、道路与公园重绘。崖岸和石阶局部压缩。旧站与步道仅保留取景年代，海堤高度待核。","marks":[{"name":"珠海渔女","note":"海水漫过脚下的礁石。两臂之间还托着一颗浅色石珠。","x":-120,"y":0,"z":74},{"name":"情侣路旧站","note":"候车亭沿弧形路缘展开，玻璃顶棚下设有长椅。","x":40,"y":-160,"z":39},{"name":"海岸观景台","note":"石桥从海岸伸向礁滩，护栏随桥身转折。","x":-120,"y":-60,"z":16},{"name":"山间石阶","note":"树冠从两侧合拢，石阶沿山坡向上延伸。","x":-180,"y":-180,"z":98}],"file":"art/xianglu-c0d78855b5a5.bin","digest":"c0d78855b5a5f25156e26c8745607562b379a0e0048c6cca4682689e131cf960","length":2429214},{"city":"珠海","ea":"EA119","name":"会同村","key":"huitong","size":1920,"scale":1,"views":[{"yaw":13,"pitch":43,"zoom":1,"focusX":-45,"focusY":-45},{"yaw":13,"pitch":43,"zoom":1,"focusX":-45,"focusY":-45}],"limit":"以南北碉楼为轴。保留旧作两塔间距和宗祠比例。塘南旧桥与底图有冲突，旧位仅见于对照原图。街巷可达性待核。","marks":[{"name":"云飞北碉楼","note":"楼顶三面设有钟盘，四层楼身俯瞰着塘边的石街。","x":-180,"y":-20,"z":112},{"name":"风起南碉楼","note":"两层的南碉楼与四层的北碉楼隔塘相望。","x":200,"y":-20,"z":46},{"name":"莫氏大宗祠","note":"三座祠堂在塘岸排开，青砖山墙之间铺着筒瓦。","x":-140,"y":-80,"z":46},{"name":"北闸门","note":"石额卡在两段老墙间，门内长巷尽头尽是树影。","x":-300,"y":0,"z":42},{"name":"村边洋楼","note":"从旧村巷道望过去，洋楼的外廊藏在树影里。","x":-220,"y":-260,"z":45}],"file":"art/huitong-c0bd2d1f40c2.bin","digest":"c0bd2d1f40c2ff808018fbb92934e9fe5e883b61347fc04796aa51a986023b05","length":3335688},{"city":"珠海","ea":"EA120","name":"淇澳红树林","key":"qiao","size":1920,"scale":1,"views":[{"yaw":28,"pitch":46,"zoom":1,"focusX":-45,"focusY":-45},{"yaw":28,"pitch":46,"zoom":1,"focusX":-45,"focusY":-45}],"limit":"沿主潮沟和斜堤复核，塘岸、潮滩和种植斑块按影像概括。旧塔、水尺、观鸟棚是保留的场景位置，未确认实物坐标。","marks":[{"name":"旧观鸟塔","note":"木塔高出林冠，交叉撑连接各层观鸟平台。","x":-120,"y":0,"z":98},{"name":"潮沟水尺","note":"红白刻度从木台上伸出来，来潮先沿主沟灌进脚下的支汊。","x":-40,"y":120,"z":44},{"name":"林间栈道","note":"木栈道沿林根转弯，潮水从成对的木桩之间通过。","x":60,"y":-200,"z":32}],"file":"art/qiao-1d2a29273400.bin","digest":"1d2a2927340099a4dbe684a7ac41307942f8dd59eae70f8903db5518fbe56e99","length":1864245},{"city":"珠海","ea":"EA121","name":"紫荆中学旧校","key":"xiangzhou","size":2880,"scale":1.5,"views":[{"yaw":12,"pitch":35,"zoom":1.56,"focusX":-78,"focusY":-12},{"yaw":5,"pitch":41,"zoom":1,"focusX":-49,"focusY":-14}],"limit":"凤凰北路旧校按翻修前布局保留露天篮球场、跑道和足球场。环桥进出口与后场连通待核。校外楼层和院口存在推定。","marks":[{"name":"一号教学楼","note":"底层柱子之间仍能望见跑道，楼上的灰白走廊一道道折向庭院。","x":-100,"y":-60,"z":79},{"name":"追梦","note":"红色台阶上，银带绕着高低错落的钢管，金球仍在上端。","x":-100,"y":20,"z":61},{"name":"二号教学楼","note":"白色廊柱间的黄色框线跨过两层，窗台留着雨痕。","x":-200,"y":40,"z":74},{"name":"旧体育馆","note":"三列采光窗沿屋面排开，转角的弧形竖窗映出树影。","x":20,"y":0,"z":56},{"name":"实验楼","note":"隔着庭院能望见折线走廊，实验楼紧挨着旧体育馆。","x":20,"y":100,"z":78},{"name":"篮球场","note":"跑道后方两片露天篮球场并排，两端共有四副篮架。","x":-20,"y":-300,"z":29}],"file":"art/xiangzhou-55e5c97dd7b1.bin","digest":"55e5c97dd7b180fea0fa53350f6e327d6564f36c090ace4856fd3e42b2a2bbe4","length":2485735},{"city":"珠海","ea":"EA122","name":"珠海二中","key":"erzhong","size":1920,"scale":1,"views":[{"yaw":-166,"pitch":41,"zoom":1,"focusX":0,"focusY":5},{"yaw":-179,"pitch":69,"zoom":1,"focusX":0,"focusY":0}],"limit":"人民东路本部按校园和街坊轮廓校核。饭堂、三号楼、中庭和三栋男宿有地图层数记录，缺少逐栋实测高度。山脚保留原画面坡度。","marks":[{"name":"人民东路校门","note":"斜立的校名石墙上嵌着金字，弧形雨棚旁设有横杆。","x":-140,"y":-260,"z":33},{"name":"体育馆钟楼","note":"红砖竖墙朝向操场，钟面下方留有架空层。","x":-180,"y":-80,"z":64},{"name":"天文球顶","note":"球壳接缝泛灰，圆台下方的弧廊环抱着校道转盘。","x":20,"y":0,"z":86},{"name":"中庭连廊","note":"两排教学楼之间树冠连成片，廊桥北端通到实验楼。","x":160,"y":0,"z":61},{"name":"图书馆","note":"斜椭圆挑檐围着图书馆，南面是饭堂的长圆屋顶。","x":40,"y":140,"z":53},{"name":"学生宿舍","note":"三排短楼沿坡错落，高架步道沿山脚连通各楼。","x":300,"y":160,"z":80}],"file":"art/erzhong-1e9470e169ea.bin","digest":"1e9470e169ea7db7fbcb8ab0591656d9625b536a4e7c9f57e490c435fbd6ec8c","length":2346187},{"city":"广州","ea":"EA037","name":"广州塔江岸","key":"canton","size":2880,"scale":1.5,"views":[{"yaw":31,"pitch":42,"zoom":1,"focusX":-15,"focusY":-37},{"yaw":26,"pitch":44,"zoom":1,"focusX":-4,"focusY":-22}],"limit":"按广州塔塔心对照，保留原作缩短的双岛关系。帆屏观察位在水池，不能作站位。江桥桥面高和通行权限未核。","marks":[{"name":"广州塔","note":"环形基座上方的钢网扭转收腰，塔冠环轨围绕红白桅杆。","x":0,"y":60,"z":241},{"name":"海心桥南端","note":"白色斜拱朝向广州塔，吊索落在通往二沙岛的弧形步道上。","x":-180,"y":-20,"z":21},{"name":"广州塔码头","note":"两道引桥接长趸船，候船棚外泊着双层游船。","x":100,"y":20,"z":20},{"name":"有轨电车站","note":"两排短雨棚夹住终点轨道，北侧停着一列电车。","x":200,"y":60,"z":22},{"name":"海心沙帆屏","note":"西侧看台朝着水舞台，帆屏分列两侧。","x":60,"y":-260,"z":11},{"name":"赤岗塔","note":"榕树上方露出九层挑檐，塔身八角，券窗深暗。","x":-80,"y":260,"z":74}],"file":"art/canton-49e8032c6a9b.bin","digest":"49e8032c6a9be77fcaaec2e5d9cf7992f1615e7d2298f346af20a45bec67c665","length":2830779},{"city":"广州","ea":"EA038","name":"沙面","key":"shamian","size":1920,"scale":1,"views":[{"yaw":16,"pitch":40,"zoom":1,"focusX":0,"focusY":-24},{"yaw":28,"pitch":45,"zoom":1,"focusX":0,"focusY":-24}],"limit":"按岛核对齐沙基涌与珠江两岸。原图压缩了岛上路序和部分桥头。沿岸堤高、排水口和桥面高程待核。","marks":[{"name":"沙面西桥","note":"三道砖拱横过沙基涌，石墩上还留着水痕。","x":0,"y":-120,"z":24},{"name":"汇丰旧址","note":"巨柱上方的西南角还立着一座覆绿的圆顶亭。","x":-100,"y":-60,"z":62},{"name":"露德圣母堂","note":"尖塔下露出一扇圆窗，两侧扶壁伸出树冠。","x":180,"y":-60,"z":70},{"name":"海关红楼","note":"红砖立面上部有两座白边尖阁，灰瓦覆盖外廊。","x":280,"y":-40,"z":64},{"name":"白天鹅宾馆","note":"临江白色楼身中部收窄，两翼向外展开。","x":-220,"y":120,"z":151},{"name":"南岸旧埠","note":"宽石阶沿堤下行，旧系缆桩排在两侧。","x":140,"y":120,"z":13}],"file":"art/shamian-4e95056a856c.bin","digest":"4e95056a856cc1e929fdbf072e89d076a7ae5d31660a917dfc46b85bacdc500d","length":1036007},{"city":"广州","ea":"EA039","name":"纺机厂","key":"textile","size":2880,"scale":1.5,"views":[{"yaw":-150,"pitch":34,"zoom":1,"focusX":-4,"focusY":12},{"yaw":-163,"pitch":40,"zoom":1,"focusX":-18,"focusY":13}],"limit":"厂心六点保留原画面相对位置。2022 年标注航拍与旧厂房方位有冲突，须单图复审。北部水渠常水状态未知。","marks":[{"name":"布配和机械车间","note":"三跨锯齿屋面并列，连续高窗朝北采光。","x":-100,"y":-120,"z":52},{"name":"机装车间","note":"屋脊上架着一道长天窗，发运门外可见旧轨槽。","x":-120,"y":20,"z":60},{"name":"装配车间","note":"宽跨厂房由三角屋架承托，旧机座排列在吊梁下方。","x":100,"y":-120,"z":62},{"name":"木模车间","note":"木梭和木管曾在这里成形。廊下几道木斜撑托着红瓦。","x":-120,"y":140,"z":42},{"name":"铆杆开料车间","note":"长料架沿着砖砌山墙一侧摆放。","x":120,"y":100,"z":48},{"name":"退火炉","note":"加煤口已经熏黑，旁边的鼓风机和两尊工人像留在炉前。","x":60,"y":0,"z":45}],"file":"art/textile-4d72d43445b0.bin","digest":"4d72d43445b0a6af1ce5070f5f8c3f9fe9780f2e38222d24e2826e555630f303","length":3297401},{"city":"深圳","ea":"EA040","name":"华强北","key":"huaqiang","size":2880,"scale":1.5,"views":[{"yaw":-27,"pitch":36,"zoom":1,"focusX":0,"focusY":-21},{"yaw":-18,"pitch":39,"zoom":1,"focusX":5,"focusY":-14}],"limit":"步行街轴线按同批矢量分片补全。六处主体沿用旧图压缩，周边部分街坊按同年代形态估建，地下出入口未实测。","marks":[{"name":"赛格广场","note":"塔楼削去四角，西侧是观光电梯，拆桅后的屋顶保留停机坪黄环。","x":160,"y":180,"z":254},{"name":"华强电子世界","note":"老商场的折面灯箱沿两条街转弯，连续卷闸下是沿街档口。","x":-160,"y":220,"z":70},{"name":"华强广场","note":"四座塔楼共用一片裙房，沿街一排招牌由屋面支架承托。","x":-160,"y":60,"z":167},{"name":"现代之窗","note":"巨屏向步行街弯折，背后以钢架连接裙房。","x":160,"y":-140,"z":155},{"name":"华强北站D1口","note":"弧形雨棚覆盖扶梯，出口朝着花池。","x":40,"y":20,"z":49},{"name":"街头钢琴","note":"钢琴摆在长椅前，黑白琴键朝向街面。","x":-20,"y":-140,"z":53}],"file":"art/huaqiang-93a20113c5c6.bin","digest":"93a20113c5c61d7703f2d076cc6e450431ebafac974ab0d1a74a0ae9ce2d8b34","length":3754364},{"city":"深圳","ea":"EA041","name":"盐田港","key":"yantian","size":2880,"scale":1.5,"views":[{"yaw":28,"pitch":38,"zoom":1,"focusX":0,"focusY":-30},{"yaw":26,"pitch":48,"zoom":1,"focusX":13,"focusY":-27}],"limit":"按中突堤西侧校核。东端、铁路与闸口的距离在原图有明显压缩。桥机吊臂不代表地面通路，码头标高未校准。","marks":[{"name":"突堤前沿岸桥","note":"臂架从突堤伸向海面，空吊具悬在钢索下，支腿跨过双轨。","x":-100,"y":140,"z":126},{"name":"东侧岸桥","note":"前大梁从铰点向上收起，臂顶拉索接回门架。","x":220,"y":20,"z":128},{"name":"堆场龙门吊","note":"两道横梁架在箱列上方，吊具下方是堆场通道。","x":-60,"y":40,"z":48},{"name":"冷藏箱插座架","note":"白色冻柜靠着插座架，叠层检修走台沿箱列排开。","x":100,"y":-120,"z":40},{"name":"平盐铁路装卸线","note":"几辆平车停在跨轨吊机下，靠山一侧是平盐铁路装卸线。","x":-140,"y":-220,"z":55},{"name":"进港闸棚","note":"连续闸棚下，查验亭按车道排列。","x":-200,"y":-120,"z":30}],"file":"art/yantian-0d5d467e4326.bin","digest":"0d5d467e4326eb14dec89fa66867207e99ee96b3f1c8ac16a8b1135b8d8ce9b6","length":1517683},{"city":"香港","ea":"EA064","name":"大澳","key":"taio","size":1920,"scale":1,"views":[{"yaw":-22,"pitch":36,"zoom":1,"focusX":-33,"focusY":-34},{"yaw":-19,"pitch":42,"zoom":1,"focusX":-12,"focusY":-48}],"limit":"以棚屋、河道和两座行人桥为参照。河岸与棚屋间距有压缩，栈道和桥面标高、潮位及棚脚承载待核。","marks":[{"name":"大涌桥","note":"大涌桥的蓝色门架横跨涌口，两侧斜链连到石墩。","x":-120,"y":60,"z":22},{"name":"新基大桥","note":"新基大桥两侧红栏随桥面拱起，桥下水道通向北面。","x":0,"y":-200,"z":30},{"name":"新基棚头","note":"晒台从铁皮屋檐下探出，外侧挂着晒架。","x":220,"y":-40,"z":46},{"name":"关帝古庙","note":"两进瓦顶上有脊饰，庙门前立着红柱。","x":-200,"y":-200,"z":44},{"name":"海滨码头","note":"长棚通向海口泊位，栈桥外端有系缆柱。","x":-260,"y":160,"z":34},{"name":"永安街铺屋","note":"街角屋顶有一只旧水箱，楼下短檐遮住临街铺面。","x":-20,"y":160,"z":47}],"file":"art/taio-003027a44a22.bin","digest":"003027a44a22cebf02f2e9dc25d59cf6f4681aca69c88391b444cf3656e17077","length":1599602}]
+// 独立的游戏天气。时间从第 1 刻开始，每刻两小时，取当地标准时的区间中点。
+;(()=>{
+  'use strict'
+  const entries=[["textile","EA039",23.1,113.27,18,9,0.66,1],["shamian","EA038",23.11,113.24,18,9,0.66,1],["erzhong","EA122",22.27187,113.56972,18,9,0.66,0],["xiangzhou","EA121",22.29,113.57,18,9,0.66,0],["yueli","EA117",22.28,113.59,18,9,0.66,0],["taio","EA064",22.25,113.86,18,9,0.66,0],["huaqiang","EA040",22.54,114.09,18,9,0.66,1],["yantian","EA041",22.56,114.27,18,9,0.66,1],["huitong","EA119",22.36,113.52,18,9,0.66,0],["canton","EA037",23.11,113.32,18,9,0.66,1],["xianglu","EA118",22.26,113.59,18,9,0.66,0],["qiao","EA120",22.43,113.62,18,9,0.66,0]]
+  const byKey=new Map()
+  for(const row of entries){
+    byKey.set(row[0],row)
+    byKey.set(row[1],row)
+  }
+  const rad=Math.PI/180,tau=2*Math.PI
+  const clamp=x=>Math.max(0,Math.min(1,x))
+  const smooth=x=>x*x*(3-2*x)
+  const mix=(a,b,t)=>a+(b-a)*t
+  // 与 Environment 的独立按点采样逐值比对。连续噪声仅由种子、地点和游戏刻决定。
+  function hash(x,y,z,seed){
+    let k=seed^Math.imul(x,73856093)^Math.imul(y,19349663)^Math.imul(z,83492791)
+    k=Math.imul(k^(k>>>16),0x7feb352d)
+    k=Math.imul(k^(k>>>15),0x846ca68b)
+    return ((k^(k>>>16))>>>0)/4294967296
+  }
+  function noise(x,y,z,s){
+    const a=Math.floor(x),b=Math.floor(y),c=Math.floor(z)
+    const u=smooth(x-a),v=smooth(y-b),w=smooth(z-c)
+    function plane(k){
+      return mix(mix(hash(a,b,k,s),hash(a+1,b,k,s),u),mix(hash(a,b+1,k,s),hash(a+1,b+1,k,s),u),v)
+    }
+    return mix(plane(c),plane(c+1),w)
+  }
+  globalThis.deltaSky=function deltaSky(key,tick,seed=8123){
+    if(!byKey.has(key))throw Error('未登记的气象地点')
+    if(!Number.isSafeInteger(tick)||tick<1||!Number.isSafeInteger(tick*7200))throw Error('无效气象刻')
+    if(!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff)throw Error('无效天气种子')
+    const [,,lat,lon,mean,amp,cutoff,monsoon]=byKey.get(key)
+    const t=tick-1,hour=t%12*2+1
+    const a=lat*rad,l=lon*rad,ca=Math.cos(a),z=Math.sin(a)
+    const angle=(t%12+.5)/12*tau-Math.PI+l-120*rad
+    const summer=-Math.cos(tau*(t%4320/4320+.025))
+    const decl=23.44*rad*summer
+    const sun=clamp(z*Math.sin(decl)+ca*Math.cos(decl)*Math.cos(angle))
+    const x=ca*Math.cos(l),y=ca*Math.sin(l)
+    const front=noise(19*x-t*.074,19*y+t*.12,19*z+t*.03,seed)
+    const local=noise(75*x+t*.29,75*y-t*.32,75*z+t*.13,seed^0x456d)
+    const wet=front*.62+local*.38
+    const temp=mean+amp*summer+(front-.5)*17+(sun-.3)*9
+    const mm=270*Math.max(0,wet-cutoff+.105*(monsoon*summer))**2
+    const wind=1.5+15*Math.abs(front-.5)+26*Math.abs(local-front)**2
+    // cloud 是用于绘制的遮光比例，雨量单位为本刻毫米，风速为米每秒。
+    const cloud=clamp((wet-.35)*1.55)
+    const light=sun*(1-.82*cloud)/(1+.65*mm)
+    const label=temp<=0&&mm>.1?'降雪':mm>=12?'大雨':mm>=3?'中雨':mm>=.1?'小雨':
+      wind>=11?'大风':cloud>=.72?'阴':cloud>=.32?'多云':sun?'晴':'晴夜'
+    return {temp,mm,wind,light,cloud,label,hour}
+  }
+})()
+
+;(()=>{
+'use strict'
+const $=id=>document.getElementById(id),stage=$('stage'),canvas=$('scene'),state=document.body.dataset
+const pressed=(button,on)=>button.setAttribute('aria-pressed',String(on))
+const narrow=()=>stage.clientWidth<600,clamp=(v,min,max)=>Math.max(min,Math.min(v,max))
+const workerURL=URL.createObjectURL(new Blob([$('renderer').textContent],{type:'text/javascript'}))
+const pointers=new Map(),buttons=new Map(),hint='拖动旋转，滚轮或双指缩放。选择观察点查看近景。'
+let current,worker,view,cam,mark=-1,tool='turn',ready=false,pending=false,queue=false,serial=0,dragging=false
+let showing=false,tick=6,timer=0,playing=false,frame=0
+function menu(open){
+ document.body.classList.toggle('menu',open)
+ $('pick').setAttribute('aria-expanded',String(open))
+ if(open)buttons.get(current.ea).focus()
+}
+$('pick').onclick=()=>menu(!document.body.classList.contains('menu'))
+$('shade').onclick=()=>menu(false)
+window.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
+let lastCity
+for(const [i,s] of sites.entries()){
+ if(lastCity!==s.city){
+  lastCity=s.city
+  const h=document.createElement('h2')
+  h.textContent=s.city;$('catalog').append(h)
  }
+ const b=document.createElement('button'),num=document.createElement('b')
+ num.textContent=String(i+1).padStart(2,'0');b.append(num,s.name);b.dataset.key=s.key
+ b.onclick=()=>{menu(false);if(s===current)reset();else location.hash=s.key}
+ $('catalog').append(b);buttons.set(s.ea,b)
 }
-const groups=new Map(), search=document.querySelector('input'), recent=document.querySelector('#recent');
-for(const [id,[label,,,,added]] of Object.entries(manifest)){
- const [area,...parts]=label.split(' · ');
- if(!groups.has(area)){
-   const node=document.createElement('section'),title=document.createElement('h2'),nav=document.createElement('nav');
-   title.textContent=area;
-   nav.setAttribute('aria-label',area);
-   node.append(title,nav);
-   document.querySelector('#districts').append(node);
-   groups.set(area,nav);
- }
- const button=document.createElement('button');
- button.textContent=parts.join(' · ')||label;
- button.dataset.id=id;
- if(added)button.dataset.new='';
- button.setAttribute('aria-label',label);
- button.onclick=()=>choose(id);
- groups.get(area).append(button);
-}
-const positions={"yueli":[22.28,113.59],"xianglu":[22.26,113.59],"huitong":[22.36,113.52],"qiao":[22.43,113.62],"xiangzhou":[22.29,113.57],"canton":[23.11,113.32],"shamian":[23.11,113.24],"textile":[23.1,113.27],"victoria":[22.28,114.17],"taio":[22.25,113.86],"mongkok":[22.32,114.17],"huaqiang":[22.54,114.09],"yantian":[22.56,114.27],"hzmb":[22.33,113.84],"shanghai":[31.24,121.49],"yangshupu":[31.25,121.53],"shikumen":[31.22,121.47],"dongtan":[31.52,121.96],"beijing":[39.92,116.39],"shougang":[39.91,116.15],"shichahai":[39.94,116.39],"mutianyu":[40.43,116.56],"chongqing":[29.55,106.54],"chaotianmen":[29.57,106.59],"cableway":[29.55,106.59],"dunhuang":[40.06,94.49],"crescent":[40.09,94.67],"mogao":[40.04,94.81],"jinguashi":[25.11,121.86],"tokyo":[35.63,139.77],"shibuya":[35.66,139.7],"asakusa":[35.71,139.8],"shiba":[35.66,139.75],"marunouchi":[35.68,139.77],"hashima":[32.63,129.74],"hollander":[32.74,129.87],"fuji":[35.36,138.73],"kawaguchi":[35.52,138.76],"seoul":[37.57,126.99],"banpo":[37.51,126.99],"gyeongbok":[37.58,126.98],"ulaanbaatar":[47.92,106.92],"heatplant":[47.9,106.83],"xinyi":[25.03,121.56],"beitou":[25.14,121.51],"dadaocheng":[25.06,121.51],"saopaulo":[22.2,113.54],"pierart":[22.62,120.28],"qihou":[22.62,120.26],"taroko":[24.17,121.56],"alishan":[23.51,120.81],"tulou":[24.59,117.06],"suzhou":[31.32,120.63],"westlake":[30.25,120.14],"gongchen":[30.32,120.14],"pukou":[32.12,118.75],"huangshan":[30.14,118.17],"tidal":[33.37,120.62],"shiplift":[30.83,111.01],"locks":[30.84,111.02],"leshan":[29.54,103.77],"wuhan":[30.55,114.28],"hankou":[30.6,114.32],"wuling":[29.34,110.45],"dujiangyan":[31.01,103.61],"dongjiao":[30.63,104.13],"pingtang":[25.65,106.86],"yongning":[34.25,108.94],"lishan":[34.38,109.25],"yungang":[40.11,113.13],"jinhuagong":[40.1,113.13],"tiexi":[41.81,123.34],"fushun":[41.84,123.9],"songhua":[45.78,126.63],"sophia":[45.77,126.63],"changchun":[43.86,125.23],"yongle":[39.15,117.18],"qingdao":[36.06,120.32],"lushun":[38.8,121.25],"yuanyang":[23.1,102.75],"shilin":[24.82,103.32],"gorges":[28.01,98.62],"jiuzhai":[33.18,103.89],"huanglong":[32.75,103.82],"paektu":[42.01,128.06],"potala":[29.65,91.12],"barkhor":[29.65,91.13],"hohxil":[35.37,93.49],"qarhan":[36.86,95.16],"jiuquan":[40.47,96.74],"lopnur":[40.27,90.42],"tianshan":[43.88,88.13],"karez":[42.94,89.14],"badain":[39.85,102.44],"dotonbori":[34.67,135.5],"osaka":[34.69,135.53],"miyajima":[34.3,132.32],"akarenga":[35.46,139.68],"kawasaki":[35.49,139.77],"kiyomizu":[34.99,135.79],"arashiyama":[35.01,135.67],"odori":[43.06,141.35],"otaru":[43.2,141.0],"shiretoko":[44.11,145.04],"kushiro":[43.1,144.41],"yakushima":[30.38,130.57],"sakurajima":[31.59,130.65],"shuri":[26.22,127.72],"ogasawara":[27.09,142.19],"gamcheon":[35.1,129.01],"yeongdo":[35.09,129.04],"daereungwon":[35.84,129.21],"seongsan":[33.46,126.94],"hallasan":[33.36,126.53],"sinan":[34.96,126.13],"songdo":[37.39,126.64],"taedong":[39.02,125.75],"kaesong":[37.98,126.55],"erdene":[47.2,102.84],"bayanzag":[44.14,103.72],"oyu":[43.0,106.85],"erzhong":[22.27187,113.56972]};
-const byId=id=>document.getElementById(id);
-const map=byId('map'), pins=byId('pins'), sheet=byId('sheet'), grid=byId('grid');
-const drawer=byId('drawer'), list=byId('list'), districts=byId('districts');
-const ids=Object.keys(manifest),area=id=>manifest[id][0].split(' · ')[0];
-const buttons=new Map(Array.from(districts.querySelectorAll('button'),b=>[b.dataset.id,b]));
-const narrow=()=>map.clientWidth<=760&&innerHeight>500;
-const clamp=(v,low,high)=>Math.max(low,Math.min(v,high));
-let visible=ids, selected=null, zoom=1, lon=116.6,lat=35,w,h,s,x0,y0,frame=0;
-const coords=id=>[x0+(positions[id][1]-66)*s*.82,y0+(68-positions[id][0])*s];
-const notice='点选地图查看遗址 · 拖动平移 · 滚轮或双指缩放';
-statusLine.textContent=notice;
-const names={hzmb:'港珠澳大桥',paektu:'长白山',hohxil:'可可西里',jiuzhai:'九寨沟',huanglong:'黄龙',shiplift:'三峡',locks:'三峡',badain:'巴丹吉林',qarhan:'察尔汗',tianshan:'天山',karez:'吐鲁番',gorges:'三江并流',odori:'札幌',otaru:'小樽',shiretoko:'知床',kushiro:'钏路',yungang:'大同',yongning:'西安',lishan:'临潼',tiexi:'沈阳',fushun:'抚顺',dongjiao:'成都',dujiangyan:'都江堰',tidal:'黄海岸',sinan:'新安',akarenga:'横滨',kawasaki:'川崎'};
-const priority='beijing shanghai tokyo yueli chongqing ulaanbaatar potala dunhuang seoul xinyi odori songhua tianshan wuhan shuri yongning qingdao ogasawara dotonbori'.split(' ');
-const rank=id=>priority.includes(id)?priority.indexOf(id):100;
-const place=id=>names[id]||area(id).split('·').pop();
-function title(group){
- const areas=new Set(group.map(area)), has=name=>areas.has(name);
- if(areas.size===1&&group.length>1)return area(group[0]).replace('北海道·','');
- if(group.includes('odori')&&group.includes('kushiro'))return '北海道';
- if(group.includes('tianshan')&&group.includes('lopnur'))return '新疆';
- if(has('重庆')&&group.includes('dujiangyan'))return '西南';
- if(has('乌兰巴托')&&areas.size>1)return '蒙古高原';
- if(has('哈尔滨')&&areas.size>1)return '东北';
- if(has('武汉')&&has('上海'))return '长江流域';
- if(has('北京')&&areas.size>2)return '华北';
- if(has('东京')&&has('大阪'))return '本州';
- if(has('首尔')&&areas.size>2)return '朝鲜半岛';
- if(has('首尔')&&has('仁川'))return '首尔·仁川';
- if(has('台北')&&has('花莲·太鲁阁'))return '台湾';
- if(has('台北')&&has('新北'))return '台北·新北';
- if(has('济州')&&has('釜山'))return '半岛南部';
- if(has('釜山')&&has('庆州'))return '釜山·庆州';
- if(has('屋久岛')&&areas.size>1)return '九州南部';
- if(has('乐山')&&has('成都·都江堰'))return '川西';
- if(has('珠海')&&areas.size>1)return '珠江口';
- if(has('上海')&&areas.size>1)return '长三角';
- if(has('苏州')&&has('杭州'))return '苏杭';
- if(has('张家界')&&has('三峡·宜昌'))return '鄂西·湘西';
- if(has('台北')&&has('高雄'))return '台湾';
- if(has('东京')&&has('富士山'))return '东京·富士山';
- if(has('东京')&&has('横滨·川崎'))return '东京湾';
- if(has('北京')&&has('天津'))return '京津';
- if(has('大阪')&&has('京都'))return '京阪';
- if(has('首尔')&&has('平壤'))return '朝鲜半岛';
- if(has('长崎')&&has('端岛'))return '长崎';
- return place(group[0]);
-}
-function subset(group){
- const set=new Set(group);
- for(const [id,b] of buttons)b.hidden=!set.has(id);
- for(const nav of groups.values())nav.parentNode.hidden=!nav.querySelector('button:not([hidden])');
- byId('empty').hidden=group.length!==0;
- districts.scrollTop=0;
-}
-function panel(group,focus=false){
- tracking=false;
- selected=group;
- subset(group||visible);
- drawer.hidden=false;
- list.setAttribute('aria-expanded','true');
- byId('drawerTitle').textContent=(group?'选中区域':search.value?'搜索结果':'遗址目录')+' · '+(group||visible).length+' 处';
- if(focus)districts.querySelector('button:not([hidden])')?.focus({preventScroll:true});
- paint();
-}
-function dismiss(){
- tracking=false;
- selected=null;drawer.hidden=true;list.setAttribute('aria-expanded','false');
- subset(visible);
- paint();
+$('credit').onclick=$('about').onclick=()=>{menu(false);pause();$('info').showModal()}
+$('close').onclick=()=>$('info').close()
+$('info').onclick=e=>{if(e.target===$('info')&&e.offsetX<0)$('info').close()}
+const home=()=>({...current.views[Number(narrow())]})
+function selectMark(i){
+ mark=i
+ $('target').hidden=true
+ for(const [j,b] of [...$('marks').children].entries())pressed(b,i===j)
+ $('story').textContent=i<0?hint:current.marks[i].note
+ state.focus=String(i)
 }
 function reset(){
- zoom=1;lon=116.6;lat=35;paint();
+ view=home();selectMark(-1);choose('turn');request()
 }
-function filter(){
- const q=search.value.trim().toLowerCase(),only=recent.getAttribute('aria-pressed')==='true';
- visible=ids.filter(id=>(!only||manifest[id][4])&&(manifest[id][0]+id).toLowerCase().includes(q));
- byId('total').textContent=(visible.length===ids.length?'':visible.length+' / ')+ids.length+' 处';
- subset(visible);
- if(q||!drawer.hidden)panel(null);
- if(q){
-  if(visible.length&&visible.length<=12)fit(visible);
-  else reset();
- }else reset();
+function choose(k){
+ tool=k
+ for(const id of ['turn','pan'])pressed($(id),k===id)
+ stage.classList.toggle('pan',k==='pan')
 }
-search.oninput=filter;
-search.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){if(visible.length===1)choose(visible[0]);else panel(null,true)}};
-recent.onclick=()=>{recent.setAttribute('aria-pressed',recent.getAttribute('aria-pressed')!=='true');filter()};
-list.onclick=()=>{if(drawer.hidden||selected)panel(null);else dismiss()};
-byId('close').onclick=()=>{dismiss();list.focus()};
-document.addEventListener('keydown',e=>{
- if(current||e.key!=='Escape')return;
- if(search.value){search.value='';filter()}
- dismiss();map.focus();
-});
-byId('home').onclick=()=>{search.value='';recent.setAttribute('aria-pressed','false');dismiss();filter()};
-function unit(){return Math.max(1,Math.min((w-Math.min(100,w*.13))/49,(h-Math.min(106,h*.18))/28))}
-function fit(group){
- const xs=group.map(id=>positions[id][1]),ys=group.map(id=>positions[id][0]);
- const dx=Math.max(...xs)-Math.min(...xs),dy=Math.max(...ys)-Math.min(...ys);
- const left=narrow()?0:drawer.offsetWidth+18,bottom=narrow()?Math.min(h*.43,drawer.offsetHeight):0;
- const target=Math.min((w-left)*.74/(.82*dx||.01),(h-bottom)*.66/(dy||.01));
- zoom=clamp(target/unit(),1,Math.max(zoom,Math.min(10,67/unit())));
- lon=(Math.min(...xs)+Math.max(...xs))/2-left/2/(zoom*unit()*.82);
- lat=(Math.min(...ys)+Math.max(...ys))/2-bottom/2/(zoom*unit());
- paint();
+function focus(i){
+ if(mark===i)return reset()
+ const m=current.marks[i]
+ view=home()
+ const angle=view.yaw*Math.PI/180,d=m.z*.6/Math.tan(view.pitch*Math.PI/180)
+ Object.assign(view,{focusX:m.x-Math.sin(angle)*d,focusY:m.y-Math.cos(angle)*d,zoom:Math.max(view.zoom,2.2*current.scale)})
+ selectMark(i);request()
 }
-function layout(){
- w=map.clientWidth;h=map.clientHeight;
- s=unit()*zoom;
- const extentX=w/(1.64*s),extentY=h/(2*s);
- lon=extentX>50?116.6:clamp(lon,66+extentX,166-extentX);
- lat=extentY>35?35:clamp(lat,-2+extentY,68-extentY);
- x0=w/2-(lon-66)*s*.82;y0=h/2-(68-lat)*s;
+function fail(message){
+ state.error=message;ready=false;pause()
+ $('loading').hidden=false
+ $('loading').firstElementChild.textContent=message
+ $('loading').lastElementChild.hidden=false
 }
-let sample;
-function clusters(){
- if(!sample||sample.s!==s||sample.visible!==visible||sample.mobile!==narrow()){
-  sample={s,visible,mobile:narrow(),x0,y0,points:mergePoints()};
+function request(){
+ queue=true
+ if(pending||!ready||!stage.clientWidth||!stage.clientHeight)return
+ pending=true;queue=false
+ const factor=Math.min(1,(dragging?810:1750)/stage.clientWidth,(dragging?650:1300)/stage.clientHeight)
+ const w=Math.max(1,Math.round(stage.clientWidth*factor)),h=Math.max(1,Math.round(stage.clientHeight*factor))
+ worker.postMessage({view,w,h,serial:++serial,mark})
+}
+function change(){
+ const key=location.hash.slice(1)
+ current=sites.find(s=>s.key===key||s.ea===key)||sites[0]
+ const s=current
+ menu(false)
+ worker?.terminate()
+ ready=false;pending=false;cam=null;dragging=false;pointers.clear()
+ delete state.error;state.ready=''
+ $('loading').hidden=false;$('loading').lastElementChild.hidden=true
+ $('loading').firstElementChild.textContent='正在读取'+s.name+'…'
+ $('marks').replaceChildren()
+ $('pickName').textContent=s.name;$('locCity').textContent=s.city+'　/　'+s.ea
+ document.querySelector('h1').textContent=s.name
+ $('scope').textContent=s.name+' · 取景说明';$('limits').textContent=s.limit
+ document.title=s.name+' · 珠三角观察站 · 0P'
+ for(const [ea,b] of buttons)b.setAttribute('aria-current',String(s.ea===ea))
+ buttons.get(s.ea).scrollIntoView({block:'nearest'})
+ for(const [i,p] of s.marks.entries()){
+  const button=document.createElement('button');button.textContent=p.name;button.onclick=()=>focus(i)
+  $('marks').append(button)
  }
- return sample.points.map(a=>({x:a.x+x0-sample.x0,y:a.y+y0-sample.y0,ids:a.ids}))
-  .filter(a=>a.x>=-12&&a.x<=w+12&&a.y>=-12&&a.y<=h+12);
-}
-function mergePoints(){
- // 以屏幕距离合并，远处先显示城市，放大后分出各处取景。
- let items=visible.map(id=>{const [x,y]=coords(id);return {x,y,ids:[id]}});
- const gap=narrow()?39:36;
- while(true){
-  let best=gap*gap,pair;
-  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
-   const a=items[i],b=items[j],d=(a.x-b.x)**2+(a.y-b.y)**2;
-   if(d<best){pair=[i,j];best=d}
-  }
-  if(!pair)break;
-  const [i,j]=pair,a=items[i],b=items[j],f=b.ids.length/(a.ids.length+b.ids.length);
-  a.x+=(b.x-a.x)*f;a.y+=(b.y-a.y)*f;a.ids.push(...b.ids);items.splice(j,1);
+ $('marks').scrollLeft=0
+ reset();refresh()
+ if(!window.Worker||!window.DecompressionStream)return fail('请使用支持压缩流的浏览器')
+ const owner=worker=new Worker(workerURL)
+ owner.onerror=()=>{if(owner===worker)fail('绘制器启动失败')}
+ owner.onmessage=({data:r})=>{
+  if(owner!==worker)return
+  if(r.error)return fail('未能加载 '+s.name+' · '+r.error)
+  if(r.loaded){ready=true;request();return}
+  if(r.serial!==serial)return
+  pending=false;cam=r.cam
+  if(canvas.width!==cam.w||canvas.height!==cam.h){canvas.width=cam.w;canvas.height=cam.h}
+  canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.pixels),cam.w,cam.h),0,0)
+  $('loading').hidden=true
+  if(queue)return request()
+  state.ready=s.key;state.serial=String(r.serial);state.view=JSON.stringify(view)
+  const target=$('target')
+  target.hidden=!r.point
+  if(r.point){target.style.left=100*r.point[0]/cam.w+'%';target.style.top=100*r.point[1]/cam.h+'%'}
  }
- for(const a of items)a.ids.sort((i,j)=>rank(i)-rank(j));
- return items
-  .sort((a,b)=>rank(a.ids[0])-rank(b.ids[0])||b.ids.length-a.ids.length);
+ const url=new URL(s.file,document.baseURI).href
+ owner.postMessage({site:s,url})
 }
-// 用同一套几何投影生成时刻表。没有点开的遗址只需位置，不创建格网。
-function prepareGraph(){
-  // 图上里程用于地区联系。气旋和震波使用经纬度，海啸只沿独立海路传播。
-const rad=Math.PI/180
-function checkPoint(p){
-  if(!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||Math.abs(p[0])>90||Math.abs(p[1])>180)
-    throw Error('无效经纬度 '+p)
-  return p
+function zoom(f){
+ view.zoom=clamp(view.zoom*f,Math.min(home().zoom,1),current.scale*4)
+ request()
 }
-function vector(from,to){
-  const [a,b]=checkPoint(from),[c,d]=checkPoint(to)
-  const x=a*rad,y=c*rad,l=(d-b)*rad
-  const h=Math.sin((y-x)/2)**2+Math.cos(x)*Math.cos(y)*Math.sin(l/2)**2
-  const km=12742*Math.asin(Math.sqrt(Math.min(1,h)))
-  const t=Math.atan2(Math.sin(l)*Math.cos(y),Math.cos(x)*Math.sin(y)-Math.sin(x)*Math.cos(y)*Math.cos(l))
-  return {km,bearing:(t/rad+360)%360,x:km*Math.sin(t),y:-km*Math.cos(t)}
+function pan(dx,dy){
+ const f=cam.w/stage.clientWidth/cam.scale
+ view.focusX-=(dx*cam.c+dy*cam.s/cam.rise)*f
+ view.focusY+=(dx*cam.s-dy*cam.c/cam.rise)*f
 }
-function network(spec,positions,sites,scales){
-  const nodes=new Map(),roads=new Map(),water=new Map()
-  for(const id of spec.sites){
-    const site=sites[id]
-    if(!site||nodes.has(id))throw Error('地点未登记或重复 '+id)
-    const [scale,meters]=scales[id]
-    if(!(scale>0&&meters>0))throw Error('无效格距 '+id)
-    nodes.set(id,Object.freeze({id,point:Object.freeze([...checkPoint(positions[id])]),zone:site.zone||id,
-      basin:site.basin,cellKm:meters/1000,radiusKm:46*scale*meters/1000}))
-    roads.set(id,[])
-    if(site.basin)water.set(id,[])
-  }
-  function node(id){
-    if(!nodes.has(id))throw Error('图外地点 '+id)
-    return nodes.get(id)
-  }
-  const virtual=spec.seaNodes??{}
-  for(const [key,p] of Object.entries(virtual)){
-    if(nodes.has(key))throw Error('海域节点重名 '+key)
-    checkPoint(p);water.set(key,[])
-  }
-  function connect(graph,a,b,mode,km,speed){
-    if(a===b||!graph.has(a)||!graph.has(b))throw Error('连接端点错误 '+[a,b])
-    for(const [from,to] of [[a,b],[b,a]]){
-      const point=k=>nodes.get(k)?.point??virtual[k]
-      const geo=vector(point(from),point(to)),length=km??geo.km
-      if(!Number.isFinite(length)||length<=0||length+1e-6<geo.km||
-         graph.get(from).some(e=>e.to===to&&e.mode===mode))throw Error('里程无效或连接重复 '+[a,b])
-      graph.get(from).push(Object.freeze({from,to,mode,km:length,directKm:geo.km,bearing:geo.bearing,
-        ...(speed?{seconds:3600*length/speed}:{})}))
-    }
-  }
-  for(const [a,b,mode,km] of spec.links){
-    if(!['sea','land','bridge','river'].includes(mode))throw Error('未知连接类型')
-    connect(roads,a,b,mode,km)
-  }
-  for(const [a,b,speed,km] of spec.seaLanes??[]){
-    if(!Number.isFinite(speed)||speed<=0)throw Error('无效海路速度')
-    connect(water,a,b,'ocean',km,speed)
-  }
-  function seaTimes(source){
-    if(!water.has(source))throw Error('未知海源 '+source)
-    const left=new Set(water.keys()),times=new Map([[source,0]])
-    while(left.size){
-      let next,best=Infinity
-      for(const id of left)if(times.get(id)<best){best=times.get(id);next=id}
-      if(next===undefined)break
-      left.delete(next)
-      for(const e of water.get(next)){
-        const t=best+e.seconds
-        if(t<(times.get(e.to)??Infinity))times.set(e.to,t)
-      }
-    }
-    return times
-  }
-  for(const list of roads.values())Object.freeze(list)
-  const ids=Object.freeze([...nodes.keys()])
-  // 仅供将来查询候选连接，不含角色、寻路、成本或迁徙执行。
-  const connections=id=>roads.get(node(id).id)
-  return {ids,node,connections,seaTimes,between:(a,b)=>vector(node(a).point,node(b).point)}
+$('loading').lastElementChild.onclick=change
+$('turn').onclick=()=>choose('turn');$('pan').onclick=()=>choose('pan')
+$('reset').onclick=reset;$('topView').onclick=()=>{reset();view.pitch=90;request()}
+$('plus').onclick=()=>zoom(1.22);$('minus').onclick=()=>zoom(1/1.22)
+stage.ondblclick=e=>{if(!e.target.closest('button'))reset()}
+stage.onwheel=e=>{if(cam){e.preventDefault();zoom(e.deltaY>0?.88:1/.88)}}
+stage.onpointerdown=e=>{
+ if(!cam||e.target.closest('button'))return
+ if(!pointers.size&&(tool==='pan'||e.shiftKey)){view.focusX=cam.focusX;view.focusY=cam.focusY}
+ stage.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])
 }
-
-const hour=3600,day=24*hour,year=360*day
-const clamp=x=>Math.min(1,Math.max(0,x))
-const mix=(a,b,t)=>a+(b-a)*t
-const hypot=Math.hypot
-
-// 将折线裁到风场外缘。保留弯折、停留、离开后重入和小时内的短暂擦过。
-function crossing(a,b,r){
-  const dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy
-  const t=len?-(a.x*dx+a.y*dy)/len:0
-  const gap=r*r-((a.x+t*dx)**2+(a.y+t*dy)**2)
-  if(gap<0)return
-  const dt=len?Math.sqrt(gap/len):1
-  const lo=clamp(t-dt),hi=clamp(t+dt)
-  if(hi<=lo)return
-  const k=clamp(t)
-  return {from:mix(a.s,b.s,lo),until:mix(a.s,b.s,hi),near:mix(a.s,b.s,k),
-    km:hypot(a.x+k*dx,a.y+k*dy)}
+function distance(){
+ const [a,b]=pointers.values()
+ return Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))
 }
-function passage(node,e){
-  const p=e.path.map(([s,lat,lon,peak])=>({s,peak,...vector(node.point,[lat,lon])}))
-  const segments=[],windows=[]
-  let closest
-  for(let i=1;i<p.length;i++){
-    const a=p[i-1],b=p[i]
-    const outer=e.radiusKm+node.radiusKm
-    // 不把跨过对跖点的远端经纬度投影连成一条穿过本地的线。
-    if(Math.min(a.km,b.km)>outer+vector(e.path[i-1].slice(1,3),e.path[i].slice(1,3)).km)continue
-    const hit=crossing(a,b,outer)
-    if(!hit)continue
-    segments.push({a,b,...hit})
-    if(!closest||hit.km<closest.km)closest=hit
-    const inner=crossing(a,b,e.radiusKm)
-    if(inner){
-      const last=windows.at(-1)
-      if(last&&Math.abs(last[1]-inner.from)<1e-5)last[1]=inner.until
-      else windows.push([inner.from,inner.until])
-    }
-  }
-  if(!closest)return
-  return {segments,windows,closestS:closest.near,closestKm:closest.km,
-    arrivalS:segments[0].from,untilS:segments.at(-1).until}
+stage.onpointermove=e=>{
+ const p=pointers.get(e.pointerId)
+ if(!p||!cam)return
+ const prev=pointers.size===2?distance():0,dx=e.clientX-p[0],dy=e.clientY-p[1]
+ p[0]=e.clientX;p[1]=e.clientY
+ if(!dx&&!dy)return
+ dragging=true
+ if(prev)return zoom(distance()/prev)
+ if(mark>=0)selectMark(-1)
+ if(tool==='pan'||e.shiftKey)pan(dx,dy)
+ else{view.yaw+=dx*.36;view.pitch=clamp(view.pitch+dy*.23,20,90)}
+ request()
 }
-// 分段按至多五分钟积分。权重为本小时内暴露的比例。
-function windFrame(event,h){
-  const samples=[]
-  for(const {a,b,from,until} of event.segments){
-    const begin=Math.max(from,(h-1)*hour),end=Math.min(until,h*hour)
-    if(end<=begin)continue
-    const count=Math.ceil((end-begin)/300),dt=(end-begin)/count
-    for(let k=0;k<count;k++){
-      const f=(begin+(k+.5)*dt-a.s)/(b.s-a.s)
-      const peak=mix(a.peak,b.peak,f),x=mix(a.x,b.x,f),y=mix(a.y,b.y,f)
-      samples.push({x,y,peak,eye:peak>=33?event.eyeKm:0,wall:event.wallKm,gale:event.radiusKm,
-        distance:hypot(x,y),weight:dt/hour,exposure:event.exposure})
-    }
-  }
-  return samples
+stage.onlostpointercapture=stage.onpointercancel=stage.onpointerup=e=>{
+ if(pointers.delete(e.pointerId)&&!pointers.size&&dragging){dragging=false;request()}
 }
-function validate(e){
-  const positive=v=>Number.isFinite(v)&&v>0
-  const fail=()=>{throw Error('无效区域事件 '+e.id)}
-  if(typeof e.id!=='string'||!e.id)fail()
-  if(e.kind==='cyclone'){
-    if(!Array.isArray(e.path)||e.path.length<2||!(e.eyeKm>=0&&e.eyeKm<e.wallKm&&e.wallKm<e.radiusKm&&positive(e.radiusKm)))fail()
-    let last=-1
-    for(const [s,a,b,v] of e.path){
-      if(!Number.isFinite(s)||s<0||s<=last||!positive(v))fail()
-      checkPoint([a,b]);last=s
-    }
-    return
-  }
-  if(!Number.isFinite(e.at)||e.at<0||!positive(e.strength))fail()
-  if(e.kind==='wave')return
-  checkPoint(e.origin)
-  if(!positive(e.radiusKm))fail()
-  if(e.kind==='quake'){
-    if(!positive(e.depthKm))fail()
-    return
-  }
-  if(!['rain','cold'].includes(e.kind)||!positive(e.kmh)||!positive(e.durationH))fail()
+stage.onkeydown=e=>{
+ if(e.target!==stage)return
+ const delta={ArrowLeft:[-15,0],ArrowRight:[15,0],ArrowUp:[0,6],ArrowDown:[0,-6]}[e.key]
+ if(delta){view.yaw+=delta[0];view.pitch=clamp(view.pitch+delta[1],20,90);request();e.preventDefault()}
+ if(e.key==='Home')reset()
+ if(e.key==='+'||e.key==='-')zoom(e.key==='+'?1.2:1/1.2)
 }
-function project(e,graph,site){
-  validate(e)
-  const sea=e.kind==='wave'?graph.seaTimes(e.source):null
-  const rows=[]
-  for(const id of graph.ids){
-    const node=graph.node(id)
-    const row={id,eventId:e.id,kind:e.kind}
-    if(e.kind==='cyclone'){
-      const pass=passage(node,e)
-      if(!pass)continue
-      const exposure=site(id).shelter??1
-      const max=Math.max(...pass.segments.map(({a,b})=>Math.max(a.peak,b.peak)))
-      Object.assign(row,pass,{eyeKm:e.eyeKm,wallKm:e.wallKm,radiusKm:e.radiusKm,exposure,
-        kind:max>=33&&pass.closestKm<=100?'typhoon':'cyclone',strength:exposure*max/40})
-    }else if(sea){
-      if(!node.basin||node.basin!==e.source||!sea.has(id))continue
-      const arrivalS=e.at+sea.get(id),first=Math.ceil(arrivalS/300)
-      Object.assign(row,{arrivalS,untilS:(first+24)*300,delaySlices:first%12,
-        strength:e.strength*(site(id).salt??1),start:Math.floor(first/12)+1})
-    }else{
-      const {km,x,y}=vector(node.point,e.origin)
-      if(km>e.radiusKm)continue
-      if(e.kind==='quake'){
-        const distance=hypot(km,e.depthKm)
-        if(e.reachKm&&distance>e.radiusKm)continue
-        const arrivalS=e.at+distance/3.5
-        Object.assign(row,{arrivalS,untilS:arrivalS+1,sourceKm:km,depthKm:e.depthKm,sourceXY:[x,y],
-          strength:e.reachKm?Math.min(1,.48*e.reachKm/distance):e.strength*(e.depthKm/distance)**1.1,echoes:[]})
-      }else{
-        const arrivalS=e.at+hour*km/e.kmh
-        Object.assign(row,{arrivalS,untilS:arrivalS+hour*e.durationH,
-          strength:e.strength*(1-.5*km/e.radiusKm),durationH:e.durationH,budget:!!e.budget})
-      }
-    }
-    row.start??=Math.floor(row.arrivalS/hour)+1
-    row.end=row.kind==='quake'?row.start:Math.ceil(row.untilS/hour)
-    rows.push(row)
-  }
-  return rows
-}
-
-// 气候参考点只提供发生条件。沿上风方向回推到任意经纬度，事件按球面距离传播。
-function upstream([lat,lon],wind,km){
-  const a=lat*rad,b=lon*rad,d=km/6371,t=wind-Math.PI/2
-  const c=Math.asin(Math.sin(a)*Math.cos(d)+Math.cos(a)*Math.sin(d)*Math.cos(t))
-  const l=b+Math.atan2(Math.sin(t)*Math.sin(d)*Math.cos(a),Math.cos(d)-Math.sin(a)*Math.sin(c))
-  return [c/rad,(l/rad+540)%360-180]
-}
-
-  const spec={"links":[["yueli","xiangzhou","land"],["yueli","xianglu","land"],["xiangzhou","huitong","land"],["xiangzhou","erzhong","land"],["xiangzhou","qiao","land"],["huitong","qiao","land"],["xianglu","saopaulo","land"],["saopaulo","hzmb","bridge"],["yueli","hzmb","bridge"],["hzmb","taio","bridge"],["taio","mongkok","land"],["mongkok","victoria","land"],["mongkok","huaqiang","land"],["huaqiang","yantian","land"],["huaqiang","canton","land"],["huitong","textile","land"],["textile","shamian","land"],["textile","canton","land"],["canton","shamian","river"],["qiao","canton","river"],["yueli","victoria","sea"],["victoria","yantian","sea"],["yantian","tulou","land"],["tulou","huangshan","land"],["huangshan","westlake","land"],["westlake","gongchen","land"],["gongchen","suzhou","land"],["suzhou","shikumen","land"],["shikumen","shanghai","land"],["shanghai","yangshupu","land"],["canton","pingtang","land"],["pingtang","chongqing","land"],["chongqing","cableway","land"],["shamian","wuhan","land"],["wuhan","hankou","land"],["hankou","pukou","land"],["pukou","suzhou","land"],["huangshan","pukou","land"],["pukou","tidal","land"],["tidal","qingdao","land"],["qingdao","yongle","land"],["yongle","beijing","land"],["beijing","shichahai","land"],["shichahai","mutianyu","land"],["mutianyu","tiexi","land"],["tiexi","fushun","land"],["fushun","changchun","land"],["changchun","sophia","land"],["sophia","songhua","land"],["beijing","shougang","land"],["shougang","jinhuagong","land"],["jinhuagong","yungang","land"],["yungang","ulaanbaatar","land"],["ulaanbaatar","heatplant","land"],["heatplant","erdene","land"],["erdene","bayanzag","land"],["bayanzag","oyu","land"],["oyu","ulaanbaatar","land"],["oyu","badain","land"],["badain","jiuquan","land"],["jiuquan","mogao","land"],["mogao","crescent","land"],["crescent","dunhuang","land"],["dunhuang","lopnur","land"],["lopnur","karez","land"],["karez","tianshan","land"],["jiuquan","qarhan","land"],["qarhan","hohxil","land"],["hohxil","potala","land"],["potala","barkhor","land"],["barkhor","gorges","land"],["gorges","shilin","land"],["shilin","yuanyang","land"],["shilin","pingtang","land"],["pingtang","leshan","land"],["leshan","dongjiao","land"],["dongjiao","dujiangyan","land"],["dujiangyan","huanglong","land"],["huanglong","jiuzhai","land"],["jiuzhai","yongning","land"],["yongning","lishan","land"],["lishan","jinhuagong","land"],["badain","jiuzhai","land"],["lishan","hankou","land"],["yongning","dongjiao","land"],["dongjiao","chongqing","land"],["chongqing","chaotianmen","land"],["locks","wuling","land"],["wuling","pingtang","land"],["wuhan","wuling","land"],["chaotianmen","locks","river"],["locks","shiplift","river"],["shiplift","wuhan","river"],["cableway","chaotianmen","bridge"],["pukou","shanghai","river"],["shanghai","yangshupu","river"],["yangshupu","dongtan","river"],["yongle","tiexi","land"],["tiexi","lushun","land"],["changchun","paektu","land"],["paektu","fushun","land"],["fushun","taedong","land"],["taedong","kaesong","land"],["kaesong","gyeongbok","land"],["gyeongbok","seoul","land"],["seoul","banpo","land"],["banpo","gamcheon","land"],["gamcheon","daereungwon","land"],["paektu","taedong","land"],["kaesong","songdo","land"],["songdo","seoul","land"],["songdo","sinan","land"],["sinan","gamcheon","land"],["daereungwon","banpo","land"],["gamcheon","yeongdo","bridge"],["qingdao","lushun","sea"],["qingdao","songdo","sea"],["sinan","hallasan","sea"],["hallasan","seongsan","land"],["seongsan","yeongdo","sea"],["yeongdo","hollander","sea"],["hollander","hashima","sea"],["yantian","qihou","sea"],["qihou","pierart","sea"],["pierart","alishan","land"],["alishan","taroko","land"],["taroko","xinyi","land"],["xinyi","dadaocheng","land"],["dadaocheng","beitou","land"],["beitou","jinguashi","land"],["jinguashi","xinyi","land"],["alishan","dadaocheng","land"],["dongtan","jinguashi","sea"],["jinguashi","shuri","sea"],["shuri","yakushima","sea"],["yakushima","sakurajima","sea"],["sakurajima","hollander","land"],["hollander","miyajima","sea"],["miyajima","dotonbori","sea"],["dotonbori","osaka","land"],["osaka","kiyomizu","land"],["kiyomizu","arashiyama","land"],["kiyomizu","fuji","land"],["fuji","kawaguchi","land"],["kawaguchi","shibuya","land"],["shibuya","shiba","land"],["shiba","marunouchi","land"],["marunouchi","asakusa","land"],["asakusa","tokyo","land"],["tokyo","shiba","land"],["fuji","akarenga","land"],["akarenga","kawasaki","land"],["kawasaki","tokyo","land"],["tokyo","marunouchi","land"],["shibuya","kawasaki","land"],["tokyo","ogasawara","sea"],["tokyo","otaru","sea"],["otaru","odori","land"],["odori","kushiro","land"],["kushiro","shiretoko","land"],["shiretoko","odori","land"]],"seaNodes":{"manila":[19,119],"shelf":[21.55,114.4],"estuary":[22.05,113.78],"east":[22.15,114.45],"ryukyu":[25,127],"ecs":[29,125],"mouth":[31.25,122.25],"kyushu":[32,129],"honshu":[34,141.5],"bay":[35.12,139.76],"yellow":[35,123],"nankai":[32.8,134.5],"seto":[33.3,132.1],"japan":[43.4,139],"kuril":[44.6,146],"izu":[28,142.8],"korea":[34,128]},"seaLanes":[["manila","shelf",550],["shelf","estuary",140],["shelf","east",140],["estuary","xianglu",65],["estuary","yueli",65],["estuary","hzmb",65],["estuary","taio",65],["hzmb","qiao",45],["east","victoria",65],["east","yantian",65],["manila","qihou",330],["manila","pierart",330],["ryukyu","ecs",440],["ryukyu","jinguashi",440],["ecs","mouth",180],["ecs","kyushu",180],["mouth","dongtan",72],["mouth","yangshupu",72],["yangshupu","shanghai",49],["kyushu","hashima",90],["kyushu","sakurajima",90],["hashima","hollander",50],["honshu","bay",350],["bay","akarenga",90],["bay","kawasaki",90],["bay","tokyo",90],["yellow","tidal",110],["yellow","qingdao",110],["yellow","lushun",110],["yellow","sinan",110],["nankai","seto",290],["seto","miyajima",90],["japan","otaru",270],["kuril","shiretoko",340],["izu","ogasawara",400],["korea","yeongdo",150],["korea","seongsan",150]]},sites={"yueli":{"basin":"manila","salt":0.85},"xianglu":{"basin":"manila","salt":1},"huitong":{"shelter":0.7},"qiao":{"basin":"manila","salt":0.7},"xiangzhou":{"salt":0.12,"shelter":0.78},"canton":{"shelter":1},"shamian":{"shelter":0.87},"textile":{"shelter":0.75},"victoria":{"basin":"manila","salt":0.55,"shelter":0.9},"taio":{"basin":"manila","salt":0.95,"shelter":1},"mongkok":{"shelter":0.68},"huaqiang":{"shelter":0.72},"yantian":{"basin":"manila","salt":0.82,"shelter":0.94},"hzmb":{"basin":"manila","salt":1},"shanghai":{"basin":"ryukyu","salt":0.24},"yangshupu":{"basin":"ryukyu","salt":0.28},"shikumen":{"shelter":0.72},"dongtan":{"basin":"ryukyu","salt":0.86},"beijing":{},"shougang":{},"shichahai":{"shelter":0.76},"mutianyu":{},"chongqing":{},"chaotianmen":{},"cableway":{},"dunhuang":{},"crescent":{},"mogao":{},"jinguashi":{"basin":"ryukyu","salt":0.9},"tokyo":{"basin":"honshu","salt":0.65},"shibuya":{"shelter":0.76},"asakusa":{},"shiba":{},"marunouchi":{"shelter":0.76},"hashima":{"basin":"ryukyu","salt":1},"hollander":{"basin":"ryukyu","salt":0.28,"shelter":0.78},"fuji":{},"kawaguchi":{},"seoul":{},"banpo":{},"gyeongbok":{"shelter":0.75},"ulaanbaatar":{},"heatplant":{},"xinyi":{"shelter":0.78},"beitou":{},"dadaocheng":{},"saopaulo":{},"pierart":{"basin":"manila","salt":0.78},"qihou":{"basin":"manila","salt":1},"taroko":{},"alishan":{},"tulou":{},"suzhou":{"shelter":0.78},"westlake":{},"gongchen":{"shelter":0.78},"pukou":{},"huangshan":{},"tidal":{"basin":"yellow","salt":1},"shiplift":{},"locks":{},"leshan":{},"wuhan":{},"hankou":{},"wuling":{},"dujiangyan":{},"dongjiao":{"shelter":0.78},"pingtang":{},"yongning":{"shelter":0.78},"lishan":{},"yungang":{},"jinhuagong":{},"tiexi":{},"fushun":{},"songhua":{},"sophia":{"shelter":0.78},"changchun":{},"yongle":{},"qingdao":{"basin":"yellow","salt":0.88},"lushun":{"basin":"yellow","salt":0.55},"yuanyang":{},"shilin":{},"gorges":{},"jiuzhai":{},"huanglong":{},"paektu":{},"potala":{},"barkhor":{"shelter":0.78},"hohxil":{},"qarhan":{},"jiuquan":{},"lopnur":{},"tianshan":{},"karez":{},"badain":{},"dotonbori":{"shelter":0.78},"osaka":{},"miyajima":{"basin":"nankai","salt":0.42},"akarenga":{"basin":"honshu","salt":0.66},"kawasaki":{"basin":"honshu","salt":0.72},"kiyomizu":{},"arashiyama":{},"odori":{"shelter":0.78},"otaru":{"basin":"japan","salt":0.55},"shiretoko":{"basin":"kuril","salt":1},"kushiro":{},"yakushima":{},"sakurajima":{"basin":"ryukyu","salt":0.68},"shuri":{},"ogasawara":{"basin":"izu","salt":1},"gamcheon":{},"yeongdo":{"basin":"korea","salt":0.82},"daereungwon":{},"seongsan":{"basin":"korea","salt":1},"hallasan":{},"sinan":{"basin":"yellow","salt":0.84},"songdo":{},"taedong":{},"kaesong":{"shelter":0.78},"erdene":{},"bayanzag":{},"oyu":{},"erzhong":{"salt":0.09,"shelter":0.8}},events=[{"id":"south-sea","name":"南海 · 珠江口","kind":"cyclone","radiusKm":200,"eyeKm":20,"wallKm":32,"path":[[0,20.48135678816254,113.59,40],[36000,22.28,113.59,40],[53344.50577369267,23.11,113.32,36],[96544.50577369267,25.27,113.32,23]]},{"id":"east-sea","name":"东海 · 黄海","kind":"cyclone","radiusKm":260,"eyeKm":18,"wallKm":40,"path":[[0,27,124,43],[57600,31,122,39],[115200,34,125,36],[165600,37,127,22],[216000,40,130,13]]},{"id":"sagami","name":"相模湾 · 地震","kind":"quake","at":86700,"origin":[35.2,139.4],"depthKm":24,"radiusKm":260,"strength":1},{"id":"front-yueli","kind":"rain","origin":[22.511,112.956],"at":50400,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-shanghai","kind":"rain","origin":[31.47,120.804],"at":75600,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-beijing","kind":"cold","origin":[40.149,115.624],"at":100800,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-wuhan","kind":"rain","origin":[30.78,113.599],"at":126000,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-chongqing","kind":"rain","origin":[29.78,105.866],"at":151200,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-tokyo","kind":"cold","origin":[35.86,139.048],"at":61200,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-seoul","kind":"cold","origin":[37.799,126.249],"at":86400,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-xinyi","kind":"rain","origin":[25.26,120.913],"at":111600,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-hollander","kind":"rain","origin":[32.97,129.172],"at":136800,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-ulaanbaatar","kind":"cold","origin":[48.148,106.043],"at":162000,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-dunhuang","kind":"cold","origin":[40.289,93.723],"at":72000,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-tulou","kind":"rain","origin":[24.82,116.415],"at":97200,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-huangshan","kind":"rain","origin":[30.37,117.492],"at":122400,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-wuling","kind":"rain","origin":[29.57,109.777],"at":147600,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-dujiangyan","kind":"rain","origin":[31.24,102.925],"at":57600,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-pingtang","kind":"rain","origin":[25.88,106.209],"at":82800,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-yongning","kind":"cold","origin":[34.48,108.23],"at":108000,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-tiexi","kind":"cold","origin":[42.039,122.552],"at":133200,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-songhua","kind":"cold","origin":[46.009,125.787],"at":158400,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-qingdao","kind":"cold","origin":[36.29,119.594],"at":68400,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-yuanyang","kind":"rain","origin":[23.33,102.113],"at":93600,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-gorges","kind":"rain","origin":[28.24,97.956],"at":118800,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-paektu","kind":"cold","origin":[42.239,127.269],"at":144000,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-potala","kind":"rain","origin":[29.88,90.445],"at":54000,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-hohxil","kind":"cold","origin":[35.6,92.77],"at":79200,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-lopnur","kind":"cold","origin":[40.499,89.65],"at":104400,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-tianshan","kind":"cold","origin":[44.109,87.315],"at":129600,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-badain","kind":"cold","origin":[40.079,101.675],"at":154800,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-dotonbori","kind":"cold","origin":[34.9,134.786],"at":64800,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-odori","kind":"cold","origin":[43.289,140.546],"at":90000,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"front-shuri","kind":"rain","origin":[26.45,127.066],"at":115200,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-ogasawara","kind":"rain","origin":[27.32,141.531],"at":140400,"radiusKm":400,"kmh":36,"durationH":8,"strength":38},{"id":"front-bayanzag","kind":"cold","origin":[44.369,102.901],"at":50400,"radiusKm":400,"kmh":36,"durationH":12,"strength":6},{"id":"sea-manila","kind":"wave","source":"manila","at":172800,"strength":0.65},{"id":"sea-ryukyu","kind":"wave","source":"ryukyu","at":180000,"strength":0.65},{"id":"sea-honshu","kind":"wave","source":"honshu","at":187200,"strength":0.65},{"id":"sea-yellow","kind":"wave","source":"yellow","at":194400,"strength":0.65},{"id":"sea-nankai","kind":"wave","source":"nankai","at":201600,"strength":0.65},{"id":"sea-japan","kind":"wave","source":"japan","at":208800,"strength":0.65},{"id":"sea-kuril","kind":"wave","source":"kuril","at":216000,"strength":0.65},{"id":"sea-izu","kind":"wave","source":"izu","at":223200,"strength":0.65},{"id":"sea-korea","kind":"wave","source":"korea","at":230400,"strength":0.65}]
-  const graph=network({...spec,sites:ids},positions,sites,{"yueli":[1,58],"xianglu":[1.5,31],"huitong":[1,10],"qiao":[1,28],"xiangzhou":[1.5,8],"canton":[1.5,40],"shamian":[1,26],"textile":[1.5,10],"victoria":[1.5,100],"taio":[1,7],"mongkok":[1,5],"huaqiang":[1.5,15],"yantian":[1.5,50],"hzmb":[1.5,20],"shanghai":[1.5,50],"yangshupu":[1.5,24],"shikumen":[1,9],"dongtan":[1,55],"beijing":[1,26],"shougang":[1,35],"shichahai":[1,22],"mutianyu":[1,20],"chongqing":[1,18],"chaotianmen":[1.5,36],"cableway":[1,48],"dunhuang":[1,40],"crescent":[1,9],"mogao":[1,12],"jinguashi":[1,15],"tokyo":[1.5,45],"shibuya":[1,10],"asakusa":[1.5,22],"shiba":[1,18],"marunouchi":[1.5,22],"hashima":[1,9],"hollander":[1,9],"fuji":[1,50],"kawaguchi":[1,30],"seoul":[1.5,14],"banpo":[1.5,50],"gyeongbok":[1,16],"ulaanbaatar":[1,20],"heatplant":[1.5,25],"xinyi":[1,35],"beitou":[1,5],"dadaocheng":[1,25],"saopaulo":[1,8],"pierart":[1,11],"qihou":[1,25],"taroko":[1,10],"alishan":[1,10],"tulou":[1,10],"suzhou":[1,8],"westlake":[1,55],"gongchen":[1.5,10],"pukou":[1.5,30],"huangshan":[1,15],"tidal":[1.5,80],"shiplift":[1,30],"locks":[1,45],"leshan":[1,10],"wuhan":[1.5,60],"hankou":[1.5,24],"wuling":[1,30],"dujiangyan":[1,15],"dongjiao":[1,12],"pingtang":[1,25],"yongning":[1.5,11],"lishan":[1,25],"yungang":[1,15],"jinhuagong":[1.5,15],"tiexi":[1,12],"fushun":[1,150],"songhua":[1.5,45],"sophia":[1,10],"changchun":[1,25],"yongle":[1.5,12],"qingdao":[1,30],"lushun":[1,10],"yuanyang":[1,15],"shilin":[1,8],"gorges":[1,35],"jiuzhai":[1,15],"huanglong":[1,12],"paektu":[1,250],"potala":[1,18],"barkhor":[1,15],"hohxil":[1,120],"qarhan":[1.5,75],"jiuquan":[1,55],"lopnur":[1,100],"tianshan":[1,130],"karez":[1.5,12],"badain":[1,60],"dotonbori":[1.5,12],"osaka":[1,21],"miyajima":[1,16],"akarenga":[1,15],"kawasaki":[1.5,35],"kiyomizu":[1,8],"arashiyama":[1.5,18],"odori":[1.5,22],"otaru":[1.5,14],"shiretoko":[1,45],"kushiro":[1,55],"yakushima":[1,8],"sakurajima":[1.5,60],"shuri":[1,12],"ogasawara":[1,25],"gamcheon":[1,10],"yeongdo":[1,13],"daereungwon":[1,12],"seongsan":[1,20],"hallasan":[1,24],"sinan":[1,60],"songdo":[1,22],"taedong":[1.5,25],"kaesong":[1,14],"erdene":[1,15],"bayanzag":[1,20],"oyu":[1,65],"erzhong":[1,10]})
-  const rows=events.flatMap(e=>project(e,graph,k=>sites[k])).sort((a,b)=>a.arrivalS-b.arrivalS)
-  return {spec,graph,rows,events}
-}
-const world=prepareGraph(),toggle=byId('linked'),bar=byId('timebar'),seek=byId('seek'),play=byId('play'),pick=byId('track')
-const labels={wave:'海啸',cold:'冷锋',rain:'雨带',quake:'地震',typhoon:'台风',cyclone:'风暴'}
-const routes={land:'陆路',bridge:'桥梁',river:'水路',sea:'海路'}
-let linked=false,timer=null,tracking=false
-const ticks=()=>Number(seek.value)
-const now=()=>ticks()*7200
-const pad=n=>String(n).padStart(2,'0')
-const stamp=t=>Math.floor(t/86400)+1+'日 '+pad(Math.floor(t/3600)%24)+':'+pad(Math.floor(t/60)%60)
-const during=r=>r.start<=2*ticks()&&r.end>2*ticks()-2&&(!r.segments||r.segments.some(p=>p.from<now()&&p.until>now()-7200))
-const matches=r=>!pick.value||r.kind===pick.value||r.eventId===pick.value
-const localRows=id=>world.rows.filter(r=>r.id===id)
 function pause(){
- clearInterval(timer);timer=null;play.textContent='播放'
+ clearInterval(timer);playing=false
+ $('play').setAttribute('aria-label','播放')
+ $('play').querySelector('path').setAttribute('d','M7 4v16l13-8z')
 }
-function landfall(r){
- return labels[r.kind]+' '+stamp(r.arrivalS)+(r.closestS!=null?' · 最近 '+stamp(r.closestS):'')
+function play(){
+ pause();playing=true
+ $('play').setAttribute('aria-label','暂停')
+ $('play').querySelector('path').setAttribute('d','M6 5h4v14H6zm8 0h4v14h-4z')
+ timer=setInterval(step,Number($('speed').value))
 }
-window.linkedSelection=id=>{
- if(!linked)return null
- const rows=localRows(id)
- const near=world.graph.connections(id).slice().sort((a,b)=>a.km-b.km)
- const summary=rows.map(landfall).join('\n')+'\n\n相邻地点 · 直线距离\n'+near.map(e=>{
-  const dir=['北','东北','东','东南','南','西南','西','西北'][Math.round(e.bearing/45)%8]
-  return dir+' · '+manifest[e.to][0]+' '+e.km.toFixed(1)+' km（'+routes[e.mode]+'）'
- }).join('\n')
- return {rows,ticks:ticks(),summary}
-}
-function updateClock(){
- byId('clock').textContent='第 '+stamp(now())
- const active=new Set(world.rows.filter(r=>matches(r)&&during(r)).map(r=>r.id))
- if(tracking&&!drawer.hidden){
-   selected=[...active];subset(selected)
-   byId('drawerTitle').textContent='本刻影响 · '+active.size+' 处'
- }
- byId('affected').textContent='本刻 '+active.size+' 处'
- byId('affected').disabled=!active.size
- for(const [id,b] of buttons){
-  const list=localRows(id),r=list.find(x=>matches(x)&&during(x))||list.find(matches)||list[0]
-  if(linked)b.dataset.when=landfall(r)
-  else delete b.dataset.when
-  b.classList.toggle('lit',linked&&active.has(id))
- }
- statusLine.textContent=linked?'72 小时合成情景 · 每刻 2 小时 · 选点查看当地演算':notice
- paint()
-}
-function jump(){
- pause()
- const rows=world.rows.filter(matches)
- const target=rows.filter(r=>r.closestS!=null).sort((a,b)=>a.closestKm-b.closestKm)[0]??rows[0]
- seek.value=!pick.value?5:Math.max(1,Math.ceil((target.closestS??target.arrivalS+1)/7200))
- search.value='';recent.setAttribute('aria-pressed','false');dismiss();filter()
- if(pick.value&&rows.length<=40&&pick.value!=='wave')fit(rows.map(r=>r.id))
- updateClock()
-}
-toggle.onclick=()=>{
- pause();linked=!linked
- toggle.setAttribute('aria-pressed',String(linked));bar.hidden=!linked
- byId('map').classList.toggle('showLinks',linked)
- byId('legend').hidden=linked
- if(linked)jump()
- else{dismiss();filter();updateClock()}
-}
-seek.oninput=()=>{pause();updateClock()}
-pick.onchange=jump
-play.onclick=()=>{
- if(timer){pause();return}
- if(ticks()===Number(seek.max))seek.value=0
- play.textContent='暂停'
- updateClock()
- timer=setInterval(()=>{
-   seek.value=ticks()+1;updateClock()
-   if(ticks()===Number(seek.max))pause()
- },1100)
-}
-byId('affected').onclick=()=>{
- pause()
- const group=[...new Set(world.rows.filter(r=>matches(r)&&during(r)).map(r=>r.id))]
- if(!group.length)return
- search.value='';recent.setAttribute('aria-pressed','false');filter()
- panel(group);tracking=true;byId('drawerTitle').textContent='本刻影响 · '+group.length+' 处'
- if(group.length<=40)fit(group)
-}
-function drawNetwork(points){
- const canvas=byId('network')
- canvas.hidden=!linked
- if(!linked)return
- const ratio=Math.min(2,devicePixelRatio)
- canvas.width=w*ratio;canvas.height=h*ratio
- const ctx=canvas.getContext('2d')
- ctx.scale(ratio,ratio)
- const screen=([a,b])=>[x0+(b-66)*s*.82,y0+(68-a)*s]
- const at=new Map(points.flatMap(p=>p.ids.map(id=>[id,[p.x,p.y]])))
- function line(path,color,width,dash=[]){
-   ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash)
-   path.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke()
- }
- function circle(pt,km,color,fill){
-   const [x,y]=screen(pt),r=km*s/111.2
-   ctx.setLineDash([]);ctx.beginPath()
-   ctx.ellipse(x,y,r*.82/Math.cos(pt[0]*Math.PI/180),r,0,0,2*Math.PI)
-   ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.stroke()
- }
- const active=new Set(world.rows.filter(r=>matches(r)&&during(r)).map(r=>r.id))
- for(const p of points)p.lit=p.ids.some(id=>active.has(id))
- const seen=new Set()
- for(const [a,b,mode] of world.spec.links){
-   if(!visible.includes(a)||!visible.includes(b)||(!at.has(a)&&!at.has(b)))continue
-   const u=at.get(a)||coords(a),v=at.get(b)||coords(b),key=[u.join(),v.join()].sort().join('/')
-   if(seen.has(key)||u===v)continue
-   seen.add(key)
-   const lit=selected&&(selected.includes(a)||selected.includes(b))
-   line([u,v],lit?'#ffe2a3':mode==='sea'?'#81cde1a6':'#bcdfc78c',lit?2:1.2,mode==='sea'?[4,4]:[])
- }
- for(const e of world.events){
-   if(pick.value&&e.id!==pick.value&&e.kind!==pick.value)continue
-   if(e.path){
-     const path=e.path.map(p=>screen(p.slice(1)))
-     line(path,'#ffd190bf',2,[5,4])
-     const i=e.path.findIndex(p=>p[0]>=now())
-     if(i<0)continue
-     const a=e.path[Math.max(0,i-1)],b=e.path[i],t=i?(now()-a[0])/(b[0]-a[0]):0
-     const center=[1,2].map(k=>a[k]+(b[k]-a[k])*t)
-     circle(center,e.radiusKm,'#ffc572','#ff983644')
-     circle(center,e.eyeKm,'#fff5d6','#ffdc95')
-   }else if(e.kind==='quake'&&now()>e.at&&now()-7200<=e.at){
-     circle(e.origin,e.radiusKm,'#ff9781','#ff65452a')
-     circle(e.origin,12,'#ffbc84','#ffece4')
-   }else if(e.kind==='wave'){
-     if(pick.value==='wave'&&now()>=e.at&&world.rows.some(r=>r.eventId===e.id&&during(r)))
-       circle(world.spec.seaNodes[e.source],45,'#94eaff','#adf4ff99')
-   }else if(pick.value&&now()>=e.at){
-     const r=(now()-e.at)/3600*e.kmh
-     if(r<e.radiusKm+e.durationH*e.kmh){
-       circle(e.origin,Math.min(e.radiusKm,r),'#93dcff99','#80d7fe16')
-       if(r>e.durationH*e.kmh)circle(e.origin,r-e.durationH*e.kmh,'#93dcff66','transparent')
-     }
+function step(){tick=tick%4320+1;refresh()}
+function refresh(){
+ state.mode=showing?'weather':'art';state.tick=String(tick)
+ cancelAnimationFrame(frame)
+ const rain=$('rain'),tint=$('tint')
+ rain.hidden=true;tint.hidden=!showing
+ if(!showing)return
+ const sky=deltaSky(current.key,tick),day=Math.floor((tick-1)/12)
+ $('date').textContent=(1+Math.floor(day/30))+'月'+(day%30+1)+'日'
+ $('time').textContent=String(sky.hour).padStart(2,'0')+':00'
+ $('scrub').value=tick
+ $('condition').textContent=sky.label
+ $('temperature').textContent=sky.temp.toFixed(1)+' °C'
+ $('details').textContent='风速 '+sky.wind.toFixed(1)+' m/s　降水 '+sky.mm.toFixed(1)+' mm / 2h'
+ const night=sky.hour<=5||sky.hour>=19
+ const shade=night?.72:clamp(.49-.47*sky.light,0,.48)
+ tint.style.background=night?'rgba(4,15,48,'+shade+')':sky.hour===7||sky.hour===17?'rgba(110,63,24,'+shade*.78+')':'rgba(53,70,87,'+shade+')'
+ if(sky.mm<.1||document.hidden)return
+ const ctx=rain.getContext('2d'),w=rain.width=Math.min(1050,stage.clientWidth),h=rain.height=Math.round(w*stage.clientHeight/stage.clientWidth)
+ rain.hidden=false
+ const count=Math.min(320,Math.round(30+sky.mm*18)),speed=Math.min(13,sky.wind)*.16
+ ctx.strokeStyle='rgba(221,242,252,.50)';ctx.lineWidth=.9
+ let last=-100
+ function paint(t){
+  if(t-last>48){
+   last=t;ctx.clearRect(0,0,w,h);ctx.beginPath()
+   for(let i=1;i<=count;i++){
+    const pace=.28+(i%9)*.045,y=(i*193.37+t*pace)%(h+24)-12
+    const x=(i*281.5+y*speed*.19+w)%w
+    ctx.moveTo(x,y);ctx.lineTo(x-speed*pace*3,y-pace*17)
    }
+   ctx.stroke()
+  }
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)frame=requestAnimationFrame(paint)
  }
+ paint(performance.now())
 }
-
-function drawPins(){
- const points=clusters(),mobile=narrow(),font=mobile?12:13,blocked=[];
- drawNetwork(points);
- for(const a of points){
-  const r=a.ids.length>1?17:10;
-  blocked.push([a.x-r,a.y-r,a.x+r,a.y+r]);
+function mode(sky){
+ showing=sky;pause()
+ $('weather').hidden=$('reading').hidden=!sky
+ pressed($('artMode'),!sky);pressed($('skyMode'),sky)
+ refresh()
+}
+$('artMode').onclick=()=>mode(false);$('skyMode').onclick=()=>mode(true)
+$('play').onclick=()=>playing?pause():play()
+$('speed').onchange=()=>{if(playing)play()}
+$('step').onclick=()=>{pause();step()}
+$('rewind').onclick=()=>{pause();tick=6;refresh()}
+$('scrub').oninput=e=>{pause();tick=Number(e.target.value);refresh()}
+$('wet').onclick=()=>{
+ pause()
+ for(let i=1;i<=4320;i++){
+  const t=(tick-1+i)%4320+1
+  if(deltaSky(current.key,t).mm>=.1&&deltaSky(current.key,t===1?4320:t-1).mm<.1){tick=t;break}
  }
- blocked.push([w-75,0,w,98],[w-83,h-178,w,h],[0,h-74,210,h],[w-280,h-62,w,h]);
- const free=(x,y,l)=>x>=8&&x+l<=w-8&&y>=5&&y+20<=h-6&&!blocked.some(b=>b[0]<x+l+3&&b[2]>x-3&&b[1]<y+20&&b[3]>y);
- const layer=document.createDocumentFragment();
- let labelled=0;
- for(const a of points){
-  const {x,y,ids:group}=a,n=group.length,name=title(group);
-  const m=document.createElement('button'),text=document.createElement('span'),dot=document.createElement('b');
-  m.className='marker'+(a.lit?' lit':'')+(n===1?' one':'')+(selected&&group.some(id=>selected.includes(id))?' active':'');
-  m.dataset.places=group.join(',');
-  m.setAttribute('aria-label',group.map(id=>manifest[id][0]).join('、'));
-  m.style.left=x+'px';m.style.top=y+'px';
-  dot.textContent=n===1?'':n;text.textContent=name;
-  const len=name.length*font+2,offset=n>1?20:12;
-  const opts=[[offset,-10],[-len-offset,-10],[-len/2,-offset-19],[-len/2,offset-1]];
-  const pos=opts.find(([u,v])=>free(x+u,y+v,len));
-  if(pos&&(labelled<Math.max(12,w*h/26500)||points.length<17)){
-   blocked.push([x+pos[0]-6,y+pos[1]-4,x+pos[0]+len+6,y+pos[1]+24]);labelled++;
-  }else{text.style.display='none';text.style.pointerEvents='none'}
-  const [u,v]=pos||(x>w/2?opts[1]:opts[0]);
-  text.style.left=18+u+'px';text.style.top=18+v+'px';
-  m.append(dot,text);
-  m.onclick=e=>{
-   if(e.detail&&performance.now()<suppress)return;
-   panel(group,!e.detail);
-   if(n>1||x<(narrow()?0:drawer.offsetWidth+70)||narrow()&&y>h*.52)fit(group);
-  };
-  layer.append(m);
- }
- pins.replaceChildren(layer);
- const captions=byId('labels');captions.replaceChildren();
- for(const [name,lo,la] of [['西太平洋',144,31.5],['东海',124.3,28.5],['日本海',134.5,40],['南海',114.7,17.2],['蒙古高原',99,46],['青藏高原',87,32.9]]){
-  const x=x0+(lo-66)*s*.82,y=y0+(68-la)*s,len=name.length*22;
-  if(!free(x-len/2,y-10,len))continue;
-  const t=document.createElement('span');t.textContent=name;t.style.left=x+'px';t.style.top=y+'px';captions.append(t);
- }
+ refresh()
 }
-function paint(){
- if(!map.clientWidth||!map.clientHeight)return;
- layout();
- sheet.style.transform='translate('+x0+'px,'+y0+'px) scale('+(82*s/w)+','+(70*s/h)+')';
- const step=s<36?10:s<90?5:s<180?2:1;
- grid.style.backgroundSize=(.82*s*step)+'px '+s*step+'px';
- grid.style.backgroundPosition=(x0+4*.82*s)+'px '+(y0+8*s)+'px';
- const km=111.2*Math.cos(lat*Math.PI/180)/(.82*s);
- const length=[2000,1000,500,200,100,50,20,10,5,2,1].find(v=>v/km<(narrow()?77:118))||1;
- byId('scale').style.width=length/km+'px';byId('scale').textContent=length+' km';
- byId('coords').textContent=lat.toFixed(2)+'° N   '+lon.toFixed(2)+'° E';
- drawPins();
-}
-function queuePaint(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()})}
-function magnify(f,x=w/2,y=h/2){
- const next=clamp(zoom*f,1,10);
- lon+=(x-w/2)/(.82*s)*(1-zoom/next);lat-=(y-h/2)/s*(1-zoom/next);
- zoom=next;layout();queuePaint();
-}
-byId('plus').onclick=()=>magnify(1.6);
-byId('minus').onclick=()=>magnify(1/1.6);
-map.onwheel=e=>{
- e.preventDefault();const r=map.getBoundingClientRect();
- magnify(Math.exp(-clamp(e.deltaY*(e.deltaMode?18:1),-180,180)*.0028),e.clientX-r.left,e.clientY-r.top);
-};
-map.onkeydown=e=>{
- const d={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}[e.key];
- if(d){lon+=d[0]*70/(s*.82);lat-=d[1]*70/s;paint()}
- else if(['+','=','-'].includes(e.key))magnify(e.key==='-'?1/1.6:1.6);
- else if(e.key==='Home')reset();else return;
- e.preventDefault();
-};
-let suppress=0,drag=false;
-const touches=new Map();
-function gesture(){
- const [a,b=a]=touches.values();
- return [(a.x+b.x)/2,(a.y+b.y)/2,Math.hypot(a.x-b.x,a.y-b.y)];
-}
-map.onpointerdown=e=>{
- if(e.button!==0||touches.size>=2)return;
- touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(touches.size===2)drag=true;
-};
-map.onpointermove=e=>{
- if(!touches.has(e.pointerId))return;
- const [x,y,r]=gesture();
- if(!drag&&Math.hypot(x-e.clientX,y-e.clientY)<5)return;
- drag=true;map.classList.add('drag');
- if(!map.hasPointerCapture(e.pointerId))map.setPointerCapture(e.pointerId);
- touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
- const [u,v,t]=gesture();
- lon-=(u-x)/(.82*s);lat+=(v-y)/s;
- if(r&&t)magnify(t/r,u,v-map.getBoundingClientRect().top);
- else queuePaint();
-};
-function end(e){
- if(!touches.delete(e.pointerId))return;
- if(drag)suppress=performance.now()+200;
- if(!touches.size){drag=false;map.classList.remove('drag')}
-}
-map.onpointerup=map.onpointercancel=end;
-map.onlostpointercapture=e=>{if(e.target===map)end(e)};
-map.onpointerleave=e=>{if(!map.hasPointerCapture(e.pointerId))end(e)};
-map.onclick=e=>{if(!e.target.closest('button')&&performance.now()>suppress&&!drawer.hidden)dismiss()};
-sheet.onerror=()=>{statusLine.textContent='地形底图加载失败，可从目录选择地点';panel(null)};
-new ResizeObserver(queuePaint).observe(map);
-filter();
-</script></html>
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();refresh()})
+let small=narrow()
+new ResizeObserver(()=>{
+ if(small!==narrow()){small=narrow();const m=mark;reset();if(m>=0)focus(m)}
+ request();refresh()
+}).observe(stage)
+window.onhashchange=change
+change()
+})()
+</script></body></html>
