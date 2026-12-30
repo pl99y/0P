@@ -136,7 +136,7 @@ dialog::backdrop{background:#041012bc}dialog p{margin:10px 0}dialog h3{margin-to
  <p>画面按已结算的行程延时展示。时钟对应画面时刻，途中位置沿已记录的路线和进度推算。站内分列只方便辨认，不代表实际泊位或机器相遇。没有路程记录时不推断出发或到达。</p>
  <p>目录显示当地存活机器数和受阻路点数，不含站间承运机。未报阻断仅表示当前记录未列出受阻路点。空站与缺少数据分开显示。</p>
  <h3>数据来源</h3>
- <p>左键平移，右键旋转，滚轮缩放。远景圆点标出留站示意或出勤位置，放大后绘制机体。未核实高度的路段留空，橙色方点表示受阻。日月贝固定灯按可见受光面绘制，其余站只报告供电状态。灾情在路况和见闻中显示。</p>
+ <p>左键平移，右键旋转，滚轮缩放。青圈标出站区，金圈沿已结算的出勤路线移动。光标显示大致位置，缺测处只参考附近路段的高度，不推定能否通行。橙色方点表示受阻。日月贝固定灯按可见受光面绘制，其余站只报告供电状态。灾情在路况和见闻中显示。</p>
  
  <p>轮廓和道路 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 贡献者</a>（ODbL 1.0），部分经 <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>、© <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>。场景有艺术概括，不能用于实际导航。</p>
  <p>地形参考 <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a>（<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">来源与署名</a>，含 SRTM / NASA 等）。沙面参考 Copernicus GLO-30。</p>
@@ -1208,9 +1208,22 @@ function liveUI(actions){
 
 'use strict'
 // 只在有对应路线记录的时段内估算。站内分列、地面缺测与路途分开处理。
+// 图标的参考高度只用于屏幕投影。夹在缺测段两端时平滑过渡，不写回路点。
+function guides(route){
+ const out=route.map(a=>a[2])
+ for(let i=0;i<out.length;){
+  if(out[i]!=null){i++;continue}
+  const k=i-1
+  while(i<out.length&&out[i]==null)i++
+  const start=out[k]??out[i],end=out[i]??start
+  if(start!=null)for(let t=k+1;t<i;t++)out[t]=start+(end-start)*(t-k)/(i-k)
+ }
+ return out
+}
 function observe(terrain,place,sec){
  const {route,step,slots,meters}=terrain
  if(place.route!==terrain.routeHash)throw Error('路线版本不符')
+ const ref=terrain.reference??=guides(route)
  const units=place.units.map(u=>{
   const {id,dead,awake}=u
   const q=place.tracks.find(t=>t.actor===id)
@@ -1218,7 +1231,9 @@ function observe(terrain,place,sec){
   if(!q||sec<q.knots[0][0]||q.knots.some(k=>k[2]==='home'&&sec>=k[0])){
    const [x,y,z]=slots[id]||[]
    const label=dead?'失效':!awake?'休眠':q?'已返站':place.transfer?'站间事务 · 未报位置':'留站'
-   return {...a,x,y,z:place.transfer&&!q?null:z,yaw:.75,station:true,label:label+(z==null?' · 未定位':place.transfer?'':' · 站内示意')}
+   if(place.transfer&&!q)return {...a,station:true,label}
+   const [sx,sy]=route[0]
+   return {...a,x:x??sx,y:y??sy,z,displayZ:z??ref[0],yaw:.75,station:true,label:label+(z==null?' · 站区附近':' · 站内示意')}
   }
   const k=q.knots
   let i=0
@@ -1232,10 +1247,11 @@ function observe(terrain,place,sec){
   const l=route[j],r=route[j+1],f=p-j
   const x=l[0]+(r[0]-l[0])*f,y=l[1]+(r[1]-l[1])*f
   const z=f===0?l[2]:f===1?r[2]:l[2]==null||r[2]==null?null:(f<.5?l:r)[2]
+  const displayZ=ref[j]==null?null:ref[j]+(ref[j+1]-ref[j])*f
   const yaw=Math.atan2(r[1]-l[1],r[0]-l[0])+(back?Math.PI:0)
   const label=act==='stop'?'遇阻 · '+(why||'停步'):act==='turn'&&sec===start?'折返':
    work?(q.kind==='repair'?'施工':'检查'):back?'返站':cargo?'携件出发':({patrol:'夜巡',repair:'维修',day:place.job})[q.kind]
-  return {...a,x,y,z,yaw,m,back,label:label+(q.estimated?' · 推算':'')+(z==null?' · 高度未核':''),kind:q.kind,brightness:lamp?1:.89,
+  return {...a,x,y,z,displayZ,yaw,m,back,label:label+(q.estimated?' · 推算':'')+(z==null?' · 大致位置':''),kind:q.kind,brightness:lamp?1:.89,
     pose:{...a.pose,phase:work?(sec%620)/620:(m/1.8)%1,moving,cargo,work,lamp}}
  })
  const lamp=place.lamp==='fixed'?'fixed':units.some(a=>a.pose.lamp)?'personal':'off'
@@ -1358,7 +1374,7 @@ function worldMap(terrain,select,onMode){
  }
  function path(){
   const q=state.active,ctx=trail
-  const points=terrain.route.map(a=>a[2]==null?null:project(...a))
+  const points=terrain.route.map(([x,y,z],i)=>terrain.reference?.[i]!=null?project(x,y,terrain.reference[i]):z==null?null:project(x,y,z))
   function line(end,color,weight,dash){
    ctx.beginPath();ctx.setLineDash(dash);ctx.lineWidth=weight;ctx.strokeStyle=color;ctx.lineJoin='round'
    let prev=null
@@ -1397,48 +1413,45 @@ function worldMap(terrain,select,onMode){
   if(!scene||!state)return
   lighting()
   const {w,h}=cam
-  const u=state.crew.find(q=>q.id===id&&q.z!=null)
+  const u=state.crew.find(q=>q.id===id&&q.displayZ!=null)
   // 留出可移动的画面，车在余量内行驶时只平移画布。接近边缘再请求新地形。
-  const [px,py]=u?project(u.x,u.y,u.z):[w/2,h/2]
+  const [px,py]=u?project(u.x,u.y,u.displayZ):[w/2,h/2]
   const shift=(delta,size)=>mode==='follow'?Math.min(0,Math.max(-cam.margin*2,Math.round(size/2-delta-cam.margin))):-cam.margin
   const tx=shift(px,w),ty=shift(py,h)
   for(const ctx of [land,trail,people])ctx.canvas.style.transform='translate('+tx/w*100+'%,'+ty/h*100+'%)'
   if(u&&mode==='follow'&&cam.margin&&!pending&&!busy&&
     Math.max(Math.abs(px-w/2),Math.abs(py-h/2))>cam.margin*.68){
-    center=[u.x,u.y,u.z];request()
+    center=[u.x,u.y,u.displayZ];request()
   }
   const t0=performance.now()
   trail.clearRect(0,0,w,h);people.clearRect(0,0,w,h)
   if(route)path()
   const placed=state.crew.filter(q=>q.z!=null)
   hit=drawBayCrew(people,cam,scene.native?placed:[],scene.depth,bayRobot)
-  // 远景或不足一像素的机体只给定位标记。被遮挡的近景不穿透屋顶绘制机身。
-  if(!scene.native||mode==='all')for(const q of placed){
-   if(q.station&&q.id!==(id??0))continue
-   const [px,py]=project(q.x,q.y,q.z)
-   if(!Number.isFinite(px+py))continue
-   trail.fillStyle=q.station?'#bce9d8':'#ffd080'
-   trail.strokeStyle='#10352d';trail.lineWidth=1.5
-   trail.beginPath();trail.arc(px,py,4.5,0,2*Math.PI);trail.fill();trail.stroke()
-   const old=hit.pick
-   hit.pick=(x,y)=>Math.hypot(x-px,y-py)<10?q.id:old(x,y)
-  }
-  const [x,y]=u?project(u.x,u.y,u.z+.25):[0,0]
+  // 光标只需到达相应站区或路段。行进中连续投影，机身仍按真实可见深度裁切。
+  const marks=state.crew.filter(q=>q.displayZ!=null&&!q.dead)
   data.visible=hit.visible[id]||0;data.visibleAll=hit.visible.reduce((s,v)=>s+v,0)
   data.cars=hit.visible.filter(v=>v>0).length
-  if(u&&scene.native&&!hit.visible[id]&&mode==='follow'){
-   trail.beginPath();trail.arc(x,y,10,0,2*Math.PI)
-   trail.setLineDash([3,3]);trail.strokeStyle='#ffd39d';trail.lineWidth=2;trail.stroke()
-   trail.setLineDash([])
-   trail.fillStyle='#0d232ae6';trail.fillRect(x+15,y-11,96,22)
-   trail.fillStyle='#ffe1b5';trail.font='12px sans-serif';trail.fillText('0'+id+' · 机身未见',x+23,y+4)
-  }else if(route&&hit.visible[id]){
-   const n=Math.max(10,cam.scale*.43)
-   trail.beginPath();trail.arc(x,y,n+2,0,Math.PI*2)
-   trail.strokeStyle='#0a292b';trail.lineWidth=3;trail.stroke()
-   trail.strokeStyle='#95f0cc';trail.lineWidth=1.5;trail.stroke()
-   trail.fillStyle='#92ecc8';trail.fillRect(x+n,y-n-21,30,17)
-   trail.fillStyle='#0e302b';trail.font='bold 12px monospace';trail.fillText('0'+id,x+n+8,y-n-8)
+  data.meters=state.active?.m?.toFixed(2)??''
+  const leader=marks.find(a=>a.station&&a.id===id)??marks.find(a=>a.station)
+  for(const q of marks){
+   const chosen=q.id===id
+   if(q.station&&!chosen&&(q!==leader||scene.native&&mode!=='all'&&hit.visible[q.id]))continue
+   const [x,y]=project(q.x,q.y,q.displayZ)
+   if(!Number.isFinite(x+y)||x<0||y<0||x>=w||y>=h)continue
+   const color=q.station?'#98f5d1':'#ffce77',radius=chosen?8:5
+   trail.beginPath();trail.arc(x,y,radius,0,Math.PI*2)
+   trail.strokeStyle='#0c2426';trail.lineWidth=4;trail.stroke()
+   trail.strokeStyle=color;trail.lineWidth=2;trail.stroke()
+   if(!hit.visible[q.id]){
+    trail.beginPath();trail.arc(x,y,2,0,Math.PI*2);trail.fillStyle=color;trail.fill()
+   }
+   if(chosen||!q.station){
+    trail.fillStyle=color;trail.fillRect(x-12,y-radius-22,24,16)
+    trail.fillStyle='#0e302b';trail.font='bold 11px monospace';trail.fillText('0'+q.id,x-7,y-radius-10)
+   }
+   const old=hit.pick
+   hit.pick=(px,py)=>Math.hypot(x-px,y-py)<radius+5?q.id:old(px,py)
   }
   pixMs=performance.now()-t0
   data.fore=pixMs.toFixed(2)
@@ -1451,20 +1464,20 @@ function worldMap(terrain,select,onMode){
   const a=terrain.route,u=state.crew.find(u=>u.id===id)
   const pose=site.views[stage.clientWidth<550?1:0]
   yaw=pose.yaw*Math.PI/180;pitch=pose.pitch*Math.PI/180
-  if(m==='follow'&&u?.z==null)m='home'
+  if(m==='follow'&&u?.displayZ==null)m='home'
   if(typeof m==='number'){
    const {x,y,z}=site.marks[m]
    center=[x,y,z*.6];scale=1.5;pitch=Math.max(.65,pitch);m='mark:'+m
   }
   if(m==='home'||m==='post'){
-   center=(m==='home'?a:a.slice().reverse()).find(p=>p[2]!=null)
-   if(!center)m='all'
+   const j=m==='home'?0:a.length-1
+   center=[a[j][0],a[j][1],a[j][2]??terrain.reference?.[j]??0]
    scale=m==='post'?4:Math.min(22,Math.max(4,terrain.step*5));pitch=1.15
    if(site.ea==='EA117'&&m==='home'){yaw=-3;pitch=1.04}
   }
   if(m==='follow'){
-   center=[u.x,u.y,u.z]
-   scale=Math.max(5,Math.min(25,terrain.step*(stage.clientWidth<550?7:4.3)))
+   center=[u.x,u.y,u.displayZ]
+   scale=u.z==null?3:Math.max(5,Math.min(25,terrain.step*(stage.clientWidth<550?7:4.3)))
    const nearHome=u.station||u.m<60
    pitch=nearHome?1.31:1.04;yaw=nearHome?2.5:-3
   }
@@ -1476,7 +1489,7 @@ function worldMap(terrain,select,onMode){
   const lit=!!terrain.light.length&&s.lamp!=='off'
   if(lastLit!==lit){lastLit=lit;if(cam)request()}
   if(!cam)return
-  if(mode==='follow'&&s.crew.find(u=>u.id===id)?.z==null){focus('all');return}
+  if(mode==='follow'&&s.crew.find(u=>u.id===id)?.displayZ==null){focus('all');return}
   if(changed||!before||s.tick!==before.tick||s.active||before.active)paint()
  }
  stage.oncontextmenu=e=>e.preventDefault()
@@ -1511,7 +1524,7 @@ function worldMap(terrain,select,onMode){
   }
   if(mode==='follow'){
    const u=state.crew.find(q=>q.id===id)
-   if(u?.z!=null)center=[u.x,u.y,u.z]
+   if(u?.displayZ!=null)center=[u.x,u.y,u.displayZ]
   }
   mark('')
   if(rotate){yaw+=dx*.008;pitch=Math.min(1.45,Math.max(.56,pitch+dy*.006))}
@@ -1563,9 +1576,7 @@ function live(maps){
   ui.update({...frame,paused:clock.paused,places:{...frame.places,[id]:local}},terrain,sec,selected,mode)
   document.getElementById('route').setAttribute('aria-pressed',route)
   const u=active.crew.find(a=>a.id===selected)
-  document.getElementById('follow').disabled=!u||u.dead||u.z==null
-  document.getElementById('post').disabled=terrain.route.at(-1)[2]===null
-  document.getElementById('home').disabled=terrain.route[0][2]===null
+  document.getElementById('follow').disabled=!u||u.dead||u.displayZ==null
   document.getElementById('loading').dataset.map=id
   data.tick=frame.tick;data.lamp=active.lamp
   map.render(active,selected)
@@ -1629,7 +1640,7 @@ function live(maps){
  })
  function animate(){
   if(online&&!document.hidden&&!packet.clock.paused)update()
-  setTimeout(animate,active?.active&&online?110:450)
+  setTimeout(animate,active?.active&&online?165:500)
  }
  read();animate()
 }
