@@ -803,7 +803,7 @@ function nativeScene(){
   }
   return out
  }
- function cache(meta,fetchTile,capacity=limit){
+ function cache(meta,fetchTile,ceiling=limit){
   const chunks=new Array(meta.tiles.length),lru=new Map()
   let resident=0,peak=0,epoch=0,evictions=0,calls=0,bytes=0,flight=null
   function clear(){
@@ -812,7 +812,8 @@ function nativeScene(){
   function info(){return {resident,peak,evictions,calls,bytes,held:lru.size}}
   function has(keys){return keys.every(k=>!!chunks[k])}
   function cancel(){epoch++;flight?.abort();flight=null}
-  async function load(keys){
+  async function load(keys,available=ceiling){
+   const capacity=Math.min(ceiling,available)
    cancel()
    const total=keys.reduce((a,k)=>a+meta.tiles[k][2],0)
    if(total>capacity){clear();return false}
@@ -832,12 +833,14 @@ function nativeScene(){
      calls++
      const buffer=await fetchTile(id,meta.tiles[id],controller.signal)
      if(ticket!==epoch)return
-     const next=unpack(meta,id,buffer)
+     const next=id>=meta.M*meta.M?zoomChunk(meta,buffer):unpack(meta,id,buffer)
      resident+=next.bytes;peak=Math.max(peak,resident)
      bytes+=meta.tiles[id][1];lru.set(id,1);chunks[id]=next
     }
    }
-   try{await Promise.all([take(),take(),take()])}
+   try{const done=await Promise.allSettled([take(),take(),take()])
+    const bad=done.find(v=>v.status==='rejected')
+    if(bad)throw bad.reason}
    catch(e){if(ticket!==epoch)return false;cancel();throw e}
    if(ticket!==epoch)return false
    flight=null
@@ -845,7 +848,121 @@ function nativeScene(){
   }
   return {info,clear,cancel,load,has,chunks}
  }
- return {close,select,unpack,cache,draw,limit}
+  function enhance(meta,chunks,cam,hits,out=new Uint32Array(cam.w*cam.h),left=0,right=cam.w,mask){
+  const {w,h,s,c,rise,lift,scale,focusX,focusY}=cam
+  const wall=table(Math.round(28-6*s+5*c)),vertical=scale*lift,forward=scale*rise
+  const near=(h*.5+meta.maximum*vertical+1)/forward,far=(-h*.5-1)/forward
+  const {size,tile:T,M}=meta,center=size/2
+  const sx=s<0?1:-1,sy=c<0?1:-1
+  const tx=Math.abs(s)<epsilon?Infinity:Math.abs(1/s),ty=Math.abs(c)<epsilon?Infinity:Math.abs(1/c)
+  const mid=h*.5-.5
+  
+  
+  for(let u=left;u<right;u++){
+   if(!mask[u])continue
+   const first=mask[u]>>>16,lastRow=mask[u]&65535
+   for(let j=u+first*w;j<lastRow*w;j+=w)out[j]=0
+   const dx=(u+.5-w/2)/scale
+   const fx=focusX+center+c*dx+s*near,fy=focusY+center-s*dx+c*near
+   let x=Math.floor(fx),y=Math.floor(fy),bottom=lastRow
+   let ax=tx===Infinity?Infinity:(sx===1?x+1-fx:fx-x)*tx
+   let ay=ty===Infinity?Infinity:(sy===1?y+1-fy:fy-y)*ty
+   let prev=-1,chunk=null,ix=0,iy=0
+   for(let t=near;t>far&&bottom>first;){
+    const X=x,Y=y,t0=t,zx=ax<=ay,zy=ay<=ax
+    t=near-Math.min(ax,ay)
+    if(zx){ax+=tx;x+=sx}
+    if(zy){ay+=ty;y+=sy}
+    if(t0-t<epsilon||X<0||Y<0||X>=size||Y>=size)continue
+    if(X<ix||Y<iy||X>=ix+T||Y>=iy+T||prev<0){
+     const a=X/T|0,b=Y/T|0
+     prev=a+M*b;chunk=chunks[prev];ix=a*T;iy=b*T
+    }
+    if(!chunk)continue
+    const delta=chunk.extra,slot=delta?.grid[X-ix+(Y-iy)*T]
+    if(slot){
+     // 在横向二等分线切开，沿射线由近到远最多经过三个半柱。
+     const fu=focusX+center+c*dx,fv=focusY+center-s*dx
+     const crossX=tx===Infinity?-Infinity:(X+.5-fu)/s
+     const crossY=ty===Infinity?-Infinity:(Y+.5-fv)/c
+     let a=t0
+     while(a>t+epsilon&&bottom>first){
+      const before=a
+      a=Math.max(t,crossX<before-epsilon?crossX:-Infinity,crossY<before-epsilon?crossY:-Infinity)
+      const middle=(before+a)*.5
+      const i=(slot-1)*4+(fu+s*middle>=X+.5?1:0)+(fv+c*middle>=Y+.5?2:0)
+      const changed=delta.head[i]>>>24,cols=changed?delta.head:chunk.head
+      const n=changed?i:X-ix+(Y-iy)*T,seg=changed?delta.segments:chunk.segments
+      const col=cols[n],height=col>>>24
+      
+    if(!height)continue
+    const back=mid+a*forward
+    if(back-height*vertical>bottom-1)continue
+    const front=mid+before*forward,start=col&0xffffff
+    const last=(cols[n+1]&0xffffff)-1
+    if(start===last){
+     const v=seg[start],rgb=roof[(v&255)|((v>>>16)&0xff00)]
+     const top=Math.max(first,Math.ceil(back-height*vertical))
+     while(bottom>top){
+      const k=(--bottom)*w+u
+      if(!out[k]){out[k]=rgb;if(hits)hits[k]=1+X+Y*size}
+     }
+     continue
+    }
+    for(let j=last;j>=start;j--){
+     const v=seg[j],z=v>>>8&255
+     const top=Math.max(first,Math.ceil(back-z*vertical))
+     if(top>=bottom)break
+     const split=Math.ceil(front-z*vertical)
+     const stop=j===start?bottom:Math.min(bottom,Math.ceil(front-(v>>>16&255)*vertical))
+     const tone=(v&255)|((v>>>16)&0xff00)
+     for(let r=top;r<stop;r++){
+      const k=r*w+u
+      if(!out[k]){out[k]=r<split?roof[tone]:wall[tone];if(hits)hits[k]=1+X+Y*size}
+     }
+     if(stop===bottom)bottom=top
+    }
+
+      while(bottom>first&&out[(bottom-1)*w+u])bottom--
+     }
+     continue
+    }
+
+    const n=X-ix+(Y-iy)*T,cols=chunk.head,col=cols[n],height=col>>>24
+    if(!height)continue
+    const back=mid+t*forward
+    if(back-height*vertical>bottom-1)continue
+    const front=mid+t0*forward,start=col&0xffffff
+    const seg=chunk.segments,last=(cols[n+1]&0xffffff)-1
+    if(start===last){
+     const v=seg[start],rgb=roof[(v&255)|((v>>>16)&0xff00)]
+     const top=Math.max(first,Math.ceil(back-height*vertical))
+     while(bottom>top){
+      const k=(--bottom)*w+u
+      if(!out[k]){out[k]=rgb;if(hits)hits[k]=1+X+Y*size}
+     }
+     continue
+    }
+    for(let j=last;j>=start;j--){
+     const v=seg[j],z=v>>>8&255
+     const top=Math.max(first,Math.ceil(back-z*vertical))
+     if(top>=bottom)break
+     const split=Math.ceil(front-z*vertical)
+     const stop=j===start?bottom:Math.min(bottom,Math.ceil(front-(v>>>16&255)*vertical))
+     const tone=(v&255)|((v>>>16)&0xff00)
+     for(let r=top;r<stop;r++){
+      const k=r*w+u
+      if(!out[k]){out[k]=r<split?roof[tone]:wall[tone];if(hits)hits[k]=1+X+Y*size}
+     }
+     if(stop===bottom)bottom=top
+    }
+    while(bottom>first&&out[(bottom-1)*w+u])bottom--
+   }
+  }
+  return out
+ }
+
+ return {close,select,unpack,cache,draw,limit,enhance}
 }
 
  return {nativeScene,render,trialFrame,columns,ranges,top:(x,y)=>columns[((x+center)>>1)+((y+center)>>1)*stride]>>>24,
@@ -2289,6 +2406,79 @@ function cover(meta,d,cam){
  }
  return plan
 }
+// mode 区分独立气象和回放的时钟。generation 在同刻撤销和往返时也变化。
+function detailStamp(site,epoch,serial,mode,tick,generation){
+ const {header,physical,binding,patch}=site.zoom||{}
+ return Object.freeze({id:site.ea,base:site.digest,header,physical,binding,patch,epoch,serial,mode,tick,generation})
+}
+function sameDetail(a,b){
+ return !!a&&!!b&&a.id===b.id&&a.base===b.base&&a.header===b.header&&
+  a.physical===b.physical&&a.binding===b.binding&&a.patch===b.patch&&
+  a.epoch===b.epoch&&a.serial===b.serial&&a.mode===b.mode&&a.tick===b.tick&&a.generation===b.generation
+}
+
+// 子块保留金样的稀疏目录。每个非零槽有四组子段，空组继承父柱。
+function zoomChunk(meta,buffer){
+ const n=meta.tile**2,grid=new Uint16Array(buffer,0,n),groups=new Uint32Array(buffer,n*2,1)[0]
+ if(!groups||groups>n)throw Error('局部目录长度错误')
+ const head=new Uint32Array(buffer,n*2+4,groups*4+1)
+ const segments=new Uint32Array(buffer,n*2+4+head.byteLength)
+ if(head[4*groups]!==segments.length)throw Error('局部段数不符')
+ return {grid,head,segments,bytes:buffer.byteLength}
+}
+function zoomPlan(meta,patch,site){
+ if(!site.zoom||patch.id!==site.ea||patch.version!==1||patch.xy!==2||patch.z!==1||
+   patch.header!==site.zoom.header||patch.binding!==site.zoom.binding||patch.physical!==site.zoom.physical)
+  throw Error('局部版本不符')
+ const tiles=meta.tiles.slice()
+ for(const [key,v] of Object.entries(patch.idx)){
+  const t=tiles[key]
+  if(!t||v[0]>meta.maximum)throw Error('局部父块不符')
+  tiles[key]=[Math.max(t[0],v[0]),t[1]+v[1],t[2]+v[2]]
+ }
+ return {...meta,tiles,idx:patch.idx}
+}
+// 按每根变化柱的投影包围框标记射线，重画时仍从原机位出发，保留前景遮挡。
+// 垂直上界包含父子柱最高点。若底段或底面着色方式改变，保守延伸到画布底。
+function zoomMask(meta,chunks,cam,part,mask){
+ const {size,tile:T,M}=meta,{s,c,scale,focusX,focusY,w,h,lift,rise}=cam
+ const center=size/2,margin=.5*scale*(Math.abs(c)+Math.abs(s))+.5
+ mask.fill(0,part.a,part.b)
+ let changed=false
+ for(const k of part.keys){
+  const {extra,head,segments}=chunks[k]
+  if(!extra)continue
+  const x=k%M*T+.5-center-focusX,y=Math.floor(k/M)*T+.5-center-focusY
+  const grid=extra.grid
+  for(let i=0;i<grid.length;i++){
+   const slot=grid[i]
+   if(!slot)continue
+   const X=x+i%T,Y=y+Math.floor(i/T),u=w*.5+(X*c-Y*s)*scale
+   const a=Math.max(part.a,Math.floor(u-margin)),b=Math.min(part.b,Math.ceil(u+margin))
+   if(a>=b)continue
+   let top=head[i]>>>24
+   const start=head[i]&0xffffff,flat=(head[i+1]&0xffffff)===start+1
+   const front=h*.5+(X*s+Y*c)*scale*rise
+   let end=Math.min(h,Math.ceil(front+margin+1))
+   for(let j=4*(slot-1);j<4*slot;j++){
+    const col=extra.head[j]
+    if(!(col>>>24))continue
+    top=Math.max(top,col>>>24)
+    const first=col&0xffffff
+    if(!(head[i]>>>24)||segments[start]!==extra.segments[first]||flat!==((extra.head[j+1]&0xffffff)===first+1))end=h
+   }
+   const begin=Math.max(0,Math.floor(front-margin-top*scale*lift-1))
+   if(begin>=end)continue
+   for(let j=a;j<b;j++){
+    const old=mask[j]
+    mask[j]=old?Math.min(begin,old>>>16)<<16|Math.max(end,old&65535):begin<<16|end
+   }
+   changed=true
+  }
+ }
+ return changed
+}
+
 function createRenderer(epoch,borrowed){
  const stop=new AbortController()
  let work=0,storage=borrowed
@@ -2348,6 +2538,7 @@ async function trialDraw(d,cam){
 
 // 复用画图 Worker。只在本次相机仍有效时交付一张完整的细柱图。
 let fineVersion=0,fineIndex,finePainter,fineCache,finePacks
+let fineStop,fineParent,fineZoom,fineQueue=Promise.resolve()
 async function fineCheck(data,sha){
  const a=new Uint8Array(await crypto.subtle.digest('SHA-256',data))
  if(Array.from(a,x=>x.toString(16).padStart(2,'0')).join('')!==sha)throw Error('近景校验失败')
@@ -2380,51 +2571,115 @@ async function fineGroup(meta,group,url,signal,frame){
  if(r.status!==206||r.headers.get('Content-Range')!=='bytes '+start+'-'+end+'/'+total)throw Error('近景范围不符')
  return fineCheck(await r.arrayBuffer(),sum)
 }
-async function fineFrame(d){
- const version=++fineVersion
+function cancelFine(release){
+ fineVersion++
+ fineStop?.abort()
  fineCache?.cancel()
- finePacks=null
- if(d.detail==='cancel'){
-  if(d.release)fineCache?.clear()
-  return
- }
- const {serial,cam,url,digest}=d
+ fineParent=null
+ if(release)fineCache?.clear()
+}
+async function fineInit(url,digest,signal){
+ if(fineIndex)return
+ const data=await fineRead(url,digest,signal)
+ if(signal.aborted)return
+ const meta=JSON.parse(new TextDecoder().decode(data))
+ if(meta.base!==site.digest||meta.size!==site.size)throw Error('近景底图不符')
+ const count=meta.tiles.length
+ finePainter=model.nativeScene()
+ // 后半仅留索引位置，不预取。原块和子块在同一个 6 MiB LRU 内逐带保留。
+ const cacheMeta={...meta,tiles:meta.tiles.slice()}
+ if(site.zoom)cacheMeta.tiles.length=count*2
+ fineCache=finePainter.cache(cacheMeta,async(id,[,len,expected,group,start],signal)=>{
+  if(id>=count){
+   const bytes=await fineRead(new URL(group.slice(0,20)+'.bin',url),group,signal)
+   if(bytes.byteLength!==len||signal.aborted)throw Error('局部块不可用')
+   return (await directInflate(bytes,expected)).buffer
+  }
+  const pack=await (finePacks[group]??=fineGroup(meta,group,url,signal,finePacks))
+  if(signal.aborted)throw Error('近景已取消')
+  return (await directInflate(new Uint8Array(pack,start,len),expected)).buffer
+ })
+ fineIndex={meta,cacheMeta,url}
+}
+async function finePaint(d,parent,version){
+ if(version!==fineVersion)return
+ const {stamp,serial}=d,second=d.detail==='zoom'
+ const reply=(detail,pixels)=>postMessage({detail,serial,stamp,level:second?2:1,pixels},pixels?[pixels]:[])
+ const signal=(fineStop=new AbortController()).signal
  try{
-  if(!fineCache){
-   fineIndex??=fineRead(url,digest).then(data=>{
-    const m=JSON.parse(new TextDecoder().decode(data))
-    if(m.base!==site.digest||m.size!==site.size)throw Error('近景底图不符')
-    return m
-   }).catch(e=>{fineIndex=null;throw e})
-   const meta=await fineIndex
-   if(version!==fineVersion)return
-   finePainter=model.nativeScene()
-   fineCache=finePainter.cache(meta,async(id,[,len,expected,group,start],signal)=>{
-    // 同一帧的多个原块可能来自同一包，共用读取和摘要校验。
-    const pack=await (finePacks[group]??=fineGroup(meta,group,url,signal,finePacks))
-    const part=new Uint8Array(pack,start,len)
-    return (await directInflate(part,expected)).buffer
-   })
+  if(!stamp||!sameDetail(stamp,detailStamp(site,epoch,serial,stamp.mode,stamp.tick,stamp.generation))||
+    !['art','weather','replay'].includes(stamp.mode)||!Number.isSafeInteger(stamp.tick))throw Error('近景帧不符')
+  if(second&&!sameDetail(stamp,parent?.stamp))throw Error('原柱帧不符')
+  const cam=second?parent.cam:d.cam
+  if(!second)await fineInit(d.url,d.digest,signal)
+  if(signal.aborted)return
+  const {meta,cacheMeta,url}=fineIndex,count=meta.tiles.length
+  if(!finePainter.close(cam))throw Error('近景视野过宽')
+  if(second){
+   if(!site.zoom||cam.scale<2||2*cam.w/cam.scale>405||d.spare?.byteLength!==cam.w*cam.h*4)throw Error('局部视野不符')
+   if(!fineZoom){
+    const sum=site.zoom.patch
+    const bytes=await fineRead(new URL(sum.slice(0,20)+'.bin',url),sum,signal)
+    if(signal.aborted)return
+    fineZoom=zoomPlan(meta,JSON.parse(new TextDecoder().decode(bytes)),site)
+    for(const [k,t] of Object.entries(fineZoom.idx))cacheMeta.tiles[count+Number(k)]=t
+   }
   }
-  const meta=await fineIndex
-  if(version!==fineVersion)return
   finePacks=[]
-  // 超出解码预算时按屏幕列分带。仍按原相机射线绘制，整幅成功后才交帧。
-  const parts=cover(meta,finePainter,cam)
-  if(!parts?.some(p=>p.keys.length))throw Error('近景超限')
+  // 0074：为本帧附加缓冲先留空间，旧视野留下的块也计入同一上限。
+  const reserved=second?cam.w*Uint32Array.BYTES_PER_ELEMENT:0
+  const limit=finePainter.limit-reserved,layout=second?fineZoom:meta
+  const parts=limit>0&&cover(layout,{select:finePainter.select,limit},cam)
+  if(!parts||!parts.some(p=>p.keys.length))throw Error('近景超限')
   const image=d.spare?.byteLength===cam.w*cam.h*4?new Uint32Array(d.spare):new Uint32Array(cam.w*cam.h)
+  let mask=null,touched=false
   for(const part of parts){
-   if(!await fineCache.load(part.keys))throw Error('近景已取消')
-   if(version!==fineVersion)return
-   finePainter.draw(meta,fineCache.chunks,cam,null,image,part.a,part.b)
+   const extra=second?part.keys.filter(k=>layout.idx[k]):[]
+   if(second&&!extra.length)continue
+   const keys=extra.length?part.keys.concat(extra.map(k=>k+count)):part.keys
+   if(!await fineCache.load(keys,limit))throw Error('近景已取消')
+   if(signal.aborted)return
+   const chunks=fineCache.chunks
+   if(!second){
+    finePainter.draw(meta,chunks,cam,null,image,part.a,part.b)
+    continue
+   }
+   // 首带淘汰完再分配，后续分带复用。临时挂接子块，不复制整张块表。
+   mask??=new Uint32Array(cam.w)
+   try{
+    for(const k of extra)chunks[k].extra=chunks[k+count]
+    if(!zoomMask(layout,chunks,cam,part,mask))continue
+    touched=true
+    // 局部绘图在短列带间处理撤销，不向画布提交半帧。
+    let start=performance.now()
+    for(let a=part.a;a<part.b;a+=96){
+     const b=Math.min(a+96,part.b)
+     finePainter.enhance(layout,chunks,cam,null,image,a,b,mask)
+     if(b<part.b&&performance.now()-start>=10){
+      await new Promise(done=>setTimeout(done,0))
+      if(signal.aborted)return
+      start=performance.now()
+     }
+    }
+   }finally{
+    // 在下次淘汰前解除引用，含局部外、取消和失败路径。
+    for(const k of extra)if(chunks[k])chunks[k].extra=null
+   }
   }
-  const pixels=image.buffer
-  postMessage({detail:'ready',serial,pixels},[pixels])
+  if(!second)fineParent={cam,stamp}
+  reply(second&&!touched?'outside':'ready',image.buffer)
  }catch{
-  if(version===fineVersion)postMessage({detail:'fallback',serial})
- }finally{
-  if(version===fineVersion)finePacks=null
- }
+  // 子块失败时画布仍是刚交付的原柱，归还工作缓冲但不写入其中的部分结果。
+  if(!signal.aborted)reply('fallback',d.spare)
+ }finally{finePacks=null;fineStop=null}
+}
+function fineFrame(d){
+ const parent=fineParent
+ cancelFine(d.release)
+ if(d.detail==='cancel')return
+ const version=fineVersion
+ // 让旧解压释放临时引用。移动时的预览无需等待这条队列。
+ return fineQueue=fineQueue.then(()=>finePaint(d,parent,version))
 }
 
  let model,site
@@ -2462,7 +2717,7 @@ async function fineFrame(d){
   },
   dispose(){
    stop.abort()
-   fineVersion++;fineCache?.clear()
+   cancelFine(true)
    // 有任务尚在使用旧图时不可转借底图缓冲。
    return work?null:storage
   }
@@ -2705,17 +2960,45 @@ function fail(message){
  $('loading').lastElementChild.hidden=false
 }
 // 同一段连续输入可显示中间帧，结束后只接收最新清晰帧。
-const detailIndex={"EA117":{"file":"detail/yueli-0cc580c990073b85.json","digest":"0cc580c990073b85c8580caae223f18ace2b572f97d4b22edc7427f987306267"},"EA118":{"file":"detail/xianglu-2b468dcfc262d5e2.json","digest":"2b468dcfc262d5e208c2aca126d7923d29cb7b899f1deaab945470c7f6e33f04"},"EA119":{"file":"detail/huitong-5d8896a8a00a6fdb.json","digest":"5d8896a8a00a6fdbe8461544d1d5686fc71612ca2c6ff4f9c74fe688518be4a5"},"EA120":{"file":"detail/qiao-a7715f75f40dddb7.json","digest":"a7715f75f40dddb7e14eef2145e643de20979947e7e6a332fada313bd27e85ca"},"EA121":{"file":"detail/xiangzhou-c6c992ddbb384395.json","digest":"c6c992ddbb38439526fa52a80e0a33a0e293d589d3961cfd37265add3803c5db"},"EA122":{"file":"detail/erzhong-25471e843fc47a27.json","digest":"25471e843fc47a27a18e367c60ca1b20df86b9cfcf52bd670e6408b90ae043a0"},"EA037":{"file":"detail/canton-0fe2b6a720a04332.json","digest":"0fe2b6a720a043328544652834bf81af61e148fbc29c9dfb13b6a818e7cdb355"},"EA038":{"file":"detail/shamian-6c17fb3547466cbd.json","digest":"6c17fb3547466cbdad12b96ade79b3bed7328ab34694601addcfe47796d7a722"},"EA039":{"file":"detail/textile-bb524a2f32e5ef5b.json","digest":"bb524a2f32e5ef5b8b805e1d898a3d6f59a4cc3cd3fabd772ed1e0aa38666102"},"EA040":{"file":"detail/huaqiang-887b6364a58c6a15.json","digest":"887b6364a58c6a155661af5ab93a955a6cfd893154569c0f46fef327fafb0f08"},"EA041":{"file":"detail/yantian-016d4211361c29a3.json","digest":"016d4211361c29a34c5675f7aa428608a0ac132ada506ee43523a5766301ed13"},"EA064":{"file":"detail/taio-bb001346df9ded9a.json","digest":"bb001346df9ded9a20c0e8eddf5c3e3b82d798200b9b6e9bf679a265966f27e2"}}
-let detailTimer,detailUsed=false
+// mode 区分独立气象和回放的时钟。generation 在同刻撤销和往返时也变化。
+function detailStamp(site,epoch,serial,mode,tick,generation){
+ const {header,physical,binding,patch}=site.zoom||{}
+ return Object.freeze({id:site.ea,base:site.digest,header,physical,binding,patch,epoch,serial,mode,tick,generation})
+}
+function sameDetail(a,b){
+ return !!a&&!!b&&a.id===b.id&&a.base===b.base&&a.header===b.header&&
+  a.physical===b.physical&&a.binding===b.binding&&a.patch===b.patch&&
+  a.epoch===b.epoch&&a.serial===b.serial&&a.mode===b.mode&&a.tick===b.tick&&a.generation===b.generation
+}
+
+const detailIndex={"EA117":{"file":"detail/yueli-0cc580c990073b85.json","digest":"0cc580c990073b85c8580caae223f18ace2b572f97d4b22edc7427f987306267","zoom":{"header":"e18438b98267ab85b988813765419b01ed97bf2a8d45a4dc592821e30af33de0","physical":"b11362f5ae0f3097dd1d868a56d079b2c0d250368ad232961cc2fde009026cb3","binding":"ab1593d41fca03f9d884048a0e41cd77b98c5cde5eb1e6abfdcbc314f0ae29a2","patch":"2ee68bd4eed66920b07037f2fce9bc368713f33aff31fc7cb8b01314a458318d"}},"EA118":{"file":"detail/xianglu-2b468dcfc262d5e2.json","digest":"2b468dcfc262d5e208c2aca126d7923d29cb7b899f1deaab945470c7f6e33f04"},"EA119":{"file":"detail/huitong-5d8896a8a00a6fdb.json","digest":"5d8896a8a00a6fdbe8461544d1d5686fc71612ca2c6ff4f9c74fe688518be4a5"},"EA120":{"file":"detail/qiao-a7715f75f40dddb7.json","digest":"a7715f75f40dddb7e14eef2145e643de20979947e7e6a332fada313bd27e85ca"},"EA121":{"file":"detail/xiangzhou-c6c992ddbb384395.json","digest":"c6c992ddbb38439526fa52a80e0a33a0e293d589d3961cfd37265add3803c5db","zoom":{"header":"1624a9329380b049315a1728fc1c337b60e83e39070c98e6bff3c5e96de58c52","physical":"c8ed7460adc2f430b7cc532533a05638110ab08ce70f741ea907d9e897aa1185","binding":"e7d8922584e7a8f27242945735db12ea45cc67913be6617b367bd9485cd5aad3","patch":"6d08c4707141bf1e7c457f0409a6d622d9945d5dabfaa2c7d048bbd0fde70dc8"}},"EA122":{"file":"detail/erzhong-25471e843fc47a27.json","digest":"25471e843fc47a27a18e367c60ca1b20df86b9cfcf52bd670e6408b90ae043a0"},"EA037":{"file":"detail/canton-0fe2b6a720a04332.json","digest":"0fe2b6a720a043328544652834bf81af61e148fbc29c9dfb13b6a818e7cdb355"},"EA038":{"file":"detail/shamian-6c17fb3547466cbd.json","digest":"6c17fb3547466cbdad12b96ade79b3bed7328ab34694601addcfe47796d7a722"},"EA039":{"file":"detail/textile-bb524a2f32e5ef5b.json","digest":"bb524a2f32e5ef5b8b805e1d898a3d6f59a4cc3cd3fabd772ed1e0aa38666102"},"EA040":{"file":"detail/huaqiang-887b6364a58c6a15.json","digest":"887b6364a58c6a155661af5ab93a955a6cfd893154569c0f46fef327fafb0f08"},"EA041":{"file":"detail/yantian-016d4211361c29a3.json","digest":"016d4211361c29a34c5675f7aa428608a0ac132ada506ee43523a5766301ed13"},"EA064":{"file":"detail/taio-bb001346df9ded9a.json","digest":"bb001346df9ded9a20c0e8eddf5c3e3b82d798200b9b6e9bf679a265966f27e2"}}
+let detailTimer,detailUsed=false,generation=0,detailClock=''
+function stamp(){
+ return detailStamp({...current,zoom:detailIndex[current.ea].zoom},epoch,serial,state.mode,+state.tick,generation)
+}
 function dropDetail(release=false){
  clearTimeout(detailTimer)
- if(!detailIndex[current?.ea])return
- if(worker&&(release&&detailUsed||state.detail==='loading'))worker.postMessage({detail:'cancel',epoch,release})
+ generation++
+ if(worker&&(release&&detailUsed||state.detail==='loading'||state.zoom==='loading'))
+  worker.postMessage({detail:'cancel',epoch,release})
  if(release)detailUsed=false
- state.detail='base'
+ state.detail=state.zoom='base'
+}
+function finishGesture(){
+ if(motion)settle()
+ else if(state.detail==='base'&&detailView())seekDetail()
 }
 function detailView(){
- return !!detailIndex[current?.ea]&&ready&&cam&&!trial.active&&!motion&&!pending&&!document.hidden&&cam.view===view
+ return !!detailIndex[current?.ea]&&ready&&cam&&!pointers.size&&!trial.active&&!motion&&!pending&&!timer&&!document.hidden&&cam.view===view
+}
+function syncDetailClock(){
+ const key=state.mode+'/'+state.tick+'/'+!!timer
+ if(key===detailClock)return
+ detailClock=key
+ // 已交付的静态层可继续使用。仅撤销跨时刻的未完成任务。
+ if(state.detail==='loading'||state.zoom==='loading')dropDetail()
+ else {clearTimeout(detailTimer);generation++}
+ if(detailView()&&state.detail!=='ready')seekDetail()
 }
 function seekDetail(){
  const index=detailIndex[current?.ea]
@@ -2723,21 +3006,37 @@ function seekDetail(){
  if(trial.active||cam.w/cam.scale>405||cam.scale<1){dropDetail(true);return}
  if(!detailView()||!/^https?:$/.test(location.protocol))return
  clearTimeout(detailTimer)
+ const ticket=stamp()
  detailTimer=setTimeout(()=>{
-  if(!detailView())return
+  if(!detailView()||!sameDetail(ticket,stamp()))return
   detailUsed=true;state.detail='loading'
-  worker.postMessage({detail:'seek',epoch,serial,cam,url:new URL(index.file,document.baseURI).href,digest:index.digest,spare:buffer},buffer?[buffer]:[])
+  worker.postMessage({detail:'seek',epoch,serial,stamp:ticket,cam,url:new URL(index.file,document.baseURI).href,digest:index.digest,spare:buffer},buffer?[buffer]:[])
   buffer=null
  },120)
 }
 function showDetail(r){
- if(!detailView()||r.serial!==serial||state.detail!=='loading')return
+ if(!detailView()||r.serial!==serial||!sameDetail(r.stamp,stamp()))return
+ const second=r.level===2
+ if(second?state.zoom!=='loading':state.detail!=='loading')return
+ if(r.detail==='ready'&&r.pixels?.byteLength!==cam.w*cam.h*4){
+  state[second?'zoom':'detail']='fallback'
+  return
+ }
+ if(r.pixels)buffer=r.pixels
  if(r.detail==='ready'){
-  buffer=r.pixels
-  const image=new ImageData(new Uint8ClampedArray(r.pixels),cam.w,cam.h)
+  const image=new ImageData(new Uint8ClampedArray(buffer,0,cam.w*cam.h*4),cam.w,cam.h)
   canvas.getContext('2d').putImageData(image,0,0)
  }
+ if(second){state.zoom=r.detail;return}
  state.detail=r.detail
+ // 先提交完整原柱。只有在标注倍率以上且实绘分辨率足够时才请求子柱。
+ if(r.detail!=='ready'||!detailIndex[current.ea].zoom||view.zoom<=2.2*current.scale||cam.scale<2||2*cam.w/cam.scale>405)return
+ state.zoom='loading'
+ detailTimer=setTimeout(()=>{
+  if(!detailView()||!sameDetail(r.stamp,stamp()))return
+  worker.postMessage({detail:'zoom',epoch,serial,stamp:r.stamp,spare:buffer},[buffer])
+  buffer=null
+ },40)
 }
 
 function request(fast=false){
@@ -2816,7 +3115,7 @@ function change(){
  trial.site(s)
 current=s
  menu(false)
- clearTimeout(detailTimer);detailUsed=false;state.detail="base"
+ clearTimeout(detailTimer);detailUsed=false;state.detail=state.zoom="base"
  epoch++
  ready=false;pending=cam=buffer=null;pointers.clear()
  delete state.focus;delete state.view
@@ -2855,7 +3154,7 @@ current=s
   }
  }
  const url=new URL(s.file,document.baseURI).href
- worker.postMessage({site:s,url,epoch})
+ worker.postMessage({site:{...s,zoom:detailIndex[s.ea]?.zoom},url,epoch})
 }
 function zoom(f,fast=false){
  const next=clamp(view.zoom*f,Math.min(home().zoom,1),current.scale*4)
@@ -2884,6 +3183,7 @@ stage.onpointerdown=e=>{
  // 按下时保存鼠标按键，移动事件的 button 通常为 -1。
  const mouse=e.pointerType==='mouse'
  if(mouse&&e.button!==0&&e.button!==2)return
+ if(state.detail==='loading'||state.zoom==='loading')dropDetail()
  stage.setPointerCapture(e.pointerId)
  pointers.set(e.pointerId,[e.clientX,e.clientY,mouse?(e.button===2?'turn':'pan'):null])
 }
@@ -2905,11 +3205,11 @@ stage.onpointermove=e=>{
  request(true)
 }
 stage.onlostpointercapture=stage.onpointercancel=stage.onpointerup=e=>{
- if(pointers.delete(e.pointerId)&&!pointers.size)settle()
+ if(pointers.delete(e.pointerId)&&!pointers.size)finishGesture()
 }
 function endMotion(){
  pointers.clear()
- settle()
+ finishGesture()
 }
 window.addEventListener('blur',endMotion)
 stage.onkeydown=e=>{
@@ -2921,6 +3221,7 @@ stage.onkeydown=e=>{
 }
 function pause(){
  clearInterval(timer);timer=0;cancelAnimationFrame(frame)
+ syncDetailClock()
  $('play').setAttribute('aria-label','播放')
  $('play').querySelector('path').setAttribute('d','M7 4v16l13-8z')
 }
@@ -2949,6 +3250,7 @@ function seek(t,targets){
 function refresh(){
  state.mode=replaying?'replay':showing?'weather':'art'
  state.tick=String(replaying?pastTick:tick)
+ syncDetailClock()
  cancelAnimationFrame(frame)
  const rain=$('rain'),tint=$('tint')
  rain.hidden=true;tint.hidden=!showing
