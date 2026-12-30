@@ -977,12 +977,18 @@ function station({site,root,epoch}){
   notify()
  })
  Promise.all([base,detail]).then(()=>{loading=false;notify()})
- function readyGroups(keys,seq,split){
+ let nextGroup=0
+ function readyGroups(keys,seq,split,moving){
   const ids=[...new Set(keys.filter(i=>!focus.has(i)&&(split||!cache.chunks[i])).map(k=>meta.tiles[k][3]))]
-  if(ids.every(i=>packed.has(i)))return true
+  if(ids.every(i=>packed.has(i))){wanted=ids;return true}
   const bytes=ids.reduce((s,i)=>s+(meta.ranges?meta.ranges[i][2]:160000),0)
   if(bytes>budget){why='超出邻块预读限额';return false}
   if(Date.now()-failed<2500)return false
+  // 拖动中优先复用已到的数据，避免为掠过的每一帧启动新下载。停稳不设等待。
+  if(moving){
+   if(working||performance.now()<nextGroup)return false
+   nextGroup=performance.now()+1000
+  }
   wanted=ids;waiting=seq
   preload()
   return false
@@ -1016,10 +1022,10 @@ function station({site,root,epoch}){
   cols.fill(y>0?top:y<0?(bottom<<16)|h:0,left,right)
   return (right-left)*(bottom-top)
  }
- function save(cam,lit,pix,mask,depth){
+ function save(cam,lit,pix,mask,depth,native){
   if(reference?.pix.length!==pix.length)reference={pix:pix.slice(),mask:mask.slice(),depth:depth.slice()}
   else{reference.pix.set(pix);reference.mask.set(mask);reference.depth.set(depth)}
-  reference.cam=cam;reference.lit=lit
+  reference.cam=cam;reference.lit=lit;reference.native=native
  }
  async function render(d){
   const {cam,seq}=d,t=performance.now(),aborted=()=>signal.aborted||seq<=interrupt
@@ -1042,9 +1048,17 @@ function station({site,root,epoch}){
     const stage=layout||meta,count=meta.tiles.length
     const visible=engine.select(stage,cam)
     const fixed=visible.filter(i=>focus.has(i))
-    const full=!d.fast&&near&&cover(stage,{select:engine.select,limit:nativeLimit},cam)
-    const use=full&&readyGroups(visible,seq,full.length>1)
-    const keys=visible.filter(i=>focus.has(i)||cache.chunks[i]&&(d.pan||layout?.idx[i]))
+    const full=!d.reduced&&near&&cover(stage,{select:engine.select,limit:nativeLimit},cam)
+    const use=full&&readyGroups(visible,seq,full.length>1,d.fast)
+    // 邻组未到时也保留已画过的细柱，固定建筑优先，不挤爆解码区。
+    const keys=fixed.slice()
+    if(!use){
+     let room=nativeLimit-fixed.reduce((sum,i)=>sum+stage.tiles[i][2],0)
+     for(const i of visible)if(!focus.has(i)&&cache.chunks[i]&&(full||d.pan||layout?.idx[i])){
+      const bytes=stage.tiles[i][2]
+      if(bytes<=room){keys.push(i);room-=bytes}
+     }
+    }
     const bands=use?full:fixed.length||keys.length?[{a:0,b:cam.w,keys}]:[]
     if(bands.length){
      const cols=new Uint32Array(cam.w).fill(cam.h)
@@ -1052,11 +1066,11 @@ function station({site,root,epoch}){
      mask.sub=extra?.sub||new Map()
      mask.depth=depth
      const model=scene||mini
+     if(!use||reference?.native)reused=shift(d,pix,mask,depth,cols)
      if(!use){
       mask.base={head:model.columns,segments:model.ranges,stride:model.stride}
       mask.bits=scene?1:3
       mask.mini=scene?extra?.preview:null
-      reused=shift(d,pix,mask,depth,cols)
       if(!reused&&span>430){
        const v=d.lit&&extra&&scene?{...cam,warm:extra.preview,light:mask,depth}:cam
        model.render(v,0,cam.w,pix.buffer)
@@ -1108,7 +1122,7 @@ function station({site,root,epoch}){
    if(bytes!==pix.buffer)pix.set(new Uint32Array(bytes))
    changed=false
   }
-  if(drawn&&(!d.fast||d.pan&&reused<n*.84))save(cam,d.lit,pix,mask,depth)
+  if(drawn&&(!d.fast||d.pan&&reused<n*.84))save(cam,d.lit,pix,mask,depth,native)
   else if(!d.fast&&!drawn)reference=null
   const partial=starting||waiting===seq
   postMessage({epoch,seq,cam,fast:d.fast,lit:d.lit,partial,small:!scene,native,changed,patched,reused,held,
@@ -1740,6 +1754,34 @@ function boundedLens(site,small,vw,vh,view){
 
 'use strict'
 let sharedWorker,epochId=0,freePixels
+// 画质按本站实际交帧判断。一次解压或短暂卡顿不降档，停稳总是画完整帧。
+function motionBudget(){
+ const costs=[]
+ let until=0,last=-Infinity
+ function limited(now){
+  if(now-last>1200)costs.length=0
+  last=now
+  return now<until
+ }
+ function record(now,elapsed){
+  if(now<until)return
+  last=now
+  costs.push(elapsed)
+  if(costs.length>5)costs.shift()
+  if(costs.length>=2&&costs.slice(-2).every(t=>t>220)||
+     costs.length===5&&costs.filter(t=>t>120).length>=4){
+   costs.length=0
+   until=now+8000
+  }
+ }
+ return {limited,record}
+}
+function reducedCamera(cam){
+ const k=Math.min(.8,840/cam.vw,520/cam.vh)
+ const vw=Math.max(2,Math.round(cam.vw*k)),vh=Math.max(2,Math.round(cam.vh*k))
+ const margin=Math.round(cam.margin*vw/cam.vw)
+ return {...cam,vw,vh,margin,w:vw+2*margin,h:vh+2*margin,scale:cam.scale*vw/cam.vw}
+}
 function worldMap(terrain,select,onMode){
  const $=id=>document.getElementById(id)
  const stage=$('viewport'),status=$('loading')
@@ -1765,13 +1807,13 @@ function worldMap(terrain,select,onMode){
   return [cam.w*.5+(dx*cam.c-dy*cam.s)*cam.scale,cam.h*.5+(t*cam.rise-z*cam.lift)*cam.scale,t]
  }
  let dirty=false
+ const budget=motionBudget()
  function request(fast=false,pan=false){
   if(dead)return
   clearTimeout(settle)
   if(fast)settle=setTimeout(()=>request(),100)
   if(!stage.clientWidth||!stage.clientHeight)return
-  const quick=fast&&!pan
-  const k=Math.min(1,(quick?840:1120)/stage.clientWidth,(quick?520:700)/stage.clientHeight)
+  const k=Math.min(1,1120/stage.clientWidth,700/stage.clientHeight)
   const vw=Math.max(2,Math.round(stage.clientWidth*k)),vh=Math.max(2,Math.round(stage.clientHeight*k))
   const target=boundedLens(site,stage.clientWidth<550,vw,vh,auto?null:{yaw,pitch,center,zoom:scale,follow:mode==='follow'})
   ;({yaw,pitch,center,zoom:scale,cam:drawCamera}=target)
@@ -1786,6 +1828,10 @@ function worldMap(terrain,select,onMode){
  function send(){
   if(busy||!pending)return
   busy=true;dirty=false;sent=pending
+  // 只对送出的旋转、滚轮和双指手势临时减量，不把取整后的视距写回相机。
+  sent.start=performance.now()
+  sent.reduced=sent.fast&&!sent.pan&&budget.limited(sent.start)
+  if(sent.reduced)sent.cam=reducedCamera(sent.cam)
   if(spare&&spare.pix.length===pending.cam.w*pending.cam.h){
    const {pix,mask,depth}=spare
    worker.postMessage({...pending,spare:{pix,mask,depth}},[pix.buffer,mask.buffer,depth.buffer])
@@ -1818,10 +1864,15 @@ function worldMap(terrain,select,onMode){
    data.peak=peak;data.draws=++draws;data.ms=r.ms.toFixed(1)
    data.span=(cam.vw/cam.scale).toFixed(2)
    data.focus=[cam.focusX.toFixed(3),cam.focusY.toFixed(3)].join(',')
-   data.fast=Number(r.fast);data.changed=Number(r.changed)
+   data.fast=Number(r.fast);data.changed=Number(r.changed);data.reduced=Number(sent.reduced)
    data.reused=r.reused;data.held=r.held;data.patched=Number(r.patched);data.small=Number(r.small)
    data.ready=Number(r.seq===seq&&!r.fast&&!r.partial);data.native=Number(r.native);data.fallback=r.reason;delete data.error
+   const job=sent
    paint()
+   if(r.fast&&!job.pan&&!job.reduced&&!r.partial&&!r.small&&!r.reason&&!document.hidden){
+    const now=performance.now()
+    budget.record(now,now-job.start)
+   }
   }else spare=r
   if(!pending&&!r.fast&&(r.lit!==lastLit||dirty&&r.partial)){request();return}
   send()
