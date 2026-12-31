@@ -124,6 +124,16 @@ dialog::backdrop{background:#041012bc}dialog p{margin:10px 0}dialog h3{margin-to
  #journeys summary{padding-block:4px}
 }
 
+#bays{list-style:none;margin-top:7px;display:grid;gap:6px}
+#bays li{background:#102022;border-left:2px solid #578e80;border-radius:0 4px 4px 0;padding:6px 10px;font-size:13px}
+#bays .row{justify-content:space-between;flex-wrap:wrap;gap:0 6px}
+#bays strong{color:var(--green)}
+#bays p{margin-top:4px}
+#feed{grid-column:1/-1;margin-top:-8px}
+.trip .row{flex-wrap:wrap;gap:2px 8px}
+@media(max-width:1080px){#feed:not([hidden]){display:block;margin-top:10px}}
+@media(min-width:560px) and (max-width:760px){#bays{grid-template-columns:1fr 1fr}}
+
 </style>
 </head>
 <body>
@@ -161,6 +171,10 @@ dialog::backdrop{background:#041012bc}dialog p{margin:10px 0}dialog h3{margin-to
    <div class="readings"><span id="lamp"></span><span id="fault" class="warn" hidden>回路故障</span><span id="stock"></span></div>
    <p id="blocks" hidden></p>
   </section>
+  <section id="shelters" hidden>
+   <div class="section-title"><h2>站区铁皮棚</h2><small>本刻进出</small></div>
+   <ul id="bays"></ul>
+  </section>
   <section id="journeys" hidden>
    <details open>
     <summary>跨区居民<small id="traveler-count"></small></summary>
@@ -171,16 +185,18 @@ dialog::backdrop{background:#041012bc}dialog p{margin:10px 0}dialog h3{margin-to
   <section><h2>最近见闻</h2><ul id="events"></ul><p class="dim" id="noEvents">等待记录</p></section>
  </aside>
 </main>
-<section class="transport"><h2>站间运输<br><a class="source" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></h2><div id="carriers"></div><p class="dim" id="noTrips">等待运输记录</p></section>
+<section class="transport"><h2><span id="transport-title">站间运输</span><br><a class="source" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></h2><div id="carriers"></div><p class="dim" id="noTrips">等待运输记录</p><small id="feed" hidden></small></section>
 <dialog id="about">
  <form method="dialog" class="section-title"><h2>珠三角十二地 · 只读内测</h2><button>关闭</button></form>
  <p>选择地点或观察点切换视角。点机身或当地编号可跟随，切回全景可查看全站。编号在原群内有效。来客另标原站，同号不代表同一台。机体放大图只展示姿态，不能据此判断它在地图上的位置。</p>
  <p>第零年第一天从 00:00 开始。每刻为游戏内两小时，正常运行每 120 秒推进一刻，每年 360 天。暂停与连接状态以上栏为准。</p>
  <p>画面按已结算的行程延时展示。时钟对应画面时刻，途中位置沿已记录的路线和进度推算。站内分列只方便辨认，不代表实际泊位或机器相遇。没有路程记录时不推断出发或到达。</p>
- <p>目录显示当前图内存活机器数和受阻路点数，计入已开始进站的机器，不含站间承运机。未报阻断仅表示当前记录未列出受阻路点。空站与缺少数据分开显示。</p>
+ <p>目录显示当前图内存活机器数和受阻路点数，计入已开始进站的机器，不含站间在途机器。未报阻断仅表示当前记录未列出受阻路点。空站与缺少数据分开显示。</p>
  <p>新版实况可展开当地设施和承运任务。行动和携物取自本刻记录，地图按行程时间展示。选中外勤机后优先显示它的路线。虚线表示记录的路径，实线标出本刻已行区间。阻点、站点和工位仍对应本站原工作线。</p>
- <p>第三版的跨区居民按原站和群内编号辨认，列表汇总全区去向。抵达站外不代表已经进站。进路按记录展示，站间行程只显示已报的起讫地和进度。来客在站区的光标是示意。</p>
+ <p>跨区居民按原站和群内编号辨认，列表汇总全区去向。抵达站外不代表已经进站。进路按记录展示，站间行程只显示已报的起讫地和进度。来客在站区的光标是示意。</p>
+ <p>第四版的运输由居民自行承担。站间运输和跨区居民可能同时列出同一台机器。日月贝、紫荆旧校和纺机厂有双棚，选站点镜头并打开路线可看棚位。面板显示本刻进出记录，停靠状态随画面时钟变化。棚顶缺片示意遮雨能力。</p>
  <h3>数据来源</h3>
+ <p>InfoGrab 显示接入状态与事件数量。接入不代表本站受灾，实际影响以路况和见闻为准。</p>
  <p>左键平移，右键旋转，滚轮缩放。青圈标出站区，金圈沿已结算的出勤路线移动。光标显示大致位置，缺测处只参考附近路段的高度，不推定能否通行。橙色方点表示受阻。日月贝沿用灯班供电，其余十一地在既有观察点安装独立太阳能标志灯，白天储能，夜间耗尽即熄灭。标志灯只用于观察，不给机器人补电或提高效率。观察点和跟随共用近景上限。灾情在路况和见闻中显示。</p>
  
  <p>轮廓和道路 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 贡献者</a>（ODbL 1.0），部分经 <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>、© <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>。场景有艺术概括，不能用于实际导航。</p>
@@ -1363,7 +1379,9 @@ if (typeof module!=='undefined') module.exports={bayRobot}
 // EA117 透明前景。画布由调用方清理，深度和拾取均以画布像素为准。
 function drawBayCrew(ctx,cam,crew,depth,robot){
  const {w,h,c,s,rise,lift,scale,focusX,focusY}=cam
- const visible=Array(crew.reduce((n,u)=>Math.max(n,u.id+1),6)).fill(0),regions=[]
+ const visible=Array(crew.reduce((n,u)=>u.building?n:Math.max(n,u.id+1),6)).fill(0),regions=[]
+ const Ids=crew.some(u=>u.building)?Uint16Array:Uint8Array
+ let shelterPixels=0
  const buffers=drawBayCrew.buffers||(drawBayCrew.buffers=new WeakMap())
  let pool=buffers.get(ctx)
  if(!pool)buffers.set(ctx,pool=[])
@@ -1371,7 +1389,7 @@ function drawBayCrew(ctx,cam,crew,depth,robot){
  // 合并相交的局部矩形，分散的车不需要为车间空地分配像素。
  for(const unit of crew){
   const {id,x,y,z,yaw,size,zSize,brightness,pose}=unit
-  const boxes=robot(unit.number??id,pose)
+  const boxes=unit.building??robot(unit.number??id,pose)
   const co=Math.cos(yaw),si=Math.sin(yaw)
   const ca=c*co-s*si,sa=s*co+c*si
   const a=Math.abs(ca)<1e-12?0:ca,b=Math.abs(sa)<1e-12?0:sa
@@ -1418,7 +1436,7 @@ function drawBayCrew(ctx,cam,crew,depth,robot){
  for(const q of regions){
   const {left,right,top,bottom}=q,width=right-left,height=bottom-top
   // 每帧只保留本次拾取所需的编号。颜色与深度可在不同区域和帧之间复用。
-  const ids=q.ids=new Uint8Array(width*height)
+  const ids=q.ids=new Ids(width*height)
   const index=pool.findIndex(p=>p.width===width&&p.height===height)
   const buf=index<0?{width,height,image:ctx.createImageData(width,height),z:new Float32Array(ids.length)}
                    :pool.splice(index,1)[0]
@@ -1461,7 +1479,8 @@ function drawBayCrew(ctx,cam,crew,depth,robot){
   }
   let painted=false
   for(let i=0;i<ids.length;i++)if(ids[i]){
-   visible[ids[i]-1]++
+   if(ids[i]===256)shelterPixels++
+   else visible[ids[i]-1]++
    painted=true
   }
   if(painted)ctx.putImageData(buf.image,left,top)
@@ -1472,12 +1491,12 @@ function drawBayCrew(ctx,cam,crew,depth,robot){
   for(const q of regions){
    if(x>=q.left&&x<q.right&&y>=q.top&&y<q.bottom){
     const value=q.ids[(y-q.top)*(q.right-q.left)+x-q.left]
-    return value?value-1:null
+    return value&&value<=255?value-1:null
    }
   }
   return null
  }
- return {pick,visible}
+ return {pick,visible,shelterPixels}
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={drawBayCrew}
 
@@ -1562,7 +1581,7 @@ const visits=(()=>{
    prop(people,'hidden',!list.length)
   }
   function journeys(frame){
-   const list=frame.edition===3?frame.travelers:null
+   const list=(frame.edition===3||frame.edition===4)?frame.travelers:null
    if(lastList===list)return
    lastList=list
    prop($('journeys'),'hidden',!Array.isArray(list))
@@ -1591,6 +1610,191 @@ const visits=(()=>{
   return {roster,journeys}
  }
  return {guest,serial,identity,title,present,check,panel}
+})()
+
+// 观察器只沿服务器已结算的站内短线插值，绝不推断通行、补能或让位。
+const field=(()=>{
+ const kinds={enter:'进棚避雨',receive:'接替入棚',sun:'离棚采光',yield:'让出棚位',duty:'离棚值班',unsafe:'撤离危棚'}
+ const inbound=m=>m.kind==='enter'||m.kind==='receive'
+ const serial=n=>String(n).padStart(2,'0')+' 号'
+ const label=i=>String.fromCharCode(65+i)+' 棚'
+ const agent=n=>Number.isInteger(n)&&n>=0&&n<=5
+
+ function check(p,route){
+  if(!p.shelters)return
+  if(!Array.isArray(p.shelters)||p.shelters.length>2)throw Error('棚位数量不符')
+  for(const a of p.shelters){
+   if(![a.x,a.y,a.z,a.meters,a.cover,...a.heading].every(Number.isFinite)||
+     !(a.meters>0&&a.cover>=0&&a.cover<=1)||a.heading.length!==2||
+     a.before!=null&&!agent(a.before)||a.owner!=null&&!agent(a.owner)||
+     !Array.isArray(a.moves)||a.moves.length>8)throw Error('棚位记录不符')
+   const path=route(a.path)
+   if(path.last!==a.meters||path.meters[0]!==0||path.points.at(-1).some((v,i)=>v!==[a.x,a.y,a.z][i]))
+    throw Error('短线与棚位不符')
+   let last=0
+   for(const m of a.moves){
+    if(!agent(m.actor)||!Object.hasOwn(kinds,m.kind)||![m.start,m.end].every(Number.isFinite)||
+      m.start<last||m.end<m.start||m.end>7200)throw Error('进出时间不符')
+    last=m.end
+   }
+  }
+ }
+
+ // 本版线段的 z 是站口投影参考。旧校冻结原柱沿入棚短线在 229.5→230.5 降一柱。
+ // 只调整副本的绘制位置，保留时长、米数、朝向和原始回执。
+ const displays=new WeakMap()
+ function display(terrain,p){
+  if(terrain.id!=='EA121'||!p.shelters?.length)return p
+  if(displays.has(p))return displays.get(p)
+  const shelters=p.shelters.map(a=>{
+   const [first,next]=a.path
+   if(a.z!==13||first[1]!==-119.5||first[2]!==225.5||next[1]!==-119.5||next[2]<230.5||
+     a.y!==232.5||![-107.5,-155.5].includes(a.x))return a
+   const path=[first,[1.6,-119.5,229.5,13],[2,-119.5,230.5,12]]
+   for(const [m,x,y] of a.path.slice(1))path.push([m,x,y,12])
+   return {...a,path,z:12}
+  })
+  const view={...p,shelters}
+  displays.set(p,view)
+  return view
+ }
+ function at(a,sec){
+  let owner=a.before
+  for(const m of a.moves){
+   if(sec<m.start)return {owner}
+   if(sec<m.end)return {owner:null,m}
+   owner=inbound(m)?m.actor:null
+  }
+  return {owner:a.owner}
+ }
+
+ function position(u,terrain,sheds,sec){
+  if(u.home!==terrain.id)return
+  for(const [i,a] of sheds.entries()){
+   const {owner,m}=at(a,sec)
+   if(!m&&owner===u.number){
+    const state=u.dead?'已失效':!u.awake?'休眠':a.closed?'棚下停留 · 棚已停用':'停靠'
+    return {...u,station:true,x:a.x,y:a.y,z:a.z,displayZ:a.z,yaw:Math.atan2(a.heading[1],a.heading[0]),
+      label:label(i)+' · '+state}
+   }
+   if(!m||m.actor!==u.number)continue
+   const back=!inbound(m),t=(sec-m.start)/(m.end-m.start)
+   const travel=residency.route(a.path),distance=travel.last*(back?1-t:t)
+   const {l,r,f,displayZ}=residency.segment(terrain,null,travel,distance,back)
+   const x=l[0]+(r[0]-l[0])*f,y=l[1]+(r[1]-l[1])*f
+   const yaw=Math.atan2(r[1]-l[1],r[0]-l[0])+(back?Math.PI:0)
+   return {...u,travel,low:back?distance:0,high:back?travel.last:distance,
+    x,y,z:displayZ,displayZ,yaw,back,m:distance,kind:'shelter',label:label(i)+' · '+kinds[m.kind],
+    pose:{...u.pose,phase:distance/1.8%1,moving:true}}
+  }
+ }
+
+ // 旧站内分列有些点恰好落在后来新增的棚下，未占位的机体不能停在这里。
+ function slot(place,terrain,id){
+  const old=terrain.slots[id]
+  if(!old||!place.shelters?.length)return old??[]
+  return place.shelters.some(a=>Math.max(Math.abs(old[0]-a.x),Math.abs(old[1]-a.y))*terrain.step<2.7)?[]:old
+ }
+
+ // 2.9 米开口棚。与机器人共用局部深度缓冲，不写底图与地图拾取。
+ // 覆盖量是有效遮雨比例，锈蚀和缺片仅示意程度。
+ function roof(a){
+  const parts=[]
+  for(const y of [-1.35,1.35]){
+   for(const x of [-1.35,1.35]){
+    parts.push([x,y,1.2,.12,.12,2.4,'#607b7e'],[x,y,.4,.14,.14,.3,'#f5b751'])
+   }
+   parts.push([0,y,2.34,2.8,.12,.12,'#385961'],[y,0,2.34,.12,2.8,.12,'#698488'])
+  }
+  const pieces=Math.round(17*a.cover)
+  for(let i=0;i<17;i++){
+   if((i*7+2)%17>=pieces)continue
+   const x=(i-8)*2.9/17
+   const shade=i%3?0:1
+   const color=a.cover<.6?['#9b7054','#bf8868']:['#73999d','#b3cbc6']
+   parts.push([x,0,2.54-.07*x,2.9/17+.001,2.9,.08,color[shade]])
+  }
+  parts.push([-1.39,0,2.64,.12,2.9,.16,a.closed?'#b45134':'#ffc27d'])
+  return parts
+ }
+ const models=new WeakMap()
+ function buildings(f,step){
+  if(!f.shelters?.length)return []
+  let list=models.get(f.shelters)
+  if(!list){
+   list=f.shelters.map(a=>({id:255,building:roof(a),size:1/step,zSize:1/step,x:a.x,y:a.y,z:a.z,
+    yaw:Math.atan2(a.heading[1],a.heading[0]),brightness:.38+.62*Math.min(1,f.sun*2.2)}))
+   models.set(f.shelters,list)
+  }
+  return list
+ }
+ function tags(ctx,cam,project,sheds,step){
+  if(!sheds?.length||cam.vw/cam.scale>500)return
+  const marks=sheds.map((a,i)=>({a,i,point:project(a.x,a.y,a.z+2.65/step)})).sort((p,q)=>p.point[0]-q.point[0])
+  ctx.save()
+  for(const [k,{a,i,point:[x,y]}] of marks.entries()){
+   if(x<0||y<0||x>=cam.w||y>=cam.h)continue
+   const sign=k===0?-1:1
+   const u=Math.min(cam.w-17,Math.max(17,Math.round(x)+sign*38))
+   const v=Math.min(cam.h-10,Math.max(10,Math.round(y)+37))
+   const ink=a.closed||a.blocked?'#ffd58e':'#acedd8'
+   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v)
+   ctx.lineWidth=2.5;ctx.strokeStyle='#132f32';ctx.stroke()
+   ctx.lineWidth=1;ctx.strokeStyle=ink;ctx.stroke()
+   ctx.fillStyle='#081e21e8';ctx.fillRect(u-16,v-9,32,18)
+   ctx.fillStyle=ink;ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText(label(i),u,v+4)
+  }
+  ctx.restore()
+ }
+
+ function panel({$,add,text,prop,attr,names}){
+  const box=$('shelters'),list=$('bays')
+  let previous,rows
+  function station(place,sec){
+   const sheds=place?.shelters
+   if(sheds!==previous){
+    previous=sheds
+    prop(box,'hidden',!sheds?.length)
+    list.replaceChildren()
+    rows=(sheds??[]).map((a,i)=>{
+     const li=add(list,'li'),row=add(li,'div','row')
+     text(add(row,'strong'),label(i))
+     const state=add(row,'span'),status=add(li,'small')
+     const flags=['屋面 '+(a.cover*100).toFixed(1)+'%',a.closed&&'停用',a.blocked&&'短线受阻']
+     attr(status,'data-warn',!!(a.closed||a.blocked))
+     text(status,flags.filter(Boolean).join(' · '))
+     if(a.moves.length)text(add(li,'p'),a.moves.map(m=>serial(m.actor)+kinds[m.kind]).join(' → '))
+     return state
+    })
+   }
+   sheds?.forEach((a,i)=>{
+    const {owner,m}=at(a,sec)
+    text(rows[i],m?serial(m.actor)+(inbound(m)?'进入中':'离开中'):owner!=null?serial(owner)+'停靠':'空位')
+   })
+  }
+  function feed(info){
+   const status={ready:'已接入',waiting:'等待更新',stale:'数据延迟'}
+   const title=info&&Object.hasOwn(status,info.status)?status[info.status]:'状态未报'
+   const count=Number.isInteger(info?.quakes)&&Number.isInteger(info?.cyclones)?
+    ' · 接入记录　地震 '+info.quakes+' · 气旋 '+info.cyclones:''
+   text($('feed'),'InfoGrab '+title+count)
+  }
+  let latest,items
+  function freight(frame){
+   if(items&&latest===frame.freight)return items
+   latest=frame.freight
+   items=(frame.freight??[]).map(q=>{
+    const home=Object.hasOwn(names,q.home)?names[q.home]:q.home
+    const load=Array.isArray(q.load)?q.load:[]
+    const at=q.from&&q.from===q.to&&!q.total?{at:q.from,from:null,to:null,km:null,total:null}:{}
+    const task=[q.task,load.join('、')].filter(Boolean).join(' · ')
+    return {...q,...at,id:home+' '+serial(q.number)+'机',action:q.stage,task,load}
+   })
+   return items
+  }
+  return {station,feed,freight}
+ }
+ return {check,display,position,slot,buildings,tags,panel}
 })()
 
 const residency=(()=>{
@@ -1636,10 +1840,11 @@ const residency=(()=>{
   return [left,(m-a[left])/(a[right]-a[left])]
  }
  function validate(frame){
-  if(frame.edition!==2&&frame.edition!==3)return
+  if(frame.edition!==2&&frame.edition!==3&&frame.edition!==4)return
   for(const p of Object.values(frame.places)){
    if(!Array.isArray(p.tracks)||!Array.isArray(p.units))throw Error('缺少机群记录')
-   if(frame.edition===3)visits.check(p)
+   if((frame.edition===3||frame.edition===4))visits.check(p)
+   if(frame.edition===4)field.check(p,route)
    const actors=new Set()
    for(const q of p.tracks){
     if(!Number.isInteger(q.actor)||actors.has(q.actor)||!Array.isArray(q.knots)||!q.knots.length)
@@ -1659,7 +1864,7 @@ const residency=(()=>{
  }
  // 版次切换允许新局从第一刻开始。旧版仍可切换至既有离线样本。
  function stale(packet,next){
-  if(packet?.frame.edition!==next.frame.edition||![2,3].includes(next.frame.edition))return false
+  if(packet?.frame.edition!==next.frame.edition||![2,3,4].includes(next.frame.edition))return false
   if(next.frame.tick!==packet.frame.tick)return next.frame.tick<packet.frame.tick
   const a=packet.clock,b=next.clock
   if(a.revision!==b.revision)return b.revision<a.revision
@@ -1722,7 +1927,7 @@ const residency=(()=>{
   const displayZ=heights[j]==null?null:heights[j]+(heights[end]-heights[j])*f
   return {l:points[j],r:points[end],f,displayZ}
  }
- return {locate,segment,progress,draw,validate,stale}
+ return {route,locate,segment,progress,draw,validate,stale}
 })()
 
 // 沿用 liveUI 的文本、属性差分写入。所有网络字段只写 textContent。
@@ -1740,7 +1945,7 @@ function residencyPanel({$,add,text,prop,names}){
  let siteId
  const read=value=>typeof value==='string'?value.trim():''
  function station(frame,site,place,unit){
-  const current=frame.edition===2||frame.edition===3
+  const current=frame.edition===2||(frame.edition===3||frame.edition===4)
   const action=current?read(unit?.activity):''
   const carried=current?unit?.cargo:undefined
   const goods=carried===null?'无':read(carried)
@@ -1814,6 +2019,7 @@ function liveUI(actions){
  const switcher=$('switcher'),marks=$('marks'),model=$('model')
  const stations=[],trips=[]
  const updates=residencyPanel({$,add,text,prop,names})
+ const extra=field.panel({$,add,text,prop,attr,names})
  let current=null,requested=null,portrait='',lastSecond=-1,markNames=[]
  function pending(id){
   requested=id
@@ -1998,11 +2204,17 @@ function liveUI(actions){
   directory(frame.places,site,sec)
   text($('siteName'),site.name);text($('siteCode'),site.id)
   camera(site,mode,unit,changed)
-  inspect(site,p?.units,unit,frame.edition===3)
+  inspect(site,p?.units,unit,(frame.edition===3||frame.edition===4))
   visitors.journeys(frame)
   local(p)
   updates.station(frame,site,p,unit)
-  transport(frame.carriers,frame.edition===2||frame.edition===3)
+  const fourth=frame.edition===4
+  extra.station(fourth?p:null,sec)
+  prop($('feed'),'hidden',!fourth)
+  if(fourth)extra.feed(frame.feed)
+  text($('transport-title'),fourth?'居民承运':'站间运输')
+  transport(fourth?extra.freight(frame):frame.carriers,fourth||frame.edition===2||frame.edition===3)
+  if(fourth&&!frame.freight?.length)text($('noTrips'),'本刻暂无居民承运')
  }
  return {update,status}
 }
@@ -2025,14 +2237,19 @@ function observe(terrain,place,sec){
  const {route,step,slots,meters}=terrain
  if(place.route!==terrain.routeHash)throw Error('路线版本不符')
  const ref=terrain.reference??=guides(route)
+ place=field.display(terrain,place)
  const units=visits.present(place,sec).map(u=>{
   const {id,dead,awake}=u
   const q=place.tracks.find(t=>t.actor===id)
   const a={...u,size:1/step,zSize:1/step,brightness:.82,pose:{moving:false,phase:0,cargo:false,work:false,lamp:false,rest:!awake||dead}}
+  if(!q&&place.shelters?.length){
+   const parked=field.position(a,terrain,place.shelters,sec)
+   if(parked)return parked
+  }
   if(q?.path&&sec<q.knots[0][0])return {...a,station:true,label:'行程未开始 · 未报位置'}
   if(q?.kind==='entry'&&!q.path)return {...a,kind:q.kind,unlocated:true,label:'进站 · 未报位置'}
   if(!q||sec<q.knots[0][0]||q.kind!=='entry'&&q.knots.some(k=>k[2]==='home'&&sec>=k[0])){
-   const [x,y,z]=slots[id]||[]
+   const [x,y,z]=field.slot(place,terrain,id)
    const label=dead?'失效':!awake?'休眠':q?'已返站':visits.guest(u,terrain.id)?'来访':place.transfer&&!u.home?'站间事务 · 未报位置':'留站'
    if(place.transfer&&!q&&!u.home)return {...a,station:true,label}
    const [sx,sy]=route[0]
@@ -2315,7 +2532,12 @@ function worldMap(terrain,select,onMode){
   trail.clearRect(0,0,w,h);people.clearRect(0,0,w,h)
   if(route)path()
   const placed=state.crew.filter(q=>q.z!=null)
-  hit=drawBayCrew(people,cam,scene.native?placed:[],scene.depth,bayRobot)
+  const crew=scene.native?placed:[]
+  const foreground=state.f.shelters?.length?crew.concat(field.buildings(state.f,terrain.step)):crew
+  hit=drawBayCrew(people,cam,foreground,scene.depth,bayRobot)
+  data.shelterPixels=hit.shelterPixels
+  data.shelterDraw=data.draws
+  if(route)field.tags(trail,cam,project,state.f.shelters,terrain.step)
   // 光标只需到达相应站区或路段。行进中连续投影，机身仍按真实可见深度裁切。
   const marks=state.crew.filter(q=>q.displayZ!=null&&!q.dead)
   data.visible=hit.visible[id]||0;data.visibleAll=hit.visible.reduce((s,v)=>s+v,0)
@@ -2369,6 +2591,11 @@ function worldMap(terrain,select,onMode){
    center=[a[j][0],a[j][1],a[j][2]??terrain.reference?.[j]??0]
    scale=Number.MAX_SAFE_INTEGER;pitch=Math.max(.75,pitch)
   }
+  // 保留主视角。站点镜头沿入口朝棚身看，避开日月贝相邻高柱和纺机厂北侧厂房。
+  if(m==='home'&&state.f.shelters?.length){
+   if(terrain.id==='EA117'){yaw=Math.PI;pitch=1.34}
+   if(terrain.id==='EA039'){yaw=0;pitch=1.06}
+  }
   if(m==='follow'){
    center=[u.x,u.y,u.displayZ]
    scale=Number.MAX_SAFE_INTEGER
@@ -2383,7 +2610,7 @@ function worldMap(terrain,select,onMode){
   if(lastLit!==lit){lastLit=lit;if(cam&&!scene.fast)request()}
   if(mode==='follow'&&!s.crew.some(u=>u.id===id&&!u.dead&&u.displayZ!=null)){focus('all');if(cam)paint();return}
   if(!cam)return
-  if(changed||!before||s.tick!==before.tick||s.active||before.active||s.lamp!==before.lamp||s.f.tracks!==before.f.tracks)paint()
+  if(changed||!before||s.tick!==before.tick||s.active||before.active||s.lamp!==before.lamp||s.f.tracks!==before.f.tracks||s.f.shelters!==before.f.shelters)paint()
  }
  stage.oncontextmenu=e=>e.preventDefault()
  const pointers=new Map()
@@ -2473,11 +2700,11 @@ function live(maps){
    if(!now||previous?.edition!==frame.edition||visits.identity(old)!==visits.identity(now))selected=null
   }
   data.edition=frame.edition??1
-  if(frame.edition===2||frame.edition===3)active.active=active.crew.find(a=>a.id===selected&&!a.station&&!a.unlocated)??active.active
+  if(frame.edition===2||(frame.edition===3||frame.edition===4))active.active=active.crew.find(a=>a.id===selected&&!a.station&&!a.unlocated)??active.active
   map.render(active,selected)
   const events=(frame.recent??[]).filter(e=>e.id===id).reverse().slice(0,4).map(e=>'第 '+e.t+' 刻　'+e.text)
-  const local={...active.f,events:frame.edition===3?p.events:(frame.edition===2&&p.events?.length?p.events:events.length?events:p.events)}
-  ui.update({...frame,paused:clock.paused,places:{...frame.places,[id]:local}},terrain,sec,selected,mode)
+  const local={...active.f,events:(frame.edition===3||frame.edition===4)?p.events:(frame.edition===2&&p.events?.length?p.events:events.length?events:p.events)}
+  ui.update({...frame,feed:packet.feed??clock.feed,paused:clock.paused,places:{...frame.places,[id]:local}},terrain,sec,selected,mode)
   document.getElementById('route').setAttribute('aria-pressed',route)
   const u=active.crew.find(a=>a.id===selected)
   document.getElementById('follow').disabled=!u||u.dead||u.displayZ==null
