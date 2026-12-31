@@ -105,6 +105,25 @@ dialog::backdrop{background:#041012bc}dialog p{margin:10px 0}dialog h3{margin-to
  .trip .row{flex-wrap:wrap;gap:2px 8px}
 }
 
+#people{grid-template-columns:repeat(6,minmax(0,1fr));max-height:198px;overflow:auto;scrollbar-width:thin}
+#people button[data-guest=true]{grid-column:span 3;font:12px/1.5 system-ui,sans-serif;color:#b9def6;padding:7px 3px;overflow-wrap:anywhere}
+#people button[data-guest=true][aria-pressed=true]{border-color:#6fa8c6;background:#1c3949}
+#tag[data-guest=true]{color:#b9def6}
+#details .row,.panel .section-title{flex-wrap:wrap;gap:4px 8px}
+#journeys summary{cursor:pointer;color:var(--ink);font-size:15px;font-weight:600}
+#journeys summary::marker{color:var(--dim);font-size:11px}
+#traveler-count{margin-left:8px;font-weight:400}
+#travelers{list-style:none;padding:0;max-height:224px;overflow:auto;scrollbar-width:thin}
+#travelers li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;padding:8px 0;font-size:13px}
+#travelers li+li{border-top:1px solid var(--line)}
+#travelers span{color:var(--gold);max-width:8em}
+#travelers small{grid-column:1/-1}
+#no-travelers{margin-top:6px}
+@media(max-width:760px){
+ #people button[data-guest=true]{padding-block:10px}
+ #journeys summary{padding-block:4px}
+}
+
 </style>
 </head>
 <body>
@@ -142,17 +161,25 @@ dialog::backdrop{background:#041012bc}dialog p{margin:10px 0}dialog h3{margin-to
    <div class="readings"><span id="lamp"></span><span id="fault" class="warn" hidden>回路故障</span><span id="stock"></span></div>
    <p id="blocks" hidden></p>
   </section>
+  <section id="journeys" hidden>
+   <details open>
+    <summary>跨区居民<small id="traveler-count"></small></summary>
+    <ul id="travelers" aria-label="全区在外居民"></ul>
+    <p class="dim" id="no-travelers" hidden>暂无在外居民</p>
+   </details>
+  </section>
   <section><h2>最近见闻</h2><ul id="events"></ul><p class="dim" id="noEvents">等待记录</p></section>
  </aside>
 </main>
 <section class="transport"><h2>站间运输<br><a class="source" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></h2><div id="carriers"></div><p class="dim" id="noTrips">等待运输记录</p></section>
 <dialog id="about">
  <form method="dialog" class="section-title"><h2>珠三角十二地 · 只读内测</h2><button>关闭</button></form>
- <p>选择地点或观察点切换视角。点机身或当地编号可跟随，切回全景可查看全站。编号只在当地有效。机体放大图只展示姿态，不能据此判断它在地图上的位置。</p>
+ <p>选择地点或观察点切换视角。点机身或当地编号可跟随，切回全景可查看全站。编号在原群内有效。来客另标原站，同号不代表同一台。机体放大图只展示姿态，不能据此判断它在地图上的位置。</p>
  <p>第零年第一天从 00:00 开始。每刻为游戏内两小时，正常运行每 120 秒推进一刻，每年 360 天。暂停与连接状态以上栏为准。</p>
  <p>画面按已结算的行程延时展示。时钟对应画面时刻，途中位置沿已记录的路线和进度推算。站内分列只方便辨认，不代表实际泊位或机器相遇。没有路程记录时不推断出发或到达。</p>
- <p>目录显示当地存活机器数和受阻路点数，不含站间承运机。未报阻断仅表示当前记录未列出受阻路点。空站与缺少数据分开显示。</p>
+ <p>目录显示当前图内存活机器数和受阻路点数，计入已开始进站的机器，不含站间承运机。未报阻断仅表示当前记录未列出受阻路点。空站与缺少数据分开显示。</p>
  <p>新版实况可展开当地设施和承运任务。行动和携物取自本刻记录，地图按行程时间展示。选中外勤机后优先显示它的路线。虚线表示记录的路径，实线标出本刻已行区间。阻点、站点和工位仍对应本站原工作线。</p>
+ <p>第三版的跨区居民按原站和群内编号辨认，列表汇总全区去向。抵达站外不代表已经进站。进路按记录展示，站间行程只显示已报的起讫地和进度。来客在站区的光标是示意。</p>
  <h3>数据来源</h3>
  <p>左键平移，右键旋转，滚轮缩放。青圈标出站区，金圈沿已结算的出勤路线移动。光标显示大致位置，缺测处只参考附近路段的高度，不推定能否通行。橙色方点表示受阻。日月贝沿用灯班供电，其余十一地在既有观察点安装独立太阳能标志灯，白天储能，夜间耗尽即熄灭。标志灯只用于观察，不给机器人补电或提高效率。观察点和跟随共用近景上限。灾情在路况和见闻中显示。</p>
  
@@ -1336,7 +1363,7 @@ if (typeof module!=='undefined') module.exports={bayRobot}
 // EA117 透明前景。画布由调用方清理，深度和拾取均以画布像素为准。
 function drawBayCrew(ctx,cam,crew,depth,robot){
  const {w,h,c,s,rise,lift,scale,focusX,focusY}=cam
- const visible=[0,0,0,0,0,0],regions=[]
+ const visible=Array(crew.reduce((n,u)=>Math.max(n,u.id+1),6)).fill(0),regions=[]
  const buffers=drawBayCrew.buffers||(drawBayCrew.buffers=new WeakMap())
  let pool=buffers.get(ctx)
  if(!pool)buffers.set(ctx,pool=[])
@@ -1344,7 +1371,7 @@ function drawBayCrew(ctx,cam,crew,depth,robot){
  // 合并相交的局部矩形，分散的车不需要为车间空地分配像素。
  for(const unit of crew){
   const {id,x,y,z,yaw,size,zSize,brightness,pose}=unit
-  const boxes=robot(id,pose)
+  const boxes=robot(unit.number??id,pose)
   const co=Math.cos(yaw),si=Math.sin(yaw)
   const ca=c*co-s*si,sa=s*co+c*si
   const a=Math.abs(ca)<1e-12?0:ca,b=Math.abs(sa)<1e-12?0:sa
@@ -1375,7 +1402,7 @@ function drawBayCrew(ctx,cam,crew,depth,robot){
   const bh=Math.min(h,Math.ceil((bottom-top)/8)*8)
   left=Math.min(left,w-bw);right=left+bw
   top=Math.min(top,h-bh);bottom=top+bh
-  // 包围盒扩大后可能再次相交，最多六台。
+  // 包围盒扩大后可能再次相交。
   for(let i=regions.length-1;i>=0;i--){
    const q=regions[i]
    if(left>=q.right||right<=q.left||top>=q.bottom||bottom<=q.top)continue
@@ -1456,6 +1483,116 @@ if(typeof module!=='undefined'&&module.exports)module.exports={drawBayCrew}
 
 // 由主控传入已确认的地图、时刻和当地选择。这里不轮询、不走时、不控制地图画布。
 // 只使用公开行程。轨迹与当前帧一起释放，不写入地图、原始路点或时钟。
+// id 用于本图点选、跟随与遮挡。home 和 number 标识原群和机型。
+const visits=(()=>{
+ const guest=(u,site)=>!!u.home&&u.home!==site
+ const serial=u=>u.number??u.id
+ const identity=u=>u?u.home+'/'+serial(u)+'/'+u.id:''
+ const name=(names,id)=>Object.hasOwn(names,id)?names[id]:id||'—'
+ const title=(names,u,site)=>guest(u,site)?'来客 · '+name(names,u.home)+' '+serial(u)+' 号机':
+  String(serial(u)).padStart(2,'0')+' 号机'
+
+ // 只缓存该刻静态的进站时点。当前站已经过滤过的名单也可交给目录。
+ const starts=new WeakMap()
+ function present(place,sec){
+  const {tracks,units}=place
+  if(!tracks?.length)return units
+  let entry=starts.get(tracks)
+  if(!entry){
+   entry=new Map()
+   for(const q of tracks)if(q.kind==='entry')entry.set(q.actor,q.knots[0][0])
+   starts.set(tracks,entry)
+  }
+  return entry.size?units.filter(u=>sec>=(entry.get(u.id)??0)):units
+ }
+ function check(place){
+  const ids=new Set()
+  for(const u of place.units){
+   // 前景拾取使用一个字节，0 表示空白，存储的是 id + 1。
+   if(!Number.isInteger(u.id)||u.id<0||u.id>254||ids.has(u.id)||
+      !Number.isInteger(u.number)||u.number<0||u.number>5||typeof u.home!=='string')
+    throw Error('机群身份不符')
+   ids.add(u.id)
+  }
+  if(ids.size>54||place.tracks.some(q=>!ids.has(q.actor)))throw Error('机群和行程不符')
+ }
+ function panel({$,add,attr,prop,text,names,colors,choose}){
+  const people=$('people'),rows=new Map(),travelers=$('travelers')
+  let lastSite,lastList
+  function roster(site,units,unit,third){
+   const list=units??[]
+   const ids=new Set(list.map(u=>u.id))
+   for(const [id,b] of rows){
+    if(!ids.has(id)||site.id!==lastSite){
+     b.remove()
+     rows.delete(id)
+    }
+   }
+   if(site.id!==lastSite)people.scrollTop=0
+   lastSite=site.id
+   let visitors=0,alive=0
+   const ordered=list.slice().sort((a,b)=>a.id-b.id)
+   ordered.forEach((u,i)=>{
+    const id=u.id,n=serial(u),away=guest(u,site.id)
+    if(away)visitors++
+    if(!u.dead)alive++
+    let b=rows.get(id)
+    if(!b){
+     b=add(people,'button')
+     b.dataset.robot=id
+     b.onclick=()=>{if(rows.get(id)===b)choose(id,b)}
+     rows.set(id,b)
+    }
+    if(people.children[i]!==b)people.insertBefore(b,people.children[i])
+    if(b.dataset.number!==String(n)){
+     b.style.setProperty('--car',colors[n])
+     b.dataset.number=n
+    }
+    attr(b,'data-home',u.home??site.id)
+    attr(b,'data-guest',away)
+    attr(b,'data-dead',!!u.dead)
+    attr(b,'aria-pressed',id===unit?.id)
+    const label=title(names,u,site.id)+' · '+(u.dead?'已失效':u.label||'暂无动作记录')
+    attr(b,'aria-label',label)
+    prop(b,'title',label)
+    text(b,away?'客 · '+name(names,u.home)+' '+n:n)
+   })
+   const count='存活 '+alive+' / '+list.length+(visitors?' · 来客 '+visitors:'')
+   text($('count'),!units?'未收到数据':list.length?count:third?'暂无在场机器':'空站')
+   prop(people,'hidden',!list.length)
+  }
+  function journeys(frame){
+   const list=frame.edition===3?frame.travelers:null
+   if(lastList===list)return
+   lastList=list
+   prop($('journeys'),'hidden',!Array.isArray(list))
+   const trips=Array.isArray(list)?list:[]
+   text($('traveler-count'),trips.length+' 台')
+   prop($('no-travelers'),'hidden',!!trips.length)
+   while(travelers.childElementCount>trips.length)travelers.lastElementChild.remove()
+   trips.forEach((q,i)=>{
+    let row=travelers.children[i]
+    if(!row){
+     row=add(travelers,'li')
+     add(row,'strong')
+     add(row,'span')
+     add(row,'small')
+    }
+    attr(row,'data-home',q.home)
+    attr(row,'data-number',q.number)
+    text(row.children[0],name(names,q.home)+' '+q.number+' 号机')
+    text(row.children[1],q.stage)
+    const km=Number.isFinite(q.km)?q.km.toFixed(1):null
+    const total=Number.isFinite(q.total)?q.total.toFixed(1):null
+    const distance=km!==null?km+(total!==null?' / '+total:''):total!==null?'全程 '+total:''
+    text(row.children[2],name(names,q.from)+' → '+name(names,q.to)+(distance?'　'+distance+' 公里':''))
+   })
+  }
+  return {roster,journeys}
+ }
+ return {guest,serial,identity,title,present,check,panel}
+})()
+
 const residency=(()=>{
  const paths=new WeakMap()
  function route(path){
@@ -1499,9 +1636,10 @@ const residency=(()=>{
   return [left,(m-a[left])/(a[right]-a[left])]
  }
  function validate(frame){
-  if(frame.edition!==2)return
+  if(frame.edition!==2&&frame.edition!==3)return
   for(const p of Object.values(frame.places)){
    if(!Array.isArray(p.tracks)||!Array.isArray(p.units))throw Error('缺少机群记录')
+   if(frame.edition===3)visits.check(p)
    const actors=new Set()
    for(const q of p.tracks){
     if(!Number.isInteger(q.actor)||actors.has(q.actor)||!Array.isArray(q.knots)||!q.knots.length)
@@ -1521,7 +1659,7 @@ const residency=(()=>{
  }
  // 版次切换允许新局从第一刻开始。旧版仍可切换至既有离线样本。
  function stale(packet,next){
-  if(packet?.frame.edition!==2||next.frame.edition!==2)return false
+  if(packet?.frame.edition!==next.frame.edition||![2,3].includes(next.frame.edition))return false
   if(next.frame.tick!==packet.frame.tick)return next.frame.tick<packet.frame.tick
   const a=packet.clock,b=next.clock
   if(a.revision!==b.revision)return b.revision<a.revision
@@ -1602,7 +1740,7 @@ function residencyPanel({$,add,text,prop,names}){
  let siteId
  const read=value=>typeof value==='string'?value.trim():''
  function station(frame,site,place,unit){
-  const current=frame.edition===2
+  const current=frame.edition===2||frame.edition===3
   const action=current?read(unit?.activity):''
   const carried=current?unit?.cargo:undefined
   const goods=carried===null?'无':read(carried)
@@ -1673,8 +1811,8 @@ function liveUI(actions){
   parent.append(node)
   return node
  }
- const switcher=$('switcher'),marks=$('marks'),people=$('people'),model=$('model')
- const stations=[],buttons=[],trips=[]
+ const switcher=$('switcher'),marks=$('marks'),model=$('model')
+ const stations=[],trips=[]
  const updates=residencyPanel({$,add,text,prop,names})
  let current=null,requested=null,portrait='',lastSecond=-1,markNames=[]
  function pending(id){
@@ -1712,20 +1850,12 @@ function liveUI(actions){
  }
  marks.disabled=true
  marks.onchange=()=>{if(requested===null&&marks.value!=='')actions.focus(Number(marks.value))}
- for(const [id,color] of colors.entries()){
-  const btn=add(people,'button')
-  btn.style.setProperty('--car',color)
-  btn.dataset.robot=id
-  btn.hidden=true
-  text(btn,id)
-  btn.onclick=()=>{
-   if(requested!==null||btn.hidden||btn.disabled)return
-   const site=current
-   actions.selectRobot(id)
-   if(current===site&&requested===null&&btn.dataset.dead!=='true'&&!$('follow').disabled)actions.focus('follow')
-  }
-  buttons.push(btn)
- }
+ const visitors=visits.panel({$,add,attr,prop,text,names,colors,choose(id,btn){
+  if(requested!==null||btn.disabled)return
+  const site=current
+  actions.selectRobot(id)
+  if(current===site&&requested===null&&btn.dataset.dead!=='true'&&!$('follow').disabled)actions.focus('follow')
+ }})
  function status(message,offline){
   text($('status'),message)
   attr($('connection'),'data-offline',!!offline)
@@ -1743,12 +1873,12 @@ function liveUI(actions){
   text($('tick'),'第 '+tick+' 刻')
   prop($('paused'),'hidden',!paused)
  }
- function directory(places,site){
+ function directory(places,site,sec){
   if(requested===site.id)pending(null)
   // 旧站仍可收到本刻刷新。窄屏选择框保留用户最后一次换站请求。
   prop(switcher,'value',requested??site.id)
   for(const row of stations){
-   const p=places[row.id],n=p?.units?.filter(u=>!u.dead).length,b=p?.blocked?.length
+   const p=places[row.id],n=p?.units?visits.present(p,sec).filter(u=>!u.dead).length:null,b=p?.blocked?.length
    const count=n==null?'—':n+'台'
    const road=b==null?'—':b?'阻 '+b:'无报告'
    text(row.count,count)
@@ -1777,29 +1907,23 @@ function liveUI(actions){
    attr($(key),'aria-pressed',mode===key)
   }
  }
- function inspect(site,units,unit){
+ function inspect(site,units,unit,third){
   const list=units||[]
-  for(const [id,b] of buttons.entries()){
-   const u=list.find(v=>v.id===id)
-   prop(b,'hidden',!u)
-   if(!u)continue
-   attr(b,'aria-pressed',id===unit?.id)
-   attr(b,'data-dead',!!u.dead)
-   const label=id+' 号机 · '+(u.dead?'已失效':u.label||'暂无动作记录')
-   attr(b,'aria-label',label);prop(b,'title',label)
-  }
-  text($('count'),!units?'未收到数据':list.length?'存活 '+list.filter(u=>!u.dead).length+' / '+list.length:'空站')
-  prop(people,'hidden',!list.length)
+  visitors.roster(site,units,unit,third)
   prop($('details'),'hidden',!unit)
   prop($('hint'),'hidden',!!unit?.pose)
   prop(model,'hidden',!unit?.pose)
   if(!unit?.pose){
    portrait=''
-   text($('hint'),!units?'暂无机群数据':!list.length?'本站没有常驻机器':unit?'暂无姿态记录':'选择编号查看机体')
+   text($('hint'),!units?'暂无机群数据':!list.length?(third?'此时暂无在场机器':'本站没有常驻机器'):unit?'暂无姿态记录':'选择编号查看机体')
   }
-  if(!unit)return
+  if(!unit){
+   for(const key of ['tag','state','battery','task','distance','flags'])text($(key),'')
+   return
+  }
   const {id,dead,awake,energy,label,m,pose}=unit
-  text($('tag'),pad(id)+' 号机')
+  text($('tag'),visits.title(names,unit,site.id))
+  attr($('tag'),'data-guest',visits.guest(unit,site.id))
   text($('state'),dead?'已失效':awake?'清醒':'休眠')
   text($('battery'),'电量 '+number(energy))
   text($('task'),label||'暂无动作记录')
@@ -1809,12 +1933,12 @@ function liveUI(actions){
   if(!pose)return
   // 沿用日月贝样板放大机位。静止时忽略步相，仅在动作或可见姿态变化时重绘。
   const phase=!pose.rest&&(pose.moving||pose.work)?Math.floor((pose.phase||0)*16):0
-  const key=[site.id,id,pose.moving,pose.work,pose.lamp,pose.cargo,pose.rest,phase].join('/')
+  const key=[site.id,visits.identity(unit),pose.moving,pose.work,pose.lamp,pose.cargo,pose.rest,phase].join('/')
   if(key===portrait)return
   const cam={w:280,h:162,c:Math.cos(.63),s:Math.sin(.63),focusX:0,focusY:0,rise:Math.sin(.48),lift:Math.cos(.48),scale:73}
   const ctx=model.getContext('2d')
   ctx.clearRect(0,0,cam.w,cam.h)
-  drawBayCrew(ctx,cam,[{id,pose,x:0,y:0,z:-.74,yaw:0,size:1,zSize:1,brightness:1}],null,bayRobot)
+  drawBayCrew(ctx,cam,[{id,number:unit.number,pose,x:0,y:0,z:-.74,yaw:0,size:1,zSize:1,brightness:1}],null,bayRobot)
   portrait=key
  }
  function local(p){
@@ -1871,13 +1995,14 @@ function liveUI(actions){
   time(frame.tick,sec,frame.paused)
   const changed=current!==site.id
   current=site.id
-  directory(frame.places,site)
+  directory(frame.places,site,sec)
   text($('siteName'),site.name);text($('siteCode'),site.id)
   camera(site,mode,unit,changed)
-  inspect(site,p?.units,unit)
+  inspect(site,p?.units,unit,frame.edition===3)
+  visitors.journeys(frame)
   local(p)
   updates.station(frame,site,p,unit)
-  transport(frame.carriers,frame.edition===2)
+  transport(frame.carriers,frame.edition===2||frame.edition===3)
  }
  return {update,status}
 }
@@ -1900,15 +2025,16 @@ function observe(terrain,place,sec){
  const {route,step,slots,meters}=terrain
  if(place.route!==terrain.routeHash)throw Error('路线版本不符')
  const ref=terrain.reference??=guides(route)
- const units=place.units.map(u=>{
+ const units=visits.present(place,sec).map(u=>{
   const {id,dead,awake}=u
   const q=place.tracks.find(t=>t.actor===id)
   const a={...u,size:1/step,zSize:1/step,brightness:.82,pose:{moving:false,phase:0,cargo:false,work:false,lamp:false,rest:!awake||dead}}
   if(q?.path&&sec<q.knots[0][0])return {...a,station:true,label:'行程未开始 · 未报位置'}
-  if(!q||sec<q.knots[0][0]||q.knots.some(k=>k[2]==='home'&&sec>=k[0])){
+  if(q?.kind==='entry'&&!q.path)return {...a,kind:q.kind,unlocated:true,label:'进站 · 未报位置'}
+  if(!q||sec<q.knots[0][0]||q.kind!=='entry'&&q.knots.some(k=>k[2]==='home'&&sec>=k[0])){
    const [x,y,z]=slots[id]||[]
-   const label=dead?'失效':!awake?'休眠':q?'已返站':place.transfer?'站间事务 · 未报位置':'留站'
-   if(place.transfer&&!q)return {...a,station:true,label}
+   const label=dead?'失效':!awake?'休眠':q?'已返站':visits.guest(u,terrain.id)?'来访':place.transfer&&!u.home?'站间事务 · 未报位置':'留站'
+   if(place.transfer&&!q&&!u.home)return {...a,station:true,label}
    const [sx,sy]=route[0]
    return {...a,x:x??sx,y:y??sy,z,displayZ:z??ref[0],yaw:.75,station:true,label:label+(z==null?' · 站区附近':' · 站内示意')}
   }
@@ -1920,13 +2046,14 @@ function observe(terrain,place,sec){
   const m=moving?from+(to-from)*(sec-start)/(end-start):from
   const trip=q.path==null?null:residency.progress(q,i,m)
   const target=trip?(q.knots.find(k=>k[0]===q.at)?.[1]??trip.travel.last):meters
-  const work=q.at!=null&&sec>=q.at&&Math.abs(m-target)<.00001
+  const work=q.kind!=='entry'&&q.at!=null&&sec>=q.at&&Math.abs(m-target)<.00001
   const lamp=work&&!!q.personal,cargo=q.pack!=null&&q.at!=null&&sec<q.at
   const {l,r,f,displayZ}=residency.segment(terrain,ref,trip?.travel,m,back)
   const x=l[0]+(r[0]-l[0])*f,y=l[1]+(r[1]-l[1])*f
   const z=f===0?l[2]:f===1?r[2]:l[2]==null||r[2]==null?null:(f<.5?l:r)[2]
   const yaw=Math.atan2(r[1]-l[1],r[0]-l[0])+(back?Math.PI:0)
   const label=act==='stop'?'遇阻 · '+(why||'停步'):act==='turn'&&sec===start?'折返':
+   q.kind==='entry'?(act==='arrive'?'已进站':back?'沿进路回撤':moving?'进站中':u.activity||'进站行程'):
    work?(q.kind==='repair'?'施工':'检查'):back?'返站':cargo?'携件出发':({patrol:'夜巡',round:'巡查',repair:'维修',day:place.job})[q.kind]??u.activity??'外勤'
   return {...a,...trip,x,y,z,displayZ,yaw,m,back,label:label+(q.estimated?' · 推算':'')+(z==null?' · 大致位置':''),kind:q.kind,brightness:lamp?1:.89,
     pose:{...a.pose,phase:work?(sec%620)/620:(m/1.8)%1,moving,cargo,work,lamp}}
@@ -1934,7 +2061,7 @@ function observe(terrain,place,sec){
  // 工位电路不能给标志灯供电。旧帧缺少独立回执也要保持暗。
  const fixed=terrain.id==='EA117'?place.lamp==='fixed':place.beacon===true
  const lamp=fixed?'fixed':units.some(a=>a.pose.lamp)?'personal':'off'
- return {f:{...place,lamp,units},crew:units,active:units.find(u=>!u.station),lamp}
+ return {f:{...place,lamp,units},crew:units,active:units.find(u=>!u.station&&!u.unlocated),lamp}
 }
 
 'use strict'
@@ -2195,6 +2322,8 @@ function worldMap(terrain,select,onMode){
   data.cars=hit.visible.filter(v=>v>0).length
   data.meters=state.active?.m?.toFixed(2)??''
   const leader=marks.find(a=>a.station&&a.id===id)??marks.find(a=>a.station)
+  const chosenIndex=marks.findIndex(a=>a.id===id)
+  if(chosenIndex>=0&&marks[chosenIndex].home)marks.push(...marks.splice(chosenIndex,1))
   for(const q of marks){
    const chosen=q.id===id
    if(q.station&&!chosen&&(q!==leader||scene.native&&mode!=='all'&&hit.visible[q.id]))continue
@@ -2208,8 +2337,13 @@ function worldMap(terrain,select,onMode){
     trail.beginPath();trail.arc(x,y,2,0,Math.PI*2);trail.fillStyle=color;trail.fill()
    }
    if(chosen||!q.station){
-    trail.fillStyle=color;trail.fillRect(x-12,y-radius-22,24,16)
-    trail.fillStyle='#0e302b';trail.font='bold 11px monospace';trail.fillText('0'+q.id,x-7,y-radius-10)
+    const away=visits.guest(q,terrain.id)
+    const label=away?q.home+'·'+q.number:'0'+(q.number??q.id)
+    const width=away?66:24
+    trail.fillStyle=away?'#b9def6':color
+    trail.fillRect(x-width/2,y-radius-22,width,16)
+    trail.fillStyle='#0e302b';trail.font='bold 11px monospace'
+    trail.fillText(label,x-(away?26:7),y-radius-10)
    }
    const old=hit.pick
    hit.pick=(px,py)=>Math.hypot(x-px,y-py)<radius+5?q.id:old(px,py)
@@ -2247,7 +2381,7 @@ function worldMap(terrain,select,onMode){
   state=s;id=i
   const lit=!!terrain.lights.length&&s.lamp!=='off'
   if(lastLit!==lit){lastLit=lit;if(cam&&!scene.fast)request()}
-  if(mode==='follow'&&!s.crew.some(u=>u.id===id&&!u.dead&&u.displayZ!=null)){focus('all');return}
+  if(mode==='follow'&&!s.crew.some(u=>u.id===id&&!u.dead&&u.displayZ!=null)){focus('all');if(cam)paint();return}
   if(!cam)return
   if(changed||!before||s.tick!==before.tick||s.active||before.active||s.lamp!==before.lamp||s.f.tracks!==before.f.tracks)paint()
  }
@@ -2331,11 +2465,18 @@ function live(maps){
   const sec=online?Math.max(0,Math.min(7199.999,(clock.intervalMs-clock.remainingMs+elapsed)*7200/clock.intervalMs)):progress
   progress=sec
   const p=frame.places[id]
-  active=observe(terrain,p,sec);active.tick=frame.tick
-  if(frame.edition===2)active.active=active.crew.find(a=>a.id===selected&&!a.station)??active.active
+  const previous=active
+  active=observe(terrain,p,sec);active.tick=frame.tick;active.edition=frame.edition
+  if(selected!=null){
+   const old=previous?.crew.find(a=>a.id===selected)
+   const now=active.crew.find(a=>a.id===selected)
+   if(!now||previous?.edition!==frame.edition||visits.identity(old)!==visits.identity(now))selected=null
+  }
+  data.edition=frame.edition??1
+  if(frame.edition===2||frame.edition===3)active.active=active.crew.find(a=>a.id===selected&&!a.station&&!a.unlocated)??active.active
   map.render(active,selected)
   const events=(frame.recent??[]).filter(e=>e.id===id).reverse().slice(0,4).map(e=>'第 '+e.t+' 刻　'+e.text)
-  const local={...active.f,events:frame.edition===2&&p.events?.length?p.events:events.length?events:p.events}
+  const local={...active.f,events:frame.edition===3?p.events:(frame.edition===2&&p.events?.length?p.events:events.length?events:p.events)}
   ui.update({...frame,paused:clock.paused,places:{...frame.places,[id]:local}},terrain,sec,selected,mode)
   document.getElementById('route').setAttribute('aria-pressed',route)
   const u=active.crew.find(a=>a.id===selected)
@@ -2348,6 +2489,7 @@ function live(maps){
   map.focus(k);update()
  }
  function selectRobot(n){
+  if(!active?.crew.some(a=>a.id===n))return
   selected=n
   update()
  }
@@ -2357,7 +2499,7 @@ function live(maps){
   selected=null;id=k;terrain=byId.get(k);mode='all';route=true;data.site=k
   if(location.hash!=='#'+id)history.replaceState(null,'','#'+id)
   delete data.error;data.ready=0
-  map=worldMap(terrain,n=>{selectRobot(n);if(!active.crew.find(q=>q.id===n)?.dead)focus('follow')},(m,r)=>{mode=m;route=r})
+  map=worldMap(terrain,n=>{selectRobot(n);if(selected===n&&!document.getElementById('follow').disabled)focus('follow')},(m,r)=>{mode=m;route=r})
   update()
   map.focus('all')
  }
