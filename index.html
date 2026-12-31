@@ -869,7 +869,7 @@ function modelStore(limit=128*1024*1024){
  const hit=key=>{recent.delete(key);recent.add(key)}
  const aborted=signal=>{if(signal.aborted)throw new DOMException('已换图','AbortError')}
  function account(signal){
-  if(!usage.has(signal))usage.set(signal,{local:0,remote:0})
+  if(!usage.has(signal))usage.set(signal,{local:0,remote:0,slow:0,damaged:0})
   return usage.get(signal)
  }
  function store(){
@@ -877,19 +877,25 @@ function modelStore(limit=128*1024*1024){
   return opened??=caches.open(name)
  }
  // 查找不持有写锁。遇到隐私模式、磁盘卡顿等情况，继续走网络。
- async function read(hash){
+ async function find(hash){
   const cache=await store()
   if(!cache){enabled=false;return}
-  const entry=await cache.match(base+hash,{ignoreSearch:true})
-  if(!entry)return
-  const body=await entry.arrayBuffer()
-  try{return await fineCheck(body,hash)}catch{return}
+  return cache.match(base+hash,{ignoreSearch:true})
  }
- async function lookup(hash){
+ async function lookup(hash,signal){
   if(!enabled)return
   let timer
+  const stats=account(signal)
   try{
-   return await Promise.race([read(hash),new Promise(done=>{timer=setTimeout(done,600)})])
+   // 冷启时只给打开索引和查键设保护时间。已命中后按实际设备速度读取和验算，
+   // 不因绘图占用线程而把完整的本地模型又下载一遍。
+   const entry=await Promise.race([find(hash),new Promise(done=>{
+    timer=setTimeout(()=>{stats.slow++;done()},3500)
+   })])
+   clearTimeout(timer)
+   if(!entry||signal.aborted)return
+   const body=await entry.arrayBuffer()
+   try{return await fineCheck(body,hash)}catch{stats.damaged++}
   }catch{enabled=false}
   finally{clearTimeout(timer)}
  }
@@ -948,7 +954,7 @@ function modelStore(limit=128*1024*1024){
  function flush(){
   if(scheduled||!enabled||!writable)return
   scheduled=true
-  navigator.locks.request(name,commit).catch(()=>{
+  Promise.resolve().then(()=>navigator.locks.request(name,commit)).catch(()=>{
    writable=false;pending.clear();recent.clear();dirty=0
   }).finally(()=>{
    scheduled=false
@@ -969,7 +975,7 @@ function modelStore(limit=128*1024*1024){
  async function get(hash,signal,fetchChecked){
   aborted(signal)
   // 正在写入的分块同样已经核过摘要。旧请求取消后不能把画面交给新地图。
-  const saved=pending.get(hash)||await lookup(hash)
+  const saved=pending.get(hash)||await lookup(hash,signal)
   aborted(signal)
   const stats=account(signal)
   if(saved){
@@ -2568,7 +2574,8 @@ function worldMap(terrain,select,onMode){
    data.ready=Number(r.seq===seq&&!r.fast&&!r.partial);data.native=Number(r.native);data.fallback=r.reason;delete data.error
    const job=sent
    paint()
-   const {local,remote,enabled}=r.modelUsage
+   const {local,remote,enabled,slow,damaged}=r.modelUsage
+   data.slowCache=slow;data.damagedCache=damaged
    const key=local+'/'+remote+'/'+enabled
    if(key!==lastUsage){
     lastUsage=key
