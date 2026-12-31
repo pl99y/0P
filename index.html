@@ -88,6 +88,23 @@ dialog::backdrop{background:#041012bc}dialog p{margin:10px 0}dialog h3{margin-to
  .transport{padding:12px}#carriers{grid-template-columns:1fr}.trip{border-left:2px solid #42635d}
 }
 @media(max-width:380px){.beta{display:none}.metrics small{font-size:10px}.metrics{gap:3px}.brand h1{letter-spacing:0}.clock{gap:4px;flex-wrap:wrap}}
+.resident-report,.resident-fold{font-size:13px;overflow-wrap:anywhere;min-width:0}
+.resident-report{margin:7px 0 0;padding:6px 9px;border-left:2px solid #578e80;background:#102022;border-radius:0 5px 5px 0}
+.resident-report p+p,.resident-fold p+p{margin-top:3px}
+#cargo,.resident-fold p{color:var(--dim)}
+.resident-fold{margin-top:9px;border-top:1px solid var(--line)}
+.resident-fold summary{padding:8px 0 4px;color:var(--green);cursor:pointer}
+.resident-fold summary::marker{color:var(--dim);font-size:11px}
+#facility summary span{margin-left:8px;color:var(--ink)}
+.resident-fold[open] summary{padding-bottom:6px}
+.resident-fold p{margin:0 0 2px 15px}
+.freight{margin-top:6px}
+@media(max-width:760px){
+ .resident-fold summary{padding:11px 0 8px}
+ .resident-report{padding:5px 7px;font-size:12px}
+ .trip .row{flex-wrap:wrap;gap:2px 8px}
+}
+
 </style>
 </head>
 <body>
@@ -135,6 +152,7 @@ dialog::backdrop{background:#041012bc}dialog p{margin:10px 0}dialog h3{margin-to
  <p>第零年第一天从 00:00 开始。每刻为游戏内两小时，正常运行每 120 秒推进一刻，每年 360 天。暂停与连接状态以上栏为准。</p>
  <p>画面按已结算的行程延时展示。时钟对应画面时刻，途中位置沿已记录的路线和进度推算。站内分列只方便辨认，不代表实际泊位或机器相遇。没有路程记录时不推断出发或到达。</p>
  <p>目录显示当地存活机器数和受阻路点数，不含站间承运机。未报阻断仅表示当前记录未列出受阻路点。空站与缺少数据分开显示。</p>
+ <p>新版实况可展开当地设施和承运任务。行动和携物取自本刻记录，地图按行程时间展示。选中外勤机后优先显示它的路线。虚线表示记录的路径，实线标出本刻已行区间。阻点、站点和工位仍对应本站原工作线。</p>
  <h3>数据来源</h3>
  <p>左键平移，右键旋转，滚轮缩放。青圈标出站区，金圈沿已结算的出勤路线移动。光标显示大致位置，缺测处只参考附近路段的高度，不推定能否通行。橙色方点表示受阻。日月贝沿用灯班供电，其余十一地在既有观察点安装独立太阳能标志灯，白天储能，夜间耗尽即熄灭。标志灯只用于观察，不给机器人补电或提高效率。观察点和跟随共用近景上限。灾情在路况和见闻中显示。</p>
  
@@ -1437,6 +1455,196 @@ function drawBayCrew(ctx,cam,crew,depth,robot){
 if(typeof module!=='undefined'&&module.exports)module.exports={drawBayCrew}
 
 // 由主控传入已确认的地图、时刻和当地选择。这里不轮询、不走时、不控制地图画布。
+// 只使用公开行程。轨迹与当前帧一起释放，不写入地图、原始路点或时钟。
+const residency=(()=>{
+ const paths=new WeakMap()
+ function route(path){
+  if(paths.has(path))return paths.get(path)
+  if(!Array.isArray(path)||!path.length)throw Error('缺少行程路点')
+  const points=[],meters=[],heights=[]
+  let previous=-1,known=-1
+  for(const row of path){
+   if(!Array.isArray(row)||row.length!==4)throw Error('行程路点格式不符')
+   const [m,x,y,z]=row
+   if(!Number.isFinite(m)||m<0||m<=previous||!Number.isFinite(x)||!Number.isFinite(y)||
+      z!==null&&!Number.isFinite(z))throw Error('行程路点不符')
+   previous=m
+   const i=points.length
+   points.push([x,y,z])
+   meters.push(m)
+   heights.push(z)
+   // 缺高处只为光标和辅助线求投影高度。全程缺高时不显示位置。
+   if(z===null)continue
+   for(let j=known+1;j<i;j++){
+    heights[j]=known<0?z:heights[known]+(z-heights[known])*(meters[j]-meters[known])/(m-meters[known])
+   }
+   known=i
+  }
+  if(known>=0)heights.fill(heights[known],known+1)
+  const line={points,meters,heights,last:previous}
+  paths.set(path,line)
+  return line
+ }
+ // 里程是路径上的坐标，不能用 m/terrain.step 当作个人路线的下标。
+ function locate(line,m,back){
+  const a=line.meters
+  if(!Number.isFinite(m)||m<a[0]||m>line.last)throw Error('行程里程越界')
+  let left=0,right=a.length-1
+  if(!right)return [0,0]
+  while(right-left>1){
+   const mid=(left+right)>>1
+   if(a[mid]<m||a[mid]===m&&!back)left=mid
+   else right=mid
+  }
+  return [left,(m-a[left])/(a[right]-a[left])]
+ }
+ function validate(frame){
+  if(frame.edition!==2)return
+  for(const p of Object.values(frame.places)){
+   if(!Array.isArray(p.tracks)||!Array.isArray(p.units))throw Error('缺少机群记录')
+   const actors=new Set()
+   for(const q of p.tracks){
+    if(!Number.isInteger(q.actor)||actors.has(q.actor)||!Array.isArray(q.knots)||!q.knots.length)
+     throw Error('行程归属不符')
+    actors.add(q.actor)
+    if(q.path==null)continue
+    const line=route(q.path)
+    let previous=0
+    for(const knot of q.knots){
+     if(!Array.isArray(knot)||!Number.isFinite(knot[0])||knot[0]<previous||knot[0]>7200)
+      throw Error('行程时间不符')
+     previous=knot[0]
+     locate(line,knot[1],false)
+    }
+   }
+  }
+ }
+ // 版次切换允许新局从第一刻开始。旧版仍可切换至既有离线样本。
+ function stale(packet,next){
+  if(packet?.frame.edition!==2||next.frame.edition!==2)return false
+  if(next.frame.tick!==packet.frame.tick)return next.frame.tick<packet.frame.tick
+  const a=packet.clock,b=next.clock
+  if(a.revision!==b.revision)return b.revision<a.revision
+  return b.intervalMs===a.intervalMs&&b.paused===a.paused&&b.remainingMs>a.remainingMs
+ }
+ function draw(ctx,project,unit){
+  const {points,heights,meters}=unit.travel
+  if(unit.displayZ==null||points.length<2)return
+  const projected=points.map(([x,y],i)=>heights[i]==null?null:project(x,y,heights[i]))
+  function stroke(first,last,color,width,dash){
+   ctx.beginPath()
+   ctx.setLineDash(dash)
+   ctx.lineWidth=width
+   ctx.lineJoin='round'
+   ctx.strokeStyle=color
+   const [j,f]=locate(unit.travel,first,false)
+   const [k,g]=locate(unit.travel,last,false)
+   function vertex(i,t,move){
+    const p=projected[i],q=projected[i+1]||p
+    if(!p||!q)return
+    const x=p[0]+(q[0]-p[0])*t,y=p[1]+(q[1]-p[1])*t
+    if(move)ctx.moveTo(x,y)
+    else ctx.lineTo(x,y)
+   }
+   vertex(j,f,true)
+   for(let i=j+1;i<=k;i++)vertex(i,0,false)
+   vertex(k,g,false)
+   ctx.stroke()
+  }
+  stroke(meters[0],unit.travel.last,'#0a243885',3.5,[4,6])
+  stroke(meters[0],unit.travel.last,'#d7f3e6ac',1.3,[4,6])
+  // 跨刻可能从半途起步。只强调本刻已经走过的区间，不补站点到起步处的行程。
+  if(unit.low<unit.high){
+   stroke(unit.low,unit.high,'#002824a0',4,[])
+   stroke(unit.low,unit.high,'#7de9c8',2,[])
+   if(unit.back)stroke(unit.m,unit.high,'#ffda91',1.3,[])
+  }
+ }
+ function progress(q,i,m){
+  const travel=route(q.path)
+  let low=m,high=m
+  for(let n=0;n<=i;n++){
+   low=Math.min(low,q.knots[n][1])
+   high=Math.max(high,q.knots[n][1])
+  }
+  return {travel,low,high}
+ }
+ function segment(terrain,ref,travel,m,back){
+  const points=travel?.points??terrain.route
+  const heights=travel?.heights??ref
+  let j,f
+  if(travel){
+   ;[j,f]=locate(travel,m,back)
+  }else{
+   const p=Math.max(0,Math.min(points.length-1,m/terrain.step))
+   j=Math.min(points.length-2,Math.floor(p))
+   f=p-j
+  }
+  const end=Math.min(j+1,points.length-1)
+  const displayZ=heights[j]==null?null:heights[j]+(heights[end]-heights[j])*f
+  return {l:points[j],r:points[end],f,displayZ}
+ }
+ return {locate,segment,progress,draw,validate,stale}
+})()
+
+// 沿用 liveUI 的文本、属性差分写入。所有网络字段只写 textContent。
+function residencyPanel({$,add,text,prop,names}){
+ const report=add($('details'),'div','resident-report')
+ const activity=add(report,'p'),cargo=add(report,'p')
+ activity.id='activity'
+ cargo.id='cargo'
+ const facility=add($('blocks').parentElement,'details','resident-fold')
+ facility.id='facility'
+ const title=add(facility,'summary')
+ const name=add(title,'strong'),condition=add(title,'span')
+ const stock=add(facility,'p')
+ stock.id='facility-stock'
+ let siteId
+ const read=value=>typeof value==='string'?value.trim():''
+ function station(frame,site,place,unit){
+  const current=frame.edition===2
+  const action=current?read(unit?.activity):''
+  const carried=current?unit?.cargo:undefined
+  const goods=carried===null?'无':read(carried)
+  prop(report,'hidden',!action&&!goods)
+  prop(activity,'hidden',!action)
+  prop(cargo,'hidden',!goods)
+  text(activity,action?'行动　'+action:'')
+  text(cargo,goods?'携物　'+goods:'')
+
+  const f=current?place?.facility:null
+  const label=read(f?.name),state=read(f?.state)
+  const count=Number.isFinite(f?.stock)?f.stock:null
+  const hide=!label&&!state&&count===null
+  if(siteId!==site.id||hide)prop(facility,'open',false)
+  siteId=site.id
+  prop(facility,'hidden',hide)
+  text(name,hide?'':label||'当地设施')
+  text(condition,state)
+  text(stock,hide?'':count===null?'库存未报':'设施库存　'+count)
+ }
+ function carrier(row,c,current){
+  const task=current?read(c.task):''
+  const destination=current?read(c.destination):''
+  const load=current&&Array.isArray(c.load)?c.load:null
+  const show=!!(task||destination||load)
+  if(!show&&!row.freight)return
+  if(!row.freight){
+   const box=add(row.root,'details','resident-fold freight')
+   row.freight={box,summary:add(box,'summary'),to:add(box,'p','destination'),load:add(box,'p','load')}
+  }
+  const r=row.freight
+  if(!show||r.id!==c.id)prop(r.box,'open',false)
+  r.id=c.id
+  prop(r.box,'hidden',!show)
+  text(r.summary,show?task||'运输详情':'')
+  const to=Object.hasOwn(names,destination)?names[destination]:destination
+  text(r.to,show?'目的地　'+(to||'未报'):'')
+  text(r.load,show?'装载　'+(!load?'未报':!load.length?'空载':load.map(read).filter(Boolean).join('、')||'未报'):'')
+ }
+ return {station,carrier}
+}
+
 function liveUI(actions){
  const $=id=>document.getElementById(id)
  const names={
@@ -1467,6 +1675,7 @@ function liveUI(actions){
  }
  const switcher=$('switcher'),marks=$('marks'),people=$('people'),model=$('model')
  const stations=[],buttons=[],trips=[]
+ const updates=residencyPanel({$,add,text,prop,names})
  let current=null,requested=null,portrait='',lastSecond=-1,markNames=[]
  function pending(id){
   requested=id
@@ -1594,7 +1803,8 @@ function liveUI(actions){
   text($('state'),dead?'已失效':awake?'清醒':'休眠')
   text($('battery'),'电量 '+number(energy))
   text($('task'),label||'暂无动作记录')
-  text($('distance'),Number.isFinite(m)?'路程 '+number(m)+(Number.isFinite(site.meters)?' / '+number(site.meters):'')+' 米':'未提供路程')
+  const total=unit.travel?.last??site.meters
+  text($('distance'),Number.isFinite(m)?'路程 '+number(m)+(Number.isFinite(total)?' / '+number(total):'')+' 米':'未提供路程')
   text($('flags'),[pose?.cargo&&'携件',pose?.work&&'作业',pose?.lamp&&'工作灯亮'].filter(Boolean).join(' · '))
   if(!pose)return
   // 沿用日月贝样板放大机位。静止时忽略步相，仅在动作或可见姿态变化时重绘。
@@ -1629,7 +1839,7 @@ function liveUI(actions){
   while(list.childElementCount>events.length)list.lastElementChild.remove()
   events.forEach((event,i)=>text(list.children[i]||add(list,'li'),event))
  }
- function transport(carriers){
+ function transport(carriers,current){
   const list=carriers||[]
   prop($('noTrips'),'hidden',!!list.length)
   text($('noTrips'),carriers?'暂无运输记录':'等待运输记录')
@@ -1643,6 +1853,7 @@ function liveUI(actions){
    }
    const r=trips[i],km=Number.isFinite(c.km),total=Number.isFinite(c.total)
    text(r.id,c.id);text(r.action,c.action)
+   updates.carrier(r,c,current)
    const at=c.at?'在 '+name(c.at):''
    const path=c.from&&c.to?name(c.from)+' → '+name(c.to):c.from?'出发地 '+name(c.from):c.to?'目的地 '+name(c.to):''
    text(r.road,[at,path].filter(Boolean).join(' · ')||'位置未报')
@@ -1665,7 +1876,8 @@ function liveUI(actions){
   camera(site,mode,unit,changed)
   inspect(site,p?.units,unit)
   local(p)
-  transport(frame.carriers)
+  updates.station(frame,site,p,unit)
+  transport(frame.carriers,frame.edition===2)
  }
  return {update,status}
 }
@@ -1692,6 +1904,7 @@ function observe(terrain,place,sec){
   const {id,dead,awake}=u
   const q=place.tracks.find(t=>t.actor===id)
   const a={...u,size:1/step,zSize:1/step,brightness:.82,pose:{moving:false,phase:0,cargo:false,work:false,lamp:false,rest:!awake||dead}}
+  if(q?.path&&sec<q.knots[0][0])return {...a,station:true,label:'行程未开始 · 未报位置'}
   if(!q||sec<q.knots[0][0]||q.knots.some(k=>k[2]==='home'&&sec>=k[0])){
    const [x,y,z]=slots[id]||[]
    const label=dead?'失效':!awake?'休眠':q?'已返站':place.transfer?'站间事务 · 未报位置':'留站'
@@ -1705,17 +1918,17 @@ function observe(terrain,place,sec){
   const [start,from,act,why]=k[i],[end,to]=k[i+1]||[7200,from]
   const moving=end>start&&from!==to,back=to<from
   const m=moving?from+(to-from)*(sec-start)/(end-start):from
-  const work=q.at!=null&&sec>=q.at&&Math.abs(m-meters)<.00001
+  const trip=q.path==null?null:residency.progress(q,i,m)
+  const target=trip?(q.knots.find(k=>k[0]===q.at)?.[1]??trip.travel.last):meters
+  const work=q.at!=null&&sec>=q.at&&Math.abs(m-target)<.00001
   const lamp=work&&!!q.personal,cargo=q.pack!=null&&q.at!=null&&sec<q.at
-  const p=Math.max(0,Math.min(route.length-1,m/step)),j=Math.min(route.length-2,Math.floor(p))
-  const l=route[j],r=route[j+1],f=p-j
+  const {l,r,f,displayZ}=residency.segment(terrain,ref,trip?.travel,m,back)
   const x=l[0]+(r[0]-l[0])*f,y=l[1]+(r[1]-l[1])*f
   const z=f===0?l[2]:f===1?r[2]:l[2]==null||r[2]==null?null:(f<.5?l:r)[2]
-  const displayZ=ref[j]==null?null:ref[j]+(ref[j+1]-ref[j])*f
   const yaw=Math.atan2(r[1]-l[1],r[0]-l[0])+(back?Math.PI:0)
   const label=act==='stop'?'遇阻 · '+(why||'停步'):act==='turn'&&sec===start?'折返':
-   work?(q.kind==='repair'?'施工':'检查'):back?'返站':cargo?'携件出发':({patrol:'夜巡',repair:'维修',day:place.job})[q.kind]
-  return {...a,x,y,z,displayZ,yaw,m,back,label:label+(q.estimated?' · 推算':'')+(z==null?' · 大致位置':''),kind:q.kind,brightness:lamp?1:.89,
+   work?(q.kind==='repair'?'施工':'检查'):back?'返站':cargo?'携件出发':({patrol:'夜巡',round:'巡查',repair:'维修',day:place.job})[q.kind]??u.activity??'外勤'
+  return {...a,...trip,x,y,z,displayZ,yaw,m,back,label:label+(q.estimated?' · 推算':'')+(z==null?' · 大致位置':''),kind:q.kind,brightness:lamp?1:.89,
     pose:{...a.pose,phase:work?(sec%620)/620:(m/1.8)%1,moving,cargo,work,lamp}}
  })
  // 工位电路不能给标志灯供电。旧帧缺少独立回执也要保持暗。
@@ -1928,12 +2141,15 @@ function worldMap(terrain,select,onMode){
    }
    ctx.stroke()
   }
+  if(q?.travel)residency.draw(ctx,project,q)
+  else{
   line(points.length,'#0a243885',3.5,[4,6]);line(points.length,'#d7f3e6ac',1.3,[4,6])
   if(q){
    const turn=state.f.tracks.find(a=>a.actor===q.id).knots.find(a=>a[2]==='turn')
    const end=(q.back?turn?.[1]??terrain.meters:q.m)/terrain.step
    line(end,'#002824a0',4,[]);line(end,'#7de9c8',2,[])
    if(q.back)line(q.m/terrain.step,'#ffda91',1.3,[3,3])
+  }
   }
   ctx.setLineDash([])
   for(const [i] of state.f.blocked)if(points[i]){
@@ -2031,9 +2247,9 @@ function worldMap(terrain,select,onMode){
   state=s;id=i
   const lit=!!terrain.lights.length&&s.lamp!=='off'
   if(lastLit!==lit){lastLit=lit;if(cam&&!scene.fast)request()}
+  if(mode==='follow'&&!s.crew.some(u=>u.id===id&&!u.dead&&u.displayZ!=null)){focus('all');return}
   if(!cam)return
-  if(mode==='follow'&&s.crew.find(u=>u.id===id)?.displayZ==null){focus('all');return}
-  if(changed||!before||s.tick!==before.tick||s.active||before.active||s.lamp!==before.lamp)paint()
+  if(changed||!before||s.tick!==before.tick||s.active||before.active||s.lamp!==before.lamp||s.f.tracks!==before.f.tracks)paint()
  }
  stage.oncontextmenu=e=>e.preventDefault()
  const pointers=new Map()
@@ -2112,19 +2328,20 @@ function live(maps){
   document.getElementById('delay').textContent='延时展示'
   const {clock,frame}=packet
   const elapsed=online&&!clock.paused?performance.now()-sync:0
-  const sec=Math.max(0,Math.min(7199.999,(clock.intervalMs-clock.remainingMs+elapsed)*7200/clock.intervalMs))
+  const sec=online?Math.max(0,Math.min(7199.999,(clock.intervalMs-clock.remainingMs+elapsed)*7200/clock.intervalMs)):progress
   progress=sec
   const p=frame.places[id]
   active=observe(terrain,p,sec);active.tick=frame.tick
-  const events=frame.recent.filter(e=>e.id===id).reverse().slice(0,4).map(e=>'第 '+e.t+' 刻　'+e.text)
-  const local={...active.f,events:events.length?events:p.events}
+  if(frame.edition===2)active.active=active.crew.find(a=>a.id===selected&&!a.station)??active.active
+  map.render(active,selected)
+  const events=(frame.recent??[]).filter(e=>e.id===id).reverse().slice(0,4).map(e=>'第 '+e.t+' 刻　'+e.text)
+  const local={...active.f,events:frame.edition===2&&p.events?.length?p.events:events.length?events:p.events}
   ui.update({...frame,paused:clock.paused,places:{...frame.places,[id]:local}},terrain,sec,selected,mode)
   document.getElementById('route').setAttribute('aria-pressed',route)
   const u=active.crew.find(a=>a.id===selected)
   document.getElementById('follow').disabled=!u||u.dead||u.displayZ==null
   document.getElementById('loading').dataset.map=id
   data.tick=frame.tick;data.lamp=active.lamp
-  map.render(active,selected)
  }
  function focus(k){
   if(!active)return
@@ -2155,11 +2372,17 @@ function live(maps){
   try{
    const response=await fetch(endpoint,{signal:req.signal,cache:'no-store',credentials:'omit',
     headers:etag&&online?{'If-None-Match':etag}:{}})
+   if(req!==flight||document.hidden)return
+   if(response.status===304&&(!packet||!online))throw Error('缺少实况帧')
    if(response.status!==304){
     if(!response.ok)throw Error('未收到世界')
     const next=await response.json()
+    if(req!==flight||document.hidden)return
+    if(residency.stale(packet,next)){etag=null;return}
     if(!Number.isSafeInteger(next.frame.tick)||next.frame.tick<1||!Number.isFinite(next.clock.remainingMs)||!(next.clock.intervalMs>0))throw Error('无效时钟')
     for(const t of maps)if(t.routeHash!==next.frame.places[t.id]?.route)throw Error('地图与实况版本不同')
+    if(!Number.isFinite(next.clock.intervalMs))throw Error('无效时钟')
+    residency.validate(next.frame)
     packet=next;sync=performance.now();etag=response.headers.get('ETag')
    }
    online=true
@@ -2167,18 +2390,20 @@ function live(maps){
    ui.status(c.paused?'已连接 · 暂停':'实时连接 · '+c.rate+'×',false)
    update()
   }catch(e){
-   if(online&&packet)packet.clock.remainingMs=(1-progress/7200)*packet.clock.intervalMs
+   if(req!==flight)return
    online=false;etag=null
    ui.status(e.message==='地图与实况版本不同'?'请刷新地图':packet?'断线 · 已停帧':'离线 · 仅看图',true)
   }finally{
-   clearTimeout(limit);flight=null
+   clearTimeout(limit)
+   if(req!==flight)return
+   flight=null
    let wait=online?12000:5000
    if(online&&!packet.clock.paused)wait=Math.min(wait,Math.max(1200,packet.clock.remainingMs-(performance.now()-sync)+250))
    if(!document.hidden)timeout=setTimeout(read,wait)
   }
  }
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){clearTimeout(timeout);flight?.abort()}
+  if(document.hidden){clearTimeout(timeout);online=false;flight?.abort();flight=null}
   else{etag=null;read()}
  })
  function animate(){
