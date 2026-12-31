@@ -195,6 +195,9 @@ dialog::backdrop{background:#041012bc}dialog p{margin:10px 0}dialog h3{margin-to
  <p>新版实况可展开当地设施和承运任务。行动和携物取自本刻记录，地图按行程时间展示。选中外勤机后优先显示它的路线。虚线表示记录的路径，实线标出本刻已行区间。阻点、站点和工位仍对应本站原工作线。</p>
  <p>跨区居民按原站和群内编号辨认，列表汇总全区去向。抵达站外不代表已经进站。进路按记录展示，站间行程只显示已报的起讫地和进度。来客在站区的光标是示意。</p>
  <p>第四版的运输由居民自行承担。站间运输和跨区居民可能同时列出同一台机器。日月贝、紫荆旧校和纺机厂有双棚，选站点镜头并打开路线可看棚位。面板显示本刻进出记录，停靠状态随画面时钟变化。棚顶缺片示意遮雨能力。</p>
+ <h3>地图缓存</h3>
+ <p id="modelUsage">正在读取地图…</p>
+ <p>只保存看过的模型，按需下载。压缩数据上限 128 MiB，空间不足时优先淘汰最久未用的部分。清除本站数据或更换浏览器后可能需要重新下载。实况始终在线读取。</p>
  <h3>数据来源</h3>
  <p>InfoGrab 显示接入状态与事件数量。接入不代表本站受灾，实际影响以路况和见闻为准。</p>
  <p>左键平移，右键旋转，滚轮缩放。青圈标出站区，金圈沿已结算的出勤路线移动。光标显示大致位置，缺测处只参考附近路段的高度，不推定能否通行。橙色方点表示受阻。日月贝沿用灯班供电，其余十一地在既有观察点安装独立太阳能标志灯，白天储能，夜间耗尽即熄灭。标志灯只用于观察，不给机器人补电或提高效率。观察点和跟随共用近景上限。灾情在路况和见闻中显示。</p>
@@ -858,7 +861,138 @@ async function fineCheck(data,sha){
  if(Array.from(a,x=>x.toString(16).padStart(2,'0')).join('')!==sha)throw Error('近景校验失败')
  return data
 }
+// 仅保存校验过的美术字节。模型目录、整件和分段都用完整摘要寻址。
+function modelStore(limit=128*1024*1024){
+ const name='0P-map-bytes-v1',base=self.origin+'/0P/.models/',orderKey=base+'order'
+ const recent=new Set(),pending=new Map(),usage=new WeakMap()
+ let enabled=true,opened,scheduled=false,dirty=0
+ const hit=key=>{recent.delete(key);recent.add(key)}
+ const aborted=signal=>{if(signal.aborted)throw new DOMException('已换图','AbortError')}
+ function account(signal){
+  if(!usage.has(signal))usage.set(signal,{local:0,remote:0})
+  return usage.get(signal)
+ }
+ function store(){
+  if(!navigator.locks||!self.caches)return null
+  return opened??=caches.open(name)
+ }
+ // 查找不持有写锁。遇到隐私模式、磁盘卡顿等情况，继续走网络。
+ async function read(hash){
+  const cache=await store()
+  if(!cache){enabled=false;return}
+  const entry=await cache.match(base+hash,{ignoreSearch:true})
+  if(!entry)return
+  const body=await entry.arrayBuffer()
+  try{return await fineCheck(body,hash)}catch{return}
+ }
+ async function lookup(hash){
+  if(!enabled)return
+  let timer
+  try{
+   return await Promise.race([read(hash),new Promise(done=>{timer=setTimeout(done,600)})])
+  }catch{enabled=false}
+  finally{clearTimeout(timer)}
+ }
+ // 键中保留长度。中途关页导致顺序表滞后时，仍可按实际存在的键限额。
+ async function commit(){
+  const cache=await store()
+  if(!cache)return
+  const keys=await cache.keys()
+  const items=new Map()
+  let total=0
+  for(const {url} of keys){
+   if(url===orderKey||!url.startsWith(base))continue
+   const m=/^([a-f0-9]{64})\?n=(\d+)$/.exec(url.slice(base.length))
+   if(!m||!(+m[2]>0&&+m[2]<=limit)||items.has(m[1])){await cache.delete(url);continue}
+   items.set(m[1],{url,n:+m[2]});total+=+m[2]
+  }
+  const old=await cache.match(orderKey)
+  let order=[]
+  if(old)try{order=await old.json()}catch{}
+  function touch(k){
+   const item=items.get(k)
+   if(item){items.delete(k);items.set(k,item)}
+  }
+  if(Array.isArray(order))for(const k of order)touch(k)
+  for(const k of recent)touch(k)
+  recent.clear()
+  async function remove(k){
+   const item=items.get(k)
+   if(!item)return
+   await cache.delete(item.url)
+   total-=item.n;items.delete(k)
+  }
+  async function trim(bytes){
+   while(items.size&&total+bytes>limit)await remove(items.keys().next().value)
+  }
+  await trim(0)
+  // 同一批次合并元数据写入，不在换图时缓存整张展开的地图。
+  for(const [k,body] of [...pending]){
+   const n=body.byteLength,url=base+k+'?n='+n
+   await remove(k)
+   await trim(n)
+   try{await cache.put(url,new Response(body))}
+   catch(e){
+    if(e.name!=='QuotaExceededError'||!items.size)throw e
+    // 仅从本项目中回收一次，再失败就停写，避免反复清空设备缓存。
+    const before=total
+    while(items.size&&before-total<n)await remove(items.keys().next().value)
+    await cache.put(url,new Response(body))
+   }
+   items.set(k,{n,url});total+=n
+   pending.delete(k);dirty-=n
+  }
+  await cache.put(orderKey,new Response(JSON.stringify([...items.keys()])))
+ }
+ let writable=true
+ function flush(){
+  if(scheduled||!enabled||!writable)return
+  scheduled=true
+  navigator.locks.request(name,commit).catch(()=>{
+   writable=false;pending.clear();recent.clear();dirty=0
+  }).finally(()=>{
+   scheduled=false
+   if(pending.size||recent.size)flush()
+  })
+ }
+ let touches
+ function remember(hash,body){
+  if(!enabled||!writable)return
+  if(!body){
+   hit(hash)
+   if(!touches)touches=setTimeout(()=>{touches=null;if(recent.size)flush()},180)
+  }else if(!pending.has(hash)&&body.byteLength<=limit&&dirty+body.byteLength<=8*1024*1024){
+   pending.set(hash,body);dirty+=body.byteLength
+   flush()
+  }
+ }
+ async function get(hash,signal,fetchChecked){
+  aborted(signal)
+  // 正在写入的分块同样已经核过摘要。旧请求取消后不能把画面交给新地图。
+  const saved=pending.get(hash)||await lookup(hash)
+  aborted(signal)
+  const stats=account(signal)
+  if(saved){
+   stats.local+=saved.byteLength;remember(hash,null)
+   return saved
+  }
+  const body=await fetchChecked()
+  aborted(signal)
+  stats.remote+=body.byteLength
+  remember(hash,body)
+  return body
+ }
+ function report(signal){
+  return {...account(signal),enabled:enabled&&writable}
+ }
+ return {get,report}
+}
+const modelBytes=modelStore()
+
 async function fineRead(url,sha,signal){
+ return modelBytes.get(sha,signal,()=>fetchFine(url,sha,signal))
+}
+async function fetchFine(url,sha,signal){
  const response=await readAsset(url,{signal})
  if(!response.ok)throw Error('缺少近景')
  return fineCheck(await response.arrayBuffer(),sha)
@@ -866,6 +1000,9 @@ async function fineRead(url,sha,signal){
 async function fineGroup(meta,group,url,signal,frame){
  const sum=meta.packs[group]
  if(!meta.ranges)return fineRead(new URL(sum.slice(0,20)+'.bin',url),sum,signal)
+ return modelBytes.get(sum,signal,()=>fetchPart(meta,group,url,signal,frame,sum))
+}
+async function fetchPart(meta,group,url,signal,frame,sum){
  const [file,start,length]=meta.ranges[group],end=start+length-1
  const [digest,total]=meta.files[file],path=new URL(digest.slice(0,20)+'.bin',url)
  const key='file'+file
@@ -896,7 +1033,7 @@ async function readAsset(url,options){
   signal.addEventListener('abort',stop,{once:true})
   const timer=setTimeout(stop,round?12000:6000)
   try{
-   const r=await fetch(url,{...options,signal:controller.signal,cache:round?'reload':'default'})
+   const r=await fetch(url,{...options,signal:controller.signal,cache:'no-store',credentials:'omit'})
    // 只限制首字节。已开始传输的完整底图允许在简图之后慢慢读完。
    clearTimeout(timer)
    if(r.ok){
@@ -939,9 +1076,11 @@ function station({site,root,epoch}){
   seed=body
  }
  async function loadBase(){
-  const res=await readAsset(new URL(site.file,root),{signal,priority:'low'})
-  if(!res.ok)throw Error('底图不可用')
-  const bytes=await fineCheck(await res.arrayBuffer(),site.digest)
+  const bytes=await modelBytes.get(site.digest,signal,async()=>{
+   const res=await readAsset(new URL(site.file,root),{signal,priority:'low'})
+   if(!res.ok)throw Error('底图不可用')
+   return fineCheck(await res.arrayBuffer(),site.digest)
+  })
   if(signal.aborted)return
   const spare=storage;storage=null
   const raw=await directInflate(bytes,undefined,spare)
@@ -1187,7 +1326,7 @@ function station({site,root,epoch}){
   else if(!d.fast&&!drawn)reference=null
   const partial=starting||waiting===seq
   postMessage({epoch,seq,cam,fast:d.fast,lit:d.lit,partial,small:!scene,native,changed,patched,reused,held,
-    reason:reason||why,pix,mask,depth,peak:cache?.info().peak||0,ms:performance.now()-t},[pix.buffer,mask.buffer,depth.buffer])
+    modelUsage:modelBytes.report(signal),reason:reason||why,pix,mask,depth,peak:cache?.info().peak||0,ms:performance.now()-t},[pix.buffer,mask.buffer,depth.buffer])
   return true
  }
  return {epoch,render,cancel,close}
@@ -2350,7 +2489,10 @@ function worldMap(terrain,select,onMode){
   URL.revokeObjectURL(url)
  }
  const worker=sharedWorker,epoch=++epochId
- worker.postMessage({epoch,site,root:document.baseURI})
+ const usage=$('modelUsage')
+ usage.textContent='正在读取'+terrain.name+'…'
+ let lastUsage=''
+ worker.postMessage({epoch,site,root:'https://149.118.130.74:25566/v1/maps/e63b2c82/'})
  let dead=false,settle,auto=true,lastLit=false
  status.hidden=false;status.textContent='读取 '+site.name+'…'
  for(const ctx of [land,trail,people])ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height)
@@ -2426,6 +2568,14 @@ function worldMap(terrain,select,onMode){
    data.ready=Number(r.seq===seq&&!r.fast&&!r.partial);data.native=Number(r.native);data.fallback=r.reason;delete data.error
    const job=sent
    paint()
+   const {local,remote,enabled}=r.modelUsage
+   const key=local+'/'+remote+'/'+enabled
+   if(key!==lastUsage){
+    lastUsage=key
+    data.localBytes=local;data.paserBytes=remote;data.cacheEnabled=Number(enabled)
+    const size=v=>v?(v/1048576).toFixed(2)+' MiB':'0 B'
+    usage.textContent=terrain.name+' · 本次打开至今，本地读取 '+size(local)+'，Paser 下载 '+size(remote)+'。'+(enabled?'':'浏览器暂时无法写入新缓存。')
+   }
    if(r.fast&&!job.pan&&!job.reduced&&!r.partial&&!r.small&&!r.reason&&!document.hidden){
     const now=performance.now()
     budget.record(now,now-job.start)
