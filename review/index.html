@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0b171b">
 <meta name="robots" content="noindex,noarchive">
 <meta name="referrer" content="no-referrer">
-<title>沙盒审阅 · 101–200 | 0P</title>
+<title>沙盒审阅 | 0P</title>
 <style>
 :root{color-scheme:dark;--bg:#0b171b;--sheet:#122329;--line:#304448;--ink:#f3f6f2;--soft:#aec2c2;--mint:#87e6c2;--yellow:#ffc28a;--mono:ui-monospace,Consolas,monospace;font:16px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
 *{box-sizing:border-box}body{margin:0}button,textarea{font:inherit;color:inherit}button{border:1px solid var(--line);background:transparent;border-radius:10px;min-height:44px;font-weight:600;padding:8px 13px;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:7px}button:active{filter:brightness(1.35)}button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--mint);outline-offset:2px}button:disabled{opacity:.36;cursor:default}button svg{width:19px;height:19px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}button b{font:600 15px var(--mono)}.quiet{color:var(--soft);font-size:13px}a{color:inherit}header{border-bottom:1px solid var(--line)}.wrap{margin:auto;width:min(1320px,100%);padding:0 clamp(14px,3vw,38px)}.row,.pair{display:flex;align-items:center;gap:10px}.pair{justify-content:space-between}.top{padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:12px}.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px}.brand svg{color:var(--mint);width:40px}.mini{border:0;padding:5px 7px;color:var(--mint)}.cap{font:13px var(--mono);font-weight:500;color:var(--soft)}.progress{gap:14px;margin:18px 0;display:flex;align-items:center}.track{flex:1;display:flex;gap:3px;height:6px}.track span{flex:1;border-radius:1px;background:#293e42}.track .here{box-shadow:0 0 0 2px var(--ink)}.track .keep{background:var(--mint)}.track .fix{background:var(--yellow)}
@@ -16,11 +16,12 @@ h1,h2,p{margin:0}h1{font-size:clamp(20px,2vw,28px);line-height:1.28;letter-spaci
 dialog{padding:0;border:1px solid #415759;background:var(--sheet);border-radius:18px;color:inherit;width:min(94vw,550px);max-height:90dvh;overscroll-behavior:contain}dialog::backdrop{background:#01090bc7}body:has(dialog[open]){overflow:hidden}.head{padding:13px 18px 7px;position:sticky;top:0;background:var(--sheet);z-index:1}.content{padding:4px 18px 20px}.close{border:0;padding:7px;width:44px;font-size:28px;font-weight:400}.counts{font-size:14px;display:flex;gap:14px;flex-wrap:wrap}.slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:14px 0}.slots button{font:600 16px var(--mono);padding:6px 0}.slots .keep{background:#204237}.slots .fix{background:#463126}.slots .marked{border-color:var(--ink)}.slots .draft{border-style:dashed;color:#d0dedd}.navjump{width:100%;margin-top:14px}.content textarea{height:39dvh;font-size:14px;margin:13px 0;resize:none}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{flex:1;white-space:nowrap}.content p{margin-top:12px}#lightbox{border:0;background:#071216;width:100vw;height:100dvh;max-height:none;max-width:none;overflow:hidden;border-radius:0}#lightbox .head{position:absolute;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 8px) 14px 8px;background:linear-gradient(#071216e8,transparent);pointer-events:none}#lightbox button{pointer-events:auto;background:#122329da;border:1px solid #526267;width:44px}#big{position:absolute;inset:0;overflow:auto;display:flex;overscroll-behavior:contain}#full{margin:auto;flex:none;display:block;cursor:zoom-in;max-width:none}#big.enlarged img{cursor:zoom-out}.info{font-weight:600;text-shadow:0 1px 4px #000;max-width:62%;font-size:14px}
 @media(max-width:900px){.wrap{max-width:720px}.top{padding-block:calc(6px + env(safe-area-inset-top)) 6px}.brand{font-size:17px;gap:9px}.brand svg{width:34px}.progress{margin:12px 0}.track{gap:1px;height:5px}main{display:block}.title{margin-bottom:10px;gap:11px;min-height:45px}.title button{padding:5px 9px}.serial{font-size:23px;padding-right:11px}h1 small{font-size:12px;margin-bottom:2px}.frame{border-radius:10px}.attrs{margin:5px 0 9px;gap:5px;flex-wrap:wrap}.form{padding:5px 0 0;background:none;border:0}.picks{margin:8px 0 12px}.picks button{min-height:46px}.chips{margin:8px 0}.chips button{padding:5px 11px}.bar{position:sticky;bottom:0;z-index:2;margin-top:6px;border:none;padding:9px 0 max(10px,env(safe-area-inset-bottom));background:var(--bg)}.form:focus-within .bar{position:static}textarea{min-height:64px;padding:8px 11px}.foot{padding-top:8px;gap:6px}.progress .cap{font-size:12px}.foot button{min-height:40px}.foot .quiet{font-size:12px}#tip{margin-top:6px}.form h2{font-size:15px}}
 @media(max-width:370px){.brand .cap,.attrs span{display:none}.chips{gap:5px}.chips button{font-size:13px;padding-inline:8px}.mini{padding:4px}.title{gap:7px}h1{font-size:18px}}
+.title h1{min-width:0;overflow-wrap:anywhere}.title button{flex-shrink:0}
 </style>
 
 <body>
 <header><div class="wrap pair top">
- <div class="brand"><svg viewBox="0 0 38 25" fill="currentColor" aria-label="0P"><path fill-rule="evenodd" d="M0 0h16v25H0zM5 5v15h6V5zM20 0h17v16H26v9h-6zM26 5v6h6V5z"/><path d="M7 10h2v5H7z"/></svg>沙盒审阅 <span class="cap">101–200</span></div>
+ <div class="brand"><svg viewBox="0 0 38 25" fill="currentColor" aria-label="0P"><path fill-rule="evenodd" d="M0 0h16v25H0zM5 5v15h6V5zM20 0h17v16H26v9h-6zM26 5v6h6V5z"/><path d="M7 10h2v5H7z"/></svg>沙盒审阅 <span class="cap" id="batch"></span></div>
  <button class="mini" id="report"><svg viewBox="0 0 24 24"><path d="M14 5h5a2 2 0 0 1 2 2v13H8V5h2m-5 11H3V2h12v1M11 10h7m-7 5h5"/></svg>导出结果</button>
 </div></header>
 <div class="wrap">
@@ -61,8 +62,11 @@ dialog{padding:0;border:1px solid #415759;background:var(--sheet);border-radius:
 <dialog id="lightbox" aria-label="放大看图"><div id="big"><img id="full" alt=""></div><div class="head pair"><span class="info" id="caption"></span><div class="row"><button id="fit">1:1</button><button class="close" aria-label="关闭">×</button></div></div></dialog>
 <script>
 'use strict';
-const places=["萨卡特卡斯 · El Edén 矿洞出口","巴比伦 · 门址与大道","苏格兰泥炭地 · Dubh Lochan 步道","三峡·宜昌 · 坝肩与升船机","深圳 · 华强北","撒哈拉之眼 · 同心岩环与砾石路","伯利兹堡礁 · 海底蓝洞","帝力 · Fatucama 海岬登顶段","江苏·黄海岸 · 辐射潮沟","德拉姆黑勒 · 阿特拉斯煤矿装车台","长春 · 一汽老厂区","金斯敦 · 德文宅邸","内华达试验场 · 荒漠沉陷坑群","斯普利特 · 宫殿街区","赫尔辛基 · 市民广场","乌兰巴托 · 供热厂区","釜山 · 影岛修船街","重庆 · 李子坝","横滨 · 川崎临海工厂","旧金山 · 恶魔岛","科莫多 · 帕达尔岛山脊","长崎 · 端岛矿城","拉塞瓦 · 码头","亚马孙中游 · 淹水森林","蒲甘 · 阿南达寺","卡利地亚 · 文化中心","墨西哥城 · 宪法广场","多洛米蒂 · 锯齿雪峰","首尔 · 景福宫","莫斯科 · 红墙与穹顶","克卢恩 · 石冰川步道","瓜纳华托 · 山城眺望层","十六湖 · 石灰华湖阶","拉萨 · 八廓街","天津 · 永乐桥","宁格鲁 · Turquoise Bay 沙嘴","咸海·穆伊纳克 · 干涸港池的锈船","瓦斯卡兰 · 69 号湖岸","危地马拉城 · 一区市场","吉斯 · 家庭宫","兰乔斯德陶斯 · 土坯教堂","利耶帕亚 · 运河旋桥","培雷山 · 旧剧院","帕特森 · 大瀑布公园","瓦迪拉姆 · 砂岩拱桥","派米奥 · 疗养院","泰姬陵 · 池畔花园","圣何塞 · 中央市场","汉堡 · 仓库城","库里蒂巴 · 管状车站","旧金山 · 阿拉莫广场","淄博 · 颜神古镇","瓦尔德斯 · 地峡游客中心","普林塞萨港 · 地下河洞口","大阪 · 道顿堀","拉斯金兹 · 海龟保护地","纽波特 · 雅奎纳角灯塔崖阶","德国海尼希 · 山毛榉林步道","穆吉布峡谷 · 游客中心","雷克雅未克 · 港池与教堂","西雅图 · 巴拉德船闸","迪拜 · 哈利法塔湖","棉花堡 · 白色阶池","布拉格 · 旧墓园","富士山 · 山顶火口","阿姆拉 · 浴宫与西侧干谷","普里皮亚季 · 摩天轮","安提瓜危地马拉 · 中央公园","奇琴伊察 · 台阶金字塔","吴哥 · 树根包裹石门","海得拉巴 · 四塔门","圣彼得堡 · 要塞","鲨鱼湾 · 哈梅林池叠层石滩","敦煌 · 戈壁镜场","怀特霍斯 · 克朗代克号","中央运河 · 液压升船机","洛克罗伊港 · 古迪尔岛站舍","闽西南 · 土楼群","斯图加特 · 汽车博物馆","拿骚 · 女王阶梯","比布鲁斯 · 渔港","里士满 · 罐头厂","海法 · 巴哈伊花园","新疆·罗布泊 · 干湖岸线","巴尔米拉 · 大列柱街","特拉维夫 · 雅法老港","北海道 · 小樽运河","伊奥利亚 · 斯特龙博利火山","孟买 · 阿波罗码头","圣安东尼奥 · 埃斯帕达渡槽","北京 · 景山至故宫北段","马赛 · 公寓屋顶","塞拉莱 · 商港","大堡礁 · 白化珊瑚与航标","成都·都江堰 · 鱼嘴分水堤","神户舞子 · 舞子桥头","巴拿马运河 · 加通旧闸与停泊货轮","伊斯坦布尔亚洲岸 · 海达尔帕夏站","乌尤尼 · 盐原火车墓地","上海 · 崇明东滩"],KEY='0P/spot/101-200/609ee81b',tags=['比例失衡','缺少细节','周边脱节','地形异常','朝向不对','其他'];
-const $=s=>document.getElementById(s),all=places.map((_,i)=>101+i),word={keep:'保留',fix:'返修','':'待审'};
+const places=["台北 · 信义街区","圣迭戈 · 航母甲板","萨斯卡通 · 遗产公园","沈阳·抚顺 · 抚顺西露天矿","底特律 · 公园住宅","沈阳·抚顺 · 铁西铸造车间","澳门 · 港珠澳大桥海段","维也纳 · 车站与住宅","拉普兰 · Stáloluokta 湖湾木屋区","伦敦 · 国王十字","塔林 · 车站市场","金边 · 中央市场","北海道·道东 · 知床海岸","龙门 · 奉先寺造像龛","威尼斯 · 里亚托桥","奥克兰 · 河口公园","桑盖国家公园 · El Altar 火山湖环壁","梅里达 · 铁路公园","卡奈依马 · 天使瀑布崖缘","柏林 · 旧机场","纳斯卡 · 观景塔","弗赖本托斯 · 河岸冷库","特立尼达 · Manaca Iznaga 糖庄钟塔","珠海 · 淇澳岛·红树林","北京 · 什刹海胡同","科米 · 伊雷奇河护林站","肯尼迪航天中心 · 履带运输道与装配楼","高雄 · 旗后灯塔","圣基尔达 · 石屋与海鸟崖","哈尔滨 · 松花江铁路桥","辛哈拉加 · Kurulugala 雨林入口","卢特 · 荒漠西侧雅丹","新加坡 · 滨海湾","埃洛拉 · 凯拉萨神庙主庭与南迪亭","旧金山 · 金门桥北塔","贝洛奥里藏特都会区 · 新利马停采铁矿坑湖岸","马泰拉 · 崖壁洞居","下龙湾 · Ti Top 岛坡脚","澳门 · 大三巴","伯利兹城 · 旋桥街口","川西北·岷山 · 黄龙","新奥尔良 · 杰克逊广场","泗水 · 苏拉马都大桥索塔","哥本哈根 · 8字住宅","费城 · 河滨步道","敦煌 · 莫高窟崖面","尤坎 · 峡谷输电管","京都 · 清水寺舞台","阿克套 · 谷物港","南戈壁 · 奥尤陶勒盖矿区","琅勃拉邦 · 光西瀑布观景桥","麦夸里岛 · Buckles Bay 地峡站区","艾特本哈杜 · 村堡","雅加达 · 海堤内侧","东京 · 涩谷路口","波哥大 · 空中缆车","巴林南部 · Alba 铝厂电解车间","蒙特利尔 · 季节市场","斯里巴加湾 · 水村栈桥","马丘比丘 · 山脊梯田","苏门答腊占碑 · Gunung Tujuh 湖岸营地","马尼拉 · 城内区","仰光 · 瑞光大金塔","科罗拉多大峡谷 · 层状峡壁","象岛 · 第 1 窟中央柱厅","多瑙河口 · 芦苇三角洲","东京 · 东京站丸之内","庆州 · 大陵苑","新西伯利亚 · 老铁桥","圣乔治山 · Val Mara 化石观景台","阿布扎比 · Al Wathba 湿地观鸟屋","北海道·札幌与小樽 · 大通公园","马尔默 · 绿色住区","安卡拉 · 旧商栈街","图巴塔哈 · 北环礁沙洲巡护站","巴塞罗那 · 争奇街坊","北京 · 慕田峪山脊","迈泰奥拉 · 石柱顶修道院","上海 · 石库门里弄","恐龙省立公园 · 恶地侵蚀沟","毕尔巴鄂 · 河边市场","布宜诺斯艾利斯 · 彩色港屋","广州 · 广州塔江岸","伊瓜苏 · 瀑布群栈桥","珠海 · 紫荆中学·凤凰北路旧校园","多伦多 · 扇形机库","伊斯坦布尔 · 古竞技场","辛辛那提 · 芬德利市场","英格利斯 · 粮仓列","胡佛坝 · 弧面坝体与取水塔","马努 · Cocha Salvador 湖岸栈道","墨西哥城 · 中央校园","香港 · 旺角街区","冲绳·那霸 · 首里城台地","米兰 · 教堂与拱廊","恩德比岛 · Sandy Bay 登陆处与草坡","重庆 · 长江索道南岸","迈阿密 · 海洋大道","哈利法克斯 · 市场街","萨尔瓦多 · 升降机"],first=201,version='bcf64b63',edition='初审版';
+const total=places.length,end=first+total-1,batch=first+'–'+end,KEY='0P/spot/'+first+'-'+end+'/'+version;
+const tags=['比例失衡','缺少细节','周边脱节','地形异常','朝向不对','其他'];
+const $=s=>document.getElementById(s),all=places.map((_,i)=>first+i),word={keep:'保留',fix:'返修','':'待审'};
+document.title='沙盒审阅 · '+batch+' | 0P';$('batch').textContent=batch;
 function item(tag,parent,text,cls=''){const el=document.createElement(tag);el.textContent=text;el.className=cls;$(parent).append(el);return el}
 function read(k){try{return localStorage.getItem(KEY+'/'+k)}catch{return null}}
 function save(k,v){try{localStorage.setItem(KEY+'/'+k,v);return true}catch{return false}}
@@ -71,7 +75,7 @@ function load(n){
  return {choice:['keep','fix'].includes(o.choice)?o.choice:'',tags:tags.filter(t=>Array.isArray(o.tags)&&o.tags.includes(t)),note:typeof o.note==='string'?o.note:''}
 }
 const data=new Map(all.map(n=>[n,load(n)])), entry=n=>data.get(n),lost=new Set();
-let id=101, seq=0, ready=false;
+let id=first, seq=0, ready=false;
 const ticks=all.map(()=>item('span','track','')),buttons=all.map(n=>{const b=item('button','slots',n);b.onclick=()=>{$('picker').close();go(n)};return b});
 const chips=tags.map(t=>{const b=item('button','chips',t);b.onclick=()=>{
  let r=entry(id);
@@ -85,9 +89,9 @@ function counts(){
   buttons[i].className=c+(n===id?' marked':'')+(!c&&(r.note||r.tags.length)?' draft':'');
   buttons[i].setAttribute('aria-label',n+' '+places[i]+' '+word[c])
  });
- $('done').textContent='已审 '+(k+f)+' / 100';
- for(const m of ['counts','summary']){$(m).replaceChildren();item('span',m,'保留 '+k,'keep');item('span',m,'返修 '+f,'fix');item('span',m,'待审 '+(100-k-f),'quiet')}
- $('gap').disabled=$('gap2').disabled=k+f===100
+ $('done').textContent='已审 '+(k+f)+' / '+total;
+ for(const m of ['counts','summary']){$(m).replaceChildren();item('span',m,'保留 '+k,'keep');item('span',m,'返修 '+f,'fix');item('span',m,'待审 '+(total-k-f),'quiet')}
+ $('gap').disabled=$('gap2').disabled=k+f===total
 }
 function render(){
  const r=entry(id);
@@ -111,7 +115,7 @@ $('note').oninput=()=>{entry(id).note=$('note').value;change()};
 function showImage(retry=false){
  const s=++seq;ready=false;$('frame').classList.remove('loaded');$('retry').hidden=true;
  $('message').textContent='正在载入 '+id+'…';
- const a=new Image();a.id='photo';a.alt=places[id-101];a.width=1600;a.height=1000;
+ const a=new Image();a.id='photo';a.alt=places[id-first];a.width=1600;a.height=1000;
  a.onload=()=>{if(seq!==s)return;ready=true;$('frame').classList.add('loaded');render()};
  a.onerror=()=>{if(seq!==s)return;$('message').textContent='第 '+id+' 张加载失败';$('retry').hidden=false};
  a.onclick=openZoom;$('photo').replaceWith(a);a.src=id+'.webp'+(retry?'?retry='+Date.now():'');render()
@@ -120,25 +124,25 @@ function go(n){
  if(!all.includes(n))return;
  id=n;save('last',String(id));
  try{history.replaceState(null,'','#'+n)}catch{}
- $('num').textContent=id;const name=places[id-101].split(' · ');
- $('city').textContent=name.length>1?name.shift():'第 2 批';$('landmark').textContent=name.join(' · ');
- $('note').value=entry(id).note;$('prev').disabled=id===101;
- $('next').textContent=id===200?'查看结果':'下一张';
+ $('num').textContent=id;const name=places[id-first].split(' · ');
+ $('city').textContent=name.length>1?name.shift():batch;$('landmark').textContent=name.join(' · ');
+ $('note').value=entry(id).note;$('prev').disabled=id===first;
+ $('next').textContent=id===end?'查看结果':'下一张';
  showImage();window.scrollTo(0,0)
 }
 $('retry').onclick=()=>showImage(true);
-$('prev').onclick=()=>go(id-1);$('next').onclick=()=>id<200?go(id+1):report();
+$('prev').onclick=()=>go(id-1);$('next').onclick=()=>id<end?go(id+1):report();
 $('gap').onclick=$('gap2').onclick=()=>{
- const n=Array.from({length:100},(_,j)=>101+(id-100+j)%100).find(n=>!entry(n).choice);
+ const n=Array.from({length:total},(_,j)=>first+(id-first+1+j)%total).find(n=>!entry(n).choice);
  if(n){$('picker').close();go(n)}
 };
-$('jump').onclick=()=>{$('picker').showModal();buttons[id-101].scrollIntoView({block:'center'})};
+$('jump').onclick=()=>{$('picker').showModal();buttons[id-first].scrollIntoView({block:'center'})};
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 function ranges(ns){
  let out=[];for(let k=0;k<ns.length;k++){let a=ns[k];while(ns[k+1]===ns[k]+1)k++;out.push(a===ns[k]?a:a+'–'+ns[k])}return out.join('、')||'无'
 }
 function report(){
- let lines=['0P 沙盒审阅 101–200 · 返修版 609ee81b'];
+ let lines=['0P 沙盒审阅 '+batch+' · '+edition+' '+version];
  for(let c of ['keep','fix','']){
    const ns=all.filter(n=>entry(n).choice===c);
    lines.push(word[c]+'（'+ns.length+'） '+ranges(ns))
@@ -146,7 +150,7 @@ function report(){
  const notes=[];
  for(let n of all){
   const r=entry(n),v=[...r.tags,r.note.trim()].filter(Boolean);
-  if(v.length)notes.push(n+' '+places[n-101]+'（'+word[r.choice]+'） '+v.join('，'))
+  if(v.length)notes.push(n+' '+places[n-first]+'（'+word[r.choice]+'） '+v.join('，'))
  }
  if(notes.length)lines.push('','逐图备注',...notes);
  $('result').value=lines.join('\n');$('feedback').textContent='也可以长按上方文字，全选复制。';$('output').showModal();$('result').scrollTop=0
@@ -161,7 +165,7 @@ $('copy').onclick=async()=>{
 };
 $('download').onclick=()=>{
  const url=URL.createObjectURL(new Blob(['\uFEFF',$('result').value],{type:'text/plain;charset=utf-8'}));
- const a=document.createElement('a');a.href=url;a.download='0P-101-200.txt';$('output').append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
+ const a=document.createElement('a');a.href=url;a.download='0P-'+first+'-'+end+'.txt';$('output').append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
 };
 function zoom(large,x=.5,y=.5){
  const el=$('big'),img=$('full'),k=large?Math.max(1,el.clientWidth/1200):Math.min(el.clientWidth/1600,el.clientHeight/1000);
@@ -171,7 +175,7 @@ function zoom(large,x=.5,y=.5){
 }
 function openZoom(){
  if(!ready)return;
- $('full').src=$('photo').src;$('caption').textContent=id+'  '+places[id-101];$('lightbox').showModal();
+ $('full').src=$('photo').src;$('caption').textContent=id+'  '+places[id-first];$('lightbox').showModal();
  zoom(true)
 }
 $('zoom').onclick=openZoom;
@@ -180,6 +184,7 @@ $('fit').onclick=()=>zoom(!$('big').classList.contains('enlarged'));
 window.addEventListener('resize',()=>{if($('lightbox').open)zoom($('big').classList.contains('enlarged'))});
 window.addEventListener('storage',e=>{if(e.key?.startsWith(KEY+'/')){const n=Number(e.key.split('/').pop());if(all.includes(n)&&!lost.has(n)){data.set(n,load(n));if(n===id&&document.activeElement!==$('note'))$('note').value=entry(n).note;render()}}});
 addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||document.querySelector('dialog[open]'))return;if(e.key==='ArrowRight')go(id+1);if(e.key==='ArrowLeft')go(id-1)});
-const requested=Number(location.hash.slice(1)),last=Number(read('last'));go(all.includes(requested)?requested:all.includes(last)?last:101);
+const requested=Number(location.hash.slice(1)),last=Number(read('last'));
+go(all.includes(requested)?requested:!location.hash&&all.includes(last)?last:first);
 </script>
 </body></html>
